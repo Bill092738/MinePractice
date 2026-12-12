@@ -1,0 +1,9 @@
+# build output
+bin/
+obj/
+*.user
+*.suo
+.vs/
+# NuGet restore output (vendored packages live in vendor/nuget/ instead)
+packages/
+*.nupkg.metadata
