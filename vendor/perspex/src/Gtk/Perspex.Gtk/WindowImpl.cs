@@ -53,8 +53,17 @@ namespace Perspex.Gtk
 
         public Size ClientSize
         {
-            get;
-            set;
+            get
+            {
+                int width, height;
+                GetSize(out width, out height);
+                return new Size(width, height);
+            }
+
+            set
+            {
+                Resize((int)value.Width, (int)value.Height);
+            }
         }
 
         public Size MaxClientSize
@@ -171,6 +180,7 @@ namespace Perspex.Gtk
 
             if (newSize != _clientSize)
             {
+                _clientSize = newSize;
                 Resized(newSize);
             }
 

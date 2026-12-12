@@ -1,0 +1,20 @@
+<!-- Lets SDK-style net48 projects build off Windows against Mono, with no downloads.
+     Imported by Directory.Build.props (our code) and vendor/perspex/Directory.Build.props. -->
+<Project>
+
+  <PropertyGroup Condition="'$(OS)' != 'Windows_NT'">
+    <MonoPrefix Condition="'$(MonoPrefix)' == ''">/usr</MonoPrefix>
+    <!-- Mono's .NET Framework 4.8 reference assemblies, instead of the
+         Microsoft.NETFramework.ReferenceAssemblies package. -->
+    <FrameworkPathOverride>$(MonoPrefix)/lib/mono/4.8-api</FrameworkPathOverride>
+    <AutomaticallyUseReferenceAssemblyPackages>false</AutomaticallyUseReferenceAssemblyPackages>
+    <GtkSharpDir>$(MonoPrefix)/lib/mono/gtk-sharp-2.0/</GtkSharpDir>
+  </PropertyGroup>
+
+  <!-- Portable libraries such as Serilog 1.5.9 reference System.Runtime etc. With
+       FrameworkPathOverride the SDK doesn't add these facade assemblies by itself. -->
+  <ItemGroup Condition="'$(OS)' != 'Windows_NT'">
+    <Reference Include="$(FrameworkPathOverride)/Facades/*.dll" Private="false" />
+  </ItemGroup>
+
+</Project>

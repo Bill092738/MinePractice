@@ -53,7 +53,8 @@ shows every change.
      off in `Directory.Build.props`), so exactly the same files are compiled.
    - `packages.config` was replaced by `PackageReference`.
    - `nuget.config` at the repo root restores only from `vendor/nuget/`.
-   - On Linux, the build uses Mono's 4.8 reference assemblies and facades.
+   - On Linux, the build uses Mono's 4.8 reference assemblies and facades
+     (`build/net48-mono.props`, shared with minepractice's own projects).
      GTK# is referenced from the Mono GAC and isn't copied into `bin/`,
      because the GAC copy carries the `.dll.config` maps to the native
      libraries.
@@ -65,6 +66,13 @@ shows every change.
      matched the tree even upstream.
    - Not converted yet: the Windows backends (`src/Windows/`) and `tests/`.
 
+4. **GTK windows can be sized.** In `src/Gtk/Perspex.Gtk/WindowImpl.cs`,
+   `ClientSize` was an empty auto-property: setting a window's size did
+   nothing, and every window opened at the default 900×480. It now reads the
+   real GTK window size and calls `Resize` when set. The configure handler
+   compared against a cached `_clientSize` but never updated it, so it reported
+   a "resize" on every move too. It now updates the cache.
+
 ## `vendor/nuget/`: NuGet packages
 
 These are the runtime packages the projects reference, as downloaded from
@@ -75,6 +83,7 @@ nuget.org, so the build doesn't depend on 2015 package versions staying online.
 | Rx-Core, Rx-Interfaces, Rx-Linq, Rx-Main, Rx-PlatformServices, Rx-XAML | 2.2.5 | Rx.NET (Apache 2.0 at the time; dotnet/reactive is MIT today) |
 | Serilog | 1.5.9 | Apache 2.0 |
 | Splat | 1.6.2 | MIT |
+| Newtonsoft.Json | 13.0.3 | MIT. Used by minepractice's UI, not by Perspex |
 
 Some packages are deliberately not vendored. They can still be restored from
 nuget.org if needed:
