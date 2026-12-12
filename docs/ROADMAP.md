@@ -102,6 +102,9 @@ Accounts with skins, without needing Microsoft or Mojang.
       and test them on Windows.
 - [ ] Windows: per-user MSI (`wixl` from msitools, or WiX in CI). Installs
       without admin rights; data in `%APPDATA%\.minepractice`.
+- [ ] Third-party notices: ship a `THIRD-PARTY-NOTICES` file in both packages
+      with the license texts of everything bundled (Perspex and its
+      dependencies, Mono and GTK in the AppImage, the Temurin Java runtime).
 - [ ] GitHub Actions: build both packages on every tag.
 
 **Done when:** someone with nothing installed (no Java, Ruby, Mono or .NET
