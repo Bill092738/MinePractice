@@ -1,0 +1,9 @@
+# frozen_string_literal: true
+
+source "https://rubygems.org"
+
+# The backend itself only uses Ruby's standard library. These are for development.
+group :development do
+  gem "minitest", "~> 6.1"
+  gem "rake", "~> 13.4"
+end

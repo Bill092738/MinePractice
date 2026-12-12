@@ -1,9 +1,14 @@
 # build output
 bin/
 obj/
+# ...except the backend's command-line entry point
+!backend/bin/
 *.user
 *.suo
 .vs/
 # NuGet restore output (vendored packages live in vendor/nuget/ instead)
 packages/
 *.nupkg.metadata
+# Ruby
+backend/.bundle/
+backend/vendor/bundle/

@@ -1,0 +1,41 @@
+{
+  "latest": { "release": "1.21.4", "snapshot": "25w02a" },
+  "versions": [
+    {
+      "id": "25w02a",
+      "type": "snapshot",
+      "url": "https://piston-meta.mojang.com/v1/packages/0000000000000000000000000000000000000001/25w02a.json",
+      "time": "2025-01-08T13:24:31+00:00",
+      "releaseTime": "2025-01-08T13:14:11+00:00",
+      "sha1": "0000000000000000000000000000000000000001",
+      "complianceLevel": 1
+    },
+    {
+      "id": "1.21.4",
+      "type": "release",
+      "url": "https://piston-meta.mojang.com/v1/packages/0000000000000000000000000000000000000002/1.21.4.json",
+      "time": "2024-12-03T10:24:31+00:00",
+      "releaseTime": "2024-12-03T10:12:57+00:00",
+      "sha1": "0000000000000000000000000000000000000002",
+      "complianceLevel": 1
+    },
+    {
+      "id": "1.8.9",
+      "type": "release",
+      "url": "https://piston-meta.mojang.com/v1/packages/0000000000000000000000000000000000000003/1.8.9.json",
+      "time": "2021-12-15T15:44:13+00:00",
+      "releaseTime": "2015-12-03T09:24:39+00:00",
+      "sha1": "0000000000000000000000000000000000000003",
+      "complianceLevel": 0
+    },
+    {
+      "id": "b1.7.3",
+      "type": "old_beta",
+      "url": "https://piston-meta.mojang.com/v1/packages/0000000000000000000000000000000000000004/b1.7.3.json",
+      "time": "2019-03-04T11:33:17+00:00",
+      "releaseTime": "2011-07-07T22:00:00+00:00",
+      "sha1": "0000000000000000000000000000000000000004",
+      "complianceLevel": 0
+    }
+  ]
+}

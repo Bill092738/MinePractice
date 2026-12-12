@@ -1,0 +1,27 @@
+GEM
+  remote: https://rubygems.org/
+  specs:
+    drb (2.3.0)
+    minitest (6.1.0)
+      drb (~> 2.0)
+      prism (>= 1.5, < 3)
+    prism (1.5.3)
+    rake (13.4.2)
+
+PLATFORMS
+  ruby
+  x86_64-linux
+
+DEPENDENCIES
+  minitest (~> 6.1)
+  rake (~> 13.4)
+
+CHECKSUMS
+  bundler (4.1.2) sha256=00d5414102213caaae7b4ab058d4b921a27351ac3b87acdb261817f6dccbb667
+  drb (2.3.0)
+  minitest (6.1.0)
+  prism (1.5.3)
+  rake (13.4.2)
+
+BUNDLED WITH
+  4.1.2
