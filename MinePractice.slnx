@@ -1,0 +1,22 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MinePractice/MinePractice.csproj" />
+  </Folder>
+  <Folder Name="/vendor/">
+    <Project Path="vendor/perspex/src/Gtk/Perspex.Cairo/Perspex.Cairo.csproj" />
+    <Project Path="vendor/perspex/src/Gtk/Perspex.Gtk/Perspex.Gtk.csproj" />
+    <Project Path="vendor/perspex/src/Perspex.Animation/Perspex.Animation.csproj" />
+    <Project Path="vendor/perspex/src/Perspex.Application/Perspex.Application.csproj" />
+    <Project Path="vendor/perspex/src/Perspex.Base/Perspex.Base.csproj" />
+    <Project Path="vendor/perspex/src/Perspex.Controls/Perspex.Controls.csproj" />
+    <Project Path="vendor/perspex/src/Perspex.Diagnostics/Perspex.Diagnostics.csproj" />
+    <Project Path="vendor/perspex/src/Perspex.HtmlRenderer/Perspex.HtmlRenderer.csproj" />
+    <Project Path="vendor/perspex/src/Perspex.Input/Perspex.Input.csproj" />
+    <Project Path="vendor/perspex/src/Perspex.Interactivity/Perspex.Interactivity.csproj" />
+    <Project Path="vendor/perspex/src/Perspex.Layout/Perspex.Layout.csproj" />
+    <Project Path="vendor/perspex/src/Perspex.ReactiveUI/Perspex.ReactiveUI.csproj" />
+    <Project Path="vendor/perspex/src/Perspex.SceneGraph/Perspex.SceneGraph.csproj" />
+    <Project Path="vendor/perspex/src/Perspex.Styling/Perspex.Styling.csproj" />
+    <Project Path="vendor/perspex/src/Perspex.Themes.Default/Perspex.Themes.Default.csproj" />
+  </Folder>
+</Solution>

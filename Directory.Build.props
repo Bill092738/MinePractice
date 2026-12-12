@@ -1,0 +1,14 @@
+<!-- Settings for minepractice's own .NET projects under src/.
+     (vendor/perspex has its own Directory.Build.props, which MSBuild finds first there.) -->
+<Project>
+
+  <PropertyGroup>
+    <!-- Perspex 0.1.0-alpha2 is a .NET Framework library; on Linux this runs on Mono. -->
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <Import Project="$(MSBuildThisFileDirectory)build/net48-mono.props" />
+
+</Project>

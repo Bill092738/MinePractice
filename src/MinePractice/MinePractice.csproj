@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>MinePractice</RootNamespace>
+    <AssemblyName>MinePractice</AssemblyName>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <PackageReference Include="Rx-Main" Version="2.2.5" />
+    <PackageReference Include="Splat" Version="1.6.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\vendor\perspex\src\Perspex.Animation\Perspex.Animation.csproj" />
+    <ProjectReference Include="..\..\vendor\perspex\src\Perspex.Application\Perspex.Application.csproj" />
+    <ProjectReference Include="..\..\vendor\perspex\src\Perspex.Base\Perspex.Base.csproj" />
+    <ProjectReference Include="..\..\vendor\perspex\src\Perspex.Controls\Perspex.Controls.csproj" />
+    <ProjectReference Include="..\..\vendor\perspex\src\Perspex.Input\Perspex.Input.csproj" />
+    <ProjectReference Include="..\..\vendor\perspex\src\Perspex.Interactivity\Perspex.Interactivity.csproj" />
+    <ProjectReference Include="..\..\vendor\perspex\src\Perspex.Layout\Perspex.Layout.csproj" />
+    <ProjectReference Include="..\..\vendor\perspex\src\Perspex.SceneGraph\Perspex.SceneGraph.csproj" />
+    <ProjectReference Include="..\..\vendor\perspex\src\Perspex.Styling\Perspex.Styling.csproj" />
+    <ProjectReference Include="..\..\vendor\perspex\src\Perspex.Themes.Default\Perspex.Themes.Default.csproj" />
+  </ItemGroup>
+
+  <!-- Perspex loads its platform backend by assembly name at startup
+       (Application.InitializeSubsystems), so reference the one for this OS. -->
+  <ItemGroup Condition="'$(OS)' != 'Windows_NT'">
+    <ProjectReference Include="..\..\vendor\perspex\src\Gtk\Perspex.Cairo\Perspex.Cairo.csproj" />
+    <ProjectReference Include="..\..\vendor\perspex\src\Gtk\Perspex.Gtk\Perspex.Gtk.csproj" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(OS)' == 'Windows_NT'">
+    <ProjectReference Include="..\..\vendor\perspex\src\Windows\Perspex.Direct2D1\Perspex.Direct2D1.csproj" />
+    <ProjectReference Include="..\..\vendor\perspex\src\Windows\Perspex.Win32\Perspex.Win32.csproj" />
+  </ItemGroup>
+
+</Project>
