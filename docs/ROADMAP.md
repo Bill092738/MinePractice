@@ -4,6 +4,9 @@ Each milestone ends with something that works end to end: you can run it and
 see the new feature. Milestones are done roughly in order, but anything in
 "Side quests" can be picked up at any time.
 
+The guiding goal: **a first-time player never has to install or configure
+anything**, Java included.
+
 Targets: **Linux** (AppImage) and **Windows** (MSI). macOS is out of scope:
 Perspex 0.1.0-alpha2 has no macOS backend.
 
@@ -29,36 +32,47 @@ The core of any launcher.
 - [ ] Libraries: apply OS/architecture `rules`; extract natives for old
       versions (before 1.19).
 - [ ] Assets: asset index plus objects (`resources.download.minecraft.net`).
-- [ ] Java: find an installed Java, or download Mojang's runtime for the
-      version's `javaVersion` (from Mojang's Java runtime manifest).
+- [ ] Java, managed by the launcher: each version's JSON names the Java it
+      needs (`javaVersion`). Today that is 25 for 26.x, 21 for 1.20.5–1.21.x,
+      17 for 1.17–1.20.4 and 8 for 1.16 and older. Missing runtimes are
+      downloaded into the data dir from Mojang's Java runtime manifest, the
+      same source the official launcher uses. The system's Java isn't used by
+      default, so a wrong Java version can't break a launch.
+- [ ] Offline account: any player name, with the standard offline UUID
+      (derived from `OfflinePlayer:<name>`).
 - [ ] Launch arguments: modern `arguments` (with rules and `${...}`
       placeholders) and legacy `minecraftArguments`.
 - [ ] Launch: start the game, stream its log to the UI, report exit/crash.
-- [ ] UI: offline player name, Play button, progress bar, log view.
+- [ ] UI: player name, Play button, progress bar, log view.
 
 **Done when:** both the latest release and 1.8.9 can be installed and started
-from the UI, offline, on Linux.
+from the UI, offline, on a machine without Java installed.
 
 ## M2: Instances and settings
 
 - [ ] Instances: name + version + their own game folder, so saves and mods don't mix.
-- [ ] Settings file in the data dir: memory, extra JVM arguments, Java path.
+- [ ] Settings file in the data dir: memory, extra JVM arguments, and an
+      optional custom Java for advanced users.
 - [ ] Download source: Mojang, or the BMCLAPI mirror (faster in mainland China).
 - [ ] Cache the version manifest so the list still works offline.
 
 **Done when:** two instances of different versions can be created, launched
 and deleted from the UI.
 
-## M3: Microsoft account login
+## M3: LittleSkin and other skin servers
 
-- [ ] Device code flow: the UI shows a code and a link, and the user signs in
-      with their browser. No embedded browser is needed.
-- [ ] Token chain: Microsoft → Xbox Live → XSTS → Minecraft services → profile.
-- [ ] Store and refresh tokens safely; support signing out.
-- [ ] Before starting: register an Azure app (free). New third-party apps must
-      also be approved by Mojang to use the Minecraft API, which can take a while.
+Accounts with skins, without needing Microsoft or Mojang.
 
-**Done when:** a real account can sign in and play online.
+- [ ] Yggdrasil login (the protocol LittleSkin and similar skin servers
+      speak): sign in, pick a profile, refresh and sign out. The password is
+      used once to sign in and never stored.
+- [ ] authlib-injector: download it (with a checksum check) and add it as a
+      Java agent at launch, so the game uses the skin server. Check its
+      license before shipping.
+- [ ] LittleSkin as a built-in preset, plus any server by URL.
+- [ ] UI: account list, add/remove accounts, choose one per launch.
+
+**Done when:** a LittleSkin account can sign in and its skin shows in game.
 
 ## M4: Mod loaders
 
@@ -78,15 +92,33 @@ and deleted from the UI.
 
 ## M6: Packaging
 
+- [ ] Bundle a Java 25 runtime (a JRE, not a full JDK) from Eclipse Temurin,
+      which may be redistributed, so current Minecraft starts on first launch
+      without downloading Java. Java 8, 17 and 21 still download on demand
+      (M1).
 - [ ] Backend as a single binary with Tebako (built on each OS).
-- [ ] Linux: AppImage containing Mono, GTK2, the UI and the backend.
-- [ ] Windows: convert Perspex's Win32 and Direct2D backends to the SDK build
+- [ ] Linux: AppImage containing Mono, GTK2, the UI, the backend and Java.
+- [ ] Windows: port Perspex's Win32 and Direct2D backends to the SDK build
       and test them on Windows.
-- [ ] Windows: per-user MSI (`wixl` from msitools, or WiX in CI). Data in
-      `%APPDATA%\.minepractice`.
+- [ ] Windows: per-user MSI (`wixl` from msitools, or WiX in CI). Installs
+      without admin rights; data in `%APPDATA%\.minepractice`.
 - [ ] GitHub Actions: build both packages on every tag.
 
-**Done when:** someone without Ruby, Mono or .NET installed can install and run it.
+**Done when:** someone with nothing installed (no Java, Ruby, Mono or .NET
+SDK) can install and play.
+
+## M7: Microsoft accounts
+
+Deliberately last: it needs paperwork, not just code.
+
+- [ ] Register an Azure app (free), and get Mojang's approval for the
+      Minecraft API. New third-party apps must apply, and that can take a while.
+- [ ] Device code flow: the UI shows a code and a link, and the user signs in
+      with their browser. No embedded browser is needed.
+- [ ] Token chain: Microsoft → Xbox Live → XSTS → Minecraft services → profile.
+- [ ] Store and refresh tokens safely; support signing out.
+
+**Done when:** a real Microsoft account can sign in and play on online servers.
 
 ## Side quests
 
