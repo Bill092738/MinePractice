@@ -94,6 +94,5 @@ next to itself, then for `backend/bin/mp` in any folder above it.
 | Symptom | Cause |
 | --- | --- |
 | `DllNotFoundException: libglib-2.0-0.dll` | GTK# was copied into `bin/` without its `.dll.config`. The projects load it from Mono's GAC; check that `gtk-sharp-2` is installed. |
-| `Cairo.Pattern is leaking` on the console | Harmless warnings from Perspex's 2015 Cairo backend. |
 | `Could not find the backend` in the window | Run the UI from inside the repository, or set `MINEPRACTICE_BACKEND`. |
 | `Could not start the backend` | `ruby` isn't on `PATH`; set `MINEPRACTICE_RUBY`. |

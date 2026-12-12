@@ -21,7 +21,7 @@ The two halves exist and talk to each other.
 
 **Done when:** the UI shows Mojang's version list fetched by the backend. ✔
 
-## M1: Launch vanilla Minecraft (offline account)
+## M1: Launch vanilla Minecraft (offline account) ✅
 
 The core of any launcher.
 
@@ -48,16 +48,13 @@ The core of any launcher.
       it survives the launcher closing; its XML log is parsed and streamed to
       the UI, and the exit code is reported.
 - [x] CLI: `mp install VERSION`, `mp launch VERSION --name NAME`.
-- [x] UI: player name, Play button, progress bar, log view.
+- [x] UI: player name, Play button, progress bar, log view; the version list
+      shows which versions are installed and has a loading bar.
 - [x] Installed versions launch offline (the version file and Java are reused).
 
 **Done when:** both the latest release and 1.8.9 can be installed and started
-from the UI, offline, on a machine without Java installed.
-
-Status: installing and launching 26.4 (Java 25) and 1.8.9 (Java 8) works from
-the CLI, using only the launcher's own Java runtimes, and the UI's backend
-client was tested against the real backend. Still to do: a full click-through
-of Play in the UI.
+from the UI, offline, on a machine without Java installed. ✔ (26.4 on Java 25
+and 1.8.9 on Java 8, using only the launcher's own runtimes; checked on Linux.)
 
 ## M2: Instances and settings
 
@@ -141,7 +138,7 @@ Improvements to the vendored Perspex, done as they're needed:
 - [ ] Chinese input: the GTK backend commits text from the input method, but
       doesn't show what's being typed (preedit). Check fcitx.
 - [ ] File/folder picker: alpha2 has none. Wrap GTK's `FileChooserDialog`.
-- [ ] "Cairo.Pattern is leaking" warnings: the Cairo backend never disposes
-      its patterns.
+- [x] "Cairo.Pattern is leaking" warnings: the Cairo backend never disposed
+      its patterns. Fixed (VENDOR.md, change 5).
 - [ ] Port the upstream unit tests to the SDK build (would catch regressions
       in framework fixes).

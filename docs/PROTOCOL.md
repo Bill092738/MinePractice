@@ -86,14 +86,15 @@ Params: `type` (optional): `"release"`, `"snapshot"`, `"old_beta"` or
 
 Progress: `{"stage": "fetching_manifest"}`.
 
-Returns the versions newest first:
+Returns the versions newest first. `installed` is true once a
+`version.install` (or `game.launch`) of that version has completed:
 
 ```json
 {
   "latest": {"release": "26.4", "snapshot": "26.4.1-rc-1"},
   "versions": [
     {"id": "26.4", "type": "release", "url": "https://piston-meta.mojang.com/...",
-     "sha1": "...", "release_time": "2026-12-08T10:00:00Z"}
+     "sha1": "...", "release_time": "2026-12-08T10:00:00Z", "installed": true}
   ]
 }
 ```
@@ -116,7 +117,7 @@ Progress, in this order:
 | `assets` | Fetching the asset index |
 | `downloading` | Downloading; also `files_done`, `files_total`, `bytes_done`, `bytes_total`. Sent a few times a second. |
 | `natives` | Unpacking native libraries |
-| `done` | Finished |
+| `done` | Finished; the version now counts as installed |
 
 Returns `{"id": "1.21.4", "java": "/path/to/runtimes/java-runtime-delta/bin/java"}`.
 

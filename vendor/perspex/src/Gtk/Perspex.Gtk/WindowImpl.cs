@@ -103,7 +103,7 @@ namespace Perspex.Gtk
         public Point PointToScreen(Point point)
         {
             int x, y;
-            GdkWindow.GetDeskrelativeOrigin(out x, out y);
+            GdkWindow.GetOrigin(out x, out y);
 
             return new Point(point.X + x, point.Y + y);
         }

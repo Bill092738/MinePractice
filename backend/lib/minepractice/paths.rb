@@ -39,6 +39,8 @@ module MinePractice
       def version_json(id) = File.join(version_dir(id), "#{id}.json")
       def client_jar(id) = File.join(version_dir(id), "#{id}.jar")
       def natives_dir(id) = File.join(version_dir(id), "natives")
+      # Written last by a fully completed install; its absence means "not (fully) installed".
+      def installed_marker(id) = File.join(version_dir(id), "installed.json")
       def libraries = File.join(root, "libraries")
       def assets = File.join(root, "assets")
       def asset_index(id) = File.join(assets, "indexes", "#{id}.json")

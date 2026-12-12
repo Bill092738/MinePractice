@@ -8,12 +8,13 @@ namespace MinePractice.Models
     /// </summary>
     public sealed class VersionInfo
     {
-        public VersionInfo(string id, string type, DateTime releaseTime, bool isLatest)
+        public VersionInfo(string id, string type, DateTime releaseTime, bool isLatest, bool isInstalled)
         {
             Id = id;
             Type = type;
             ReleaseTime = releaseTime;
             IsLatest = isLatest;
+            IsInstalled = isInstalled;
         }
 
         public string Id { get; }
@@ -26,6 +27,9 @@ namespace MinePractice.Models
         /// <summary>Whether this is the latest release or the latest snapshot.</summary>
         public bool IsLatest { get; }
 
+        /// <summary>Whether everything this version needs has been downloaded.</summary>
+        public bool IsInstalled { get; }
+
         public static VersionInfo FromJson(JToken version, JToken latest)
         {
             var id = (string)version["id"]!;
@@ -33,7 +37,8 @@ namespace MinePractice.Models
                 id,
                 (string)version["type"]!,
                 ((DateTime)version["release_time"]!).ToUniversalTime(),
-                id == (string?)latest["release"] || id == (string?)latest["snapshot"]);
+                id == (string?)latest["release"] || id == (string?)latest["snapshot"],
+                (bool?)version["installed"] ?? false);
         }
     }
 }

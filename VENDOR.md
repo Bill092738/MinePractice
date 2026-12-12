@@ -73,6 +73,20 @@ shows every change.
    compared against a cached `_clientSize` but never updated it, so it reported
    a "resize" on every move too. It now updates the cache.
 
+5. **No more Cairo leaks or GTK warnings.**
+   - `src/Gtk/Perspex.Cairo/Media/DrawingContext.cs`: every draw call created a
+     brush (a Cairo pattern) and never disposed it, so Mono's finalizer printed
+     "Cairo.Pattern is leaking" hundreds of times a minute. The brush is now
+     disposed when its drawing scope ends (Cairo keeps its own reference while
+     it needs the pattern).
+   - `src/Gtk/Perspex.Cairo/Media/TileBrushes.cs`: image brushes now dispose
+     their intermediate surface, like visual brushes already did.
+   - `src/Gtk/Perspex.Gtk`: the two compiler warnings are gone.
+     `GtkKeyboardDevice.Instance` is marked `new`, since it deliberately hides
+     the base class's `Instance`. `WindowImpl.PointToScreen` uses
+     `GdkWindow.GetOrigin` instead of `GetDeskrelativeOrigin`, which has been
+     deprecated since GTK 2.22.
+
 ## `vendor/nuget/`: NuGet packages
 
 These are the runtime packages the projects reference, as downloaded from

@@ -283,6 +283,9 @@ namespace Perspex.Cairo.Media
 			return Disposable.Create(() => 
 			{
 				_context.Restore();
+				// Cairo holds its own reference while the pattern is in use, so
+				// release ours now instead of leaving it to the finalizer.
+				impl.Dispose();
 			});
         }
 

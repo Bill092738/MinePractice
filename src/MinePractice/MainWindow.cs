@@ -25,6 +25,7 @@ namespace MinePractice
 
         private static readonly Brush Muted = SolidColorBrush.Parse("#727272");
         private static readonly Brush Accent = SolidColorBrush.Parse("#1976d2");
+        private static readonly Brush Green = SolidColorBrush.Parse("#2e9e3e");
 
         private readonly BackendClient? _backend;
         private readonly TextBlock _status;
@@ -37,6 +38,11 @@ namespace MinePractice
         private readonly TextBlock _progressText;
         private readonly TextBlock _log;
         private readonly ScrollViewer _logScroller;
+        private readonly ProgressBar _listLoading;
+
+        // The "installed" label of each row in the version list, so a version can
+        // be marked installed without rebuilding the list (which would scroll it).
+        private readonly Dictionary<string, TextBlock> _installedTags = new Dictionary<string, TextBlock>();
 
         private readonly Queue<string> _logLines = new Queue<string>();
         private bool _logChanged;
@@ -64,6 +70,18 @@ namespace MinePractice
                 [Grid.RowProperty] = 2,
             };
 
+            // Perspex alpha2's ProgressBar has no indeterminate mode; LoadVersions animates it.
+            // Transparent rather than hidden when idle, so the layout doesn't jump.
+            _listLoading = new ProgressBar
+            {
+                Minimum = 0,
+                Maximum = 1,
+                Foreground = Green,
+                Opacity = 0,
+                Margin = new Thickness(16, 0, 8, 4),
+                [Grid.RowProperty] = 3,
+            };
+
             _playerName = new TextBox { Text = "Player", Margin = new Thickness(0, 4, 0, 12) };
 
             _play = new Button
@@ -75,7 +93,14 @@ namespace MinePractice
             };
             _play.Click += (s, e) => Launch();
 
-            _progress = new ProgressBar { Minimum = 0, Maximum = 1, Value = 0, Margin = new Thickness(0, 12, 0, 4) };
+            _progress = new ProgressBar
+            {
+                Minimum = 0,
+                Maximum = 1,
+                Value = 0,
+                Foreground = Green,
+                Margin = new Thickness(0, 12, 0, 4),
+            };
             _progressText = new TextBlock { Foreground = Muted, Text = "Pick a version, then press Play." };
 
             _log = new TextBlock { Text = string.Empty, FontSize = 11, TextWrapping = TextWrapping.Wrap };
@@ -91,7 +116,7 @@ namespace MinePractice
             {
                 Margin = new Thickness(16, 4, 16, 10),
                 Foreground = Muted,
-                [Grid.RowProperty] = 3,
+                [Grid.RowProperty] = 4,
                 [Grid.ColumnSpanProperty] = 2,
             };
 
@@ -116,10 +141,16 @@ namespace MinePractice
                     WithRow(_play, 2),
                     WithRow(_progress, 3),
                     WithRow(_progressText, 4),
-                    WithRow(new TextBlock { Text = "Game log", Foreground = Muted, Margin = new Thickness(0, 12, 0, 0) }, 6),
+                    WithRow(new TextBlock
+                    {
+                        Text = "Game log",
+                        Foreground = Muted,
+                        Margin = new Thickness(0, 20, 0, 0)
+                    }, 6),
                     _logScroller,
                 },
                 [Grid.RowProperty] = 2,
+                [Grid.RowSpanProperty] = 2,
                 [Grid.ColumnProperty] = 1,
             };
 
@@ -135,6 +166,7 @@ namespace MinePractice
                     new RowDefinition(GridLength.Auto),
                     new RowDefinition(GridLength.Auto),
                     new RowDefinition(1, GridUnitType.Star),
+                    new RowDefinition(GridLength.Auto),
                     new RowDefinition(GridLength.Auto),
                 },
                 Children = new Controls
@@ -156,6 +188,7 @@ namespace MinePractice
                         [Grid.RowProperty] = 1,
                     },
                     _versions,
+                    _listLoading,
                     side,
                     _status,
                 },
@@ -183,18 +216,38 @@ namespace MinePractice
             return control;
         }
 
-        private static Control VersionRow(VersionInfo version) => new StackPanel
+        private Control VersionRow(VersionInfo version)
         {
-            Orientation = Orientation.Horizontal,
-            Gap = 12,
-            Children = new Controls
+            var installed = new TextBlock
             {
-                new TextBlock { Text = version.Id, FontSize = 15, Width = 200 },
-                new TextBlock { Text = version.Type, Foreground = Muted, Width = 80 },
-                new TextBlock { Text = version.ReleaseTime.ToString("yyyy-MM-dd"), Foreground = Muted, Width = 90 },
-                new TextBlock { Text = version.IsLatest ? "latest" : string.Empty, Foreground = Accent },
-            },
-        };
+                Text = version.IsInstalled ? "installed" : string.Empty,
+                Foreground = Green,
+                Width = 70,
+            };
+            _installedTags[version.Id] = installed;
+
+            return new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Gap = 12,
+                Children = new Controls
+                {
+                    new TextBlock { Text = version.Id, FontSize = 15, Width = 200 },
+                    new TextBlock { Text = version.Type, Foreground = Muted, Width = 80 },
+                    new TextBlock { Text = version.ReleaseTime.ToString("yyyy-MM-dd"), Foreground = Muted, Width = 90 },
+                    installed,
+                    new TextBlock { Text = version.IsLatest ? "latest" : string.Empty, Foreground = Accent },
+                },
+            };
+        }
+
+        private void MarkInstalled(string id)
+        {
+            if (_installedTags.TryGetValue(id, out var tag))
+            {
+                tag.Text = "installed";
+            }
+        }
 
         private void UpdateButtons()
         {
@@ -215,6 +268,7 @@ namespace MinePractice
             _loadingVersions = true;
             UpdateButtons();
             _status.Text = "Loading the version list…";
+            StartListLoadingBar();
 
             try
             {
@@ -223,9 +277,11 @@ namespace MinePractice
 
                 var latest = result["latest"]!;
                 var versions = result["versions"]!.Select(v => VersionInfo.FromJson(v, latest)).ToList();
+                _installedTags.Clear();
                 _versions.Items = versions;
                 _versions.SelectedItem = versions.FirstOrDefault(v => v.IsLatest) ?? versions.FirstOrDefault();
-                _status.Text = $"{versions.Count} versions. Latest release: {latest["release"]}, latest snapshot: {latest["snapshot"]}.";
+                var installed = versions.Count(v => v.IsInstalled);
+                _status.Text = $"{versions.Count} versions, {installed} installed. Latest release: {latest["release"]}, latest snapshot: {latest["snapshot"]}.";
             }
             catch (BackendException e)
             {
@@ -236,6 +292,37 @@ namespace MinePractice
                 _loadingVersions = false;
                 UpdateButtons();
             }
+        }
+
+        // Sweeps the bar under the list while it loads; fills it and fades it out when done.
+        private void StartListLoadingBar()
+        {
+            _listLoading.Opacity = 1;
+            _listLoading.Value = 0;
+            DispatcherTimer.Run(
+                () =>
+                {
+                    if (_loadingVersions)
+                    {
+                        _listLoading.Value = _listLoading.Value >= 1 ? 0 : _listLoading.Value + 0.04;
+                        return true;
+                    }
+
+                    _listLoading.Value = 1;
+                    DispatcherTimer.Run(
+                        () =>
+                        {
+                            if (!_loadingVersions)
+                            {
+                                _listLoading.Opacity = 0;
+                            }
+
+                            return false;
+                        },
+                        TimeSpan.FromMilliseconds(400));
+                    return false;
+                },
+                TimeSpan.FromMilliseconds(30));
         }
 
         private async void Launch()
@@ -289,8 +376,9 @@ namespace MinePractice
                     ShowProgress(e.Data);
                     break;
                 case "started":
+                    MarkInstalled(version.Id);
                     _progress.Value = 1;
-                    _progressText.Text = $"Minecraft {version.Id} is running.";
+                    _progressText.Text = $"Minecraft {version.Id} is running, please wait for the window to appear.";
                     break;
                 case "log":
                     AppendLog(FormatLog(e.Data));

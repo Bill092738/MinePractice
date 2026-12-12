@@ -105,6 +105,26 @@ class InstallerTest < Minitest::Test
       assert File.executable?(result[:java])
       assert_equal "java", File.readlink(File.join(dir, "runtimes/java-runtime-delta/bin/java-link"))
       assert_equal "m1", File.read(File.join(dir, "runtimes/java-runtime-delta.sha1"))
+      assert_equal "java-runtime-delta", JSON.parse(File.read(layout.installed_marker("test-1")))["java"]
+    end
+  end
+
+  def test_version_list_shows_what_is_installed
+    Dir.mktmpdir do |dir|
+      a = api(dir, FakeHttp.new(responses))
+      assert_equal [false], a.call("versions.list")[:versions].map { |v| v[:installed] }
+
+      a.call("version.install", { "id" => "test-1" })
+      assert_equal [true], a.call("versions.list")[:versions].map { |v| v[:installed] }
+    end
+  end
+
+  def test_failed_install_is_not_marked_installed
+    Dir.mktmpdir do |dir|
+      broken = responses.merge("https://m/lib.jar" => MinePractice::HttpError.new("offline"))
+      assert_raises(MinePractice::DownloadError) { api(dir, FakeHttp.new(broken)).call("version.install", { "id" => "test-1" }) }
+
+      refute File.exist?(MinePractice::Paths::Layout.new(root: dir).installed_marker("test-1"))
     end
   end
 

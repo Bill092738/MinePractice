@@ -2,6 +2,7 @@
 
 require "fileutils"
 require "json"
+require "time"
 require_relative "asset_index"
 require_relative "downloader"
 require_relative "errors"
@@ -55,6 +56,7 @@ module MinePractice
       extract_natives(details, libraries)
       index.place_legacy_files(@layout, @layout.game_dir)
 
+      write_marker(details)
       progress.call(stage: "done")
       Installed.new(details: details, libraries: libraries, asset_index: index,
                     java_path: java.java_path(details.java[:component]), layout: @layout)
@@ -111,6 +113,12 @@ module MinePractice
         downloads << Download.new(url: ref.url, path: @layout.log_config(ref.path), sha1: ref.sha1, size: ref.size)
       end
       downloads
+    end
+
+    # Marks the version as completely installed, so the UI can show it.
+    def write_marker(details)
+      File.write(@layout.installed_marker(details.id),
+                 JSON.generate(java: details.java[:component], installed_at: Time.now.utc.iso8601))
     end
 
     # Old versions keep native libraries in separate jars, unpacked fresh before each launch.

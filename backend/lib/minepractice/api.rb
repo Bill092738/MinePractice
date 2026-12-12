@@ -56,9 +56,13 @@ module MinePractice
     end
 
     # params: "type" => "release" | "snapshot" | "old_beta" | "old_alpha" (optional; all if absent)
+    # Each version also says whether it is installed.
     def versions_list(params, context)
       context.progress(stage: "fetching_manifest")
-      VersionManifest.fetch(http: @http).to_h(type: params["type"])
+      data = VersionManifest.fetch(http: @http).to_h(type: params["type"])
+      dirs = layout
+      data[:versions].each { |v| v[:installed] = File.file?(dirs.installed_marker(v[:id])) }
+      data
     end
 
     # params: "id" => version id
