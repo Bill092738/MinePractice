@@ -1,0 +1,126 @@
+# frozen_string_literal: true
+
+require "fileutils"
+require "json"
+require_relative "asset_index"
+require_relative "downloader"
+require_relative "errors"
+require_relative "http"
+require_relative "java_runtime"
+require_relative "platform"
+require_relative "version_details"
+require_relative "version_manifest"
+require_relative "zip_reader"
+
+module MinePractice
+  # Makes a version ready to launch: its version file, client jar, libraries,
+  # natives, assets, log configuration and Java runtime. Running it again only
+  # fetches what's missing. Once a version is installed it can be launched
+  # offline: the version file and Java runtime are reused when Mojang can't be
+  # reached.
+  class Installer
+    # Everything LaunchCommand needs about an installed version.
+    Installed = Data.define(:details, :libraries, :asset_index, :java_path, :layout)
+
+    def initialize(layout:, http: Http.new, platform: Platform.current, downloader: Downloader.new)
+      @layout = layout
+      @http = http
+      @platform = platform
+      @downloader = downloader
+    end
+
+    # +progress+ is called with keyword arguments: always +stage+ ("version",
+    # "java", "assets", "downloading", "natives", "done"), plus file and byte
+    # counts while downloading.
+    def install(version_id, progress: ->(**) {})
+      progress.call(stage: "version")
+      details = version_details(version_id)
+
+      progress.call(stage: "java")
+      java = JavaRuntime.new(layout: @layout, http: @http, platform: @platform)
+      runtime = java_plan(java, details.java[:component])
+
+      progress.call(stage: "assets")
+      index = asset_index(details)
+      libraries = details.libraries(@platform)
+
+      downloads = [*game_downloads(details, libraries), *index.downloads(@layout), *runtime.downloads]
+      @downloader.fetch_all(downloads, progress: lambda { |p|
+        progress.call(stage: "downloading", files_done: p.files_done, files_total: p.files_total,
+                      bytes_done: p.bytes_done, bytes_total: p.bytes_total)
+      })
+      java.finish(runtime)
+
+      progress.call(stage: "natives")
+      extract_natives(details, libraries)
+      index.place_legacy_files(@layout, @layout.game_dir)
+
+      progress.call(stage: "done")
+      Installed.new(details: details, libraries: libraries, asset_index: index,
+                    java_path: java.java_path(details.java[:component]), layout: @layout)
+    end
+
+    private
+
+    # The version file, fetched through Mojang's manifest. If Mojang can't be
+    # reached, a previously downloaded copy is used.
+    def version_details(id)
+      path = @layout.version_json(id)
+      begin
+        entry = VersionManifest.fetch(http: @http).find(id)
+      rescue HttpError
+        raise unless File.file?(path)
+
+        return VersionDetails.new(JSON.parse(File.read(path)))
+      end
+      raise InvalidRequestError, "Minecraft has no version #{id.inspect}" unless entry
+
+      @downloader.fetch_all([Download.new(url: entry.url, path: path, sha1: entry.sha1)])
+      VersionDetails.new(JSON.parse(File.read(path)))
+    end
+
+    def java_plan(java, component)
+      java.plan(component)
+    rescue HttpError
+      raise unless File.file?(java.java_path(component))
+
+      # Offline, with the runtime already installed: use it as it is.
+      JavaRuntime::Plan.new(component: component, dir: @layout.runtime_dir(component), manifest_sha1: nil,
+                            downloads: [], executables: [], links: [], up_to_date: true)
+    end
+
+    def asset_index(details)
+      ref = details.asset_index
+      path = @layout.asset_index(details.asset_index_id)
+      @downloader.fetch_all([Download.new(url: ref.url, path: path, sha1: ref.sha1, size: ref.size)])
+      AssetIndex.new(details.asset_index_id, JSON.parse(File.read(path)))
+    end
+
+    def game_downloads(details, libraries)
+      client = details.client_jar
+      downloads = [Download.new(url: client.url, path: @layout.client_jar(details.id), sha1: client.sha1,
+                                size: client.size)]
+      libraries.each do |lib|
+        [lib.artifact, lib.natives].compact.each do |ref|
+          downloads << Download.new(url: ref.url, path: File.join(@layout.libraries, ref.path), sha1: ref.sha1,
+                                    size: ref.size)
+        end
+      end
+      if (logging = details.logging)
+        ref = logging[1]
+        downloads << Download.new(url: ref.url, path: @layout.log_config(ref.path), sha1: ref.sha1, size: ref.size)
+      end
+      downloads
+    end
+
+    # Old versions keep native libraries in separate jars, unpacked fresh before each launch.
+    def extract_natives(details, libraries)
+      dir = @layout.natives_dir(details.id)
+      FileUtils.rm_rf(dir)
+      FileUtils.mkdir_p(dir)
+      libraries.select(&:natives).each do |lib|
+        ZipReader.new(File.join(@layout.libraries, lib.natives.path)).extract(dir, exclude: lib.exclude)
+      end
+    end
+  end
+end

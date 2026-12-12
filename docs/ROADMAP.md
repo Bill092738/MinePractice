@@ -25,28 +25,39 @@ The two halves exist and talk to each other.
 
 The core of any launcher.
 
-- [ ] Version details: download and parse a version's JSON (client jar,
+- [x] Version details: download and parse a version's JSON (client jar,
       libraries, asset index, Java version, launch arguments).
-- [ ] Downloader: parallel downloads, SHA-1 checks, retries, resume, and
-      progress reported through the protocol.
-- [ ] Libraries: apply OS/architecture `rules`; extract natives for old
-      versions (before 1.19).
-- [ ] Assets: asset index plus objects (`resources.download.minecraft.net`).
-- [ ] Java, managed by the launcher: each version's JSON names the Java it
+- [x] Downloader: parallel downloads over kept-alive connections, SHA-1
+      checks, retries, resume, and progress reported through the protocol.
+- [x] Libraries: apply OS/architecture `rules`; extract natives for old
+      versions (before 1.19) with a small ZIP reader of our own.
+- [x] Assets: asset index plus objects (`resources.download.minecraft.net`),
+      including the "virtual" layout of very old versions.
+- [x] Java, managed by the launcher: each version's JSON names the Java it
       needs (`javaVersion`). Today that is 25 for 26.x, 21 for 1.20.5–1.21.x,
       17 for 1.17–1.20.4 and 8 for 1.16 and older. Missing runtimes are
       downloaded into the data dir from Mojang's Java runtime manifest, the
-      same source the official launcher uses. The system's Java isn't used by
-      default, so a wrong Java version can't break a launch.
-- [ ] Offline account: any player name, with the standard offline UUID
+      same source the official launcher uses. The system's Java isn't used, so
+      a wrong Java version can't break a launch.
+- [x] Offline account: any player name, with the standard offline UUID
       (derived from `OfflinePlayer:<name>`).
-- [ ] Launch arguments: modern `arguments` (with rules and `${...}`
-      placeholders) and legacy `minecraftArguments`.
-- [ ] Launch: start the game, stream its log to the UI, report exit/crash.
-- [ ] UI: player name, Play button, progress bar, log view.
+- [x] Launch arguments: modern `arguments` (with rules and `${...}`
+      placeholders) and legacy `minecraftArguments`, plus Mojang's log4j
+      configuration (which also guards against Log4Shell).
+- [x] Launch: the game runs in its own process group and logs to a file, so
+      it survives the launcher closing; its XML log is parsed and streamed to
+      the UI, and the exit code is reported.
+- [x] CLI: `mp install VERSION`, `mp launch VERSION --name NAME`.
+- [x] UI: player name, Play button, progress bar, log view.
+- [x] Installed versions launch offline (the version file and Java are reused).
 
 **Done when:** both the latest release and 1.8.9 can be installed and started
 from the UI, offline, on a machine without Java installed.
+
+Status: installing and launching 26.4 (Java 25) and 1.8.9 (Java 8) works from
+the CLI, using only the launcher's own Java runtimes, and the UI's backend
+client was tested against the real backend. Still to do: a full click-through
+of Play in the UI.
 
 ## M2: Instances and settings
 

@@ -73,12 +73,13 @@ namespace MinePractice.Backend
 
         /// <summary>
         /// Sends a request and completes with its result, or fails with a
-        /// <see cref="BackendException"/>. Progress events go to <paramref name="progress"/>.
+        /// <see cref="BackendException"/>. The request's events (progress, log
+        /// lines, ...) go to <paramref name="events"/>.
         /// </summary>
-        public Task<JToken> RequestAsync(string method, object? parameters = null, IProgress<JObject>? progress = null)
+        public Task<JToken> RequestAsync(string method, object? parameters = null, IProgress<BackendEvent>? events = null)
         {
             var id = Interlocked.Increment(ref _nextId);
-            var pending = new Pending(progress);
+            var pending = new Pending(events);
             _pending[id] = pending;
 
             var request = new JObject
@@ -183,9 +184,9 @@ namespace MinePractice.Backend
             var key = (long)id;
             if (eventName != null)
             {
-                if (_pending.TryGetValue(key, out var listener) && eventName == "progress")
+                if (_pending.TryGetValue(key, out var listener))
                 {
-                    listener.Progress?.Report((JObject?)message["data"] ?? new JObject());
+                    listener.Events?.Report(new BackendEvent(eventName, (JObject?)message["data"] ?? new JObject()));
                 }
 
                 return;
@@ -228,15 +229,15 @@ namespace MinePractice.Backend
 
         private sealed class Pending
         {
-            public Pending(IProgress<JObject>? progress)
+            public Pending(IProgress<BackendEvent>? events)
             {
-                Progress = progress;
+                Events = events;
             }
 
             public TaskCompletionSource<JToken> Result { get; } =
                 new TaskCompletionSource<JToken>(TaskCreationOptions.RunContinuationsAsynchronously);
 
-            public IProgress<JObject>? Progress { get; }
+            public IProgress<BackendEvent>? Events { get; }
         }
     }
 }

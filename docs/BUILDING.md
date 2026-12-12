@@ -60,6 +60,7 @@ prefix.
 | Run the UI | `mono src/MinePractice/bin/Debug/net48/MinePractice.exe` |
 | Backend tests | `cd backend && bundle exec rake test` |
 | Use the backend directly | `backend/bin/mp versions`, `backend/bin/mp help` |
+| Install and play without the UI | `backend/bin/mp launch 1.21.4 --name Steve` |
 | Talk the protocol by hand | `echo '{"id":1,"method":"hello"}' \| backend/bin/mp serve` |
 | Perspex's 2015 sample app | see below |
 

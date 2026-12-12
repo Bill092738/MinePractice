@@ -23,6 +23,13 @@ module MinePractice
     end
   end
 
+  # Something this platform can't do, e.g. Mojang publishes no Java runtime for it.
+  class UnsupportedError < Error
+    def code
+      "unsupported"
+    end
+  end
+
   # The caller sent something invalid: an unknown method or bad parameters.
   class InvalidRequestError < Error
     def initialize(message, code: "invalid_request")

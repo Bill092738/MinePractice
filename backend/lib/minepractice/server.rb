@@ -44,11 +44,13 @@ module MinePractice
 
     private
 
-    # Reports progress for one request.
+    # Sends events about one request.
     Context = Data.define(:server, :id) do
-      def progress(**data)
-        server.emit(id: id, event: "progress", data: data)
+      def event(name, **data)
+        server.emit(id: id, event: name, data: data)
       end
+
+      def progress(**data) = event("progress", **data)
     end
 
     def handle(line)

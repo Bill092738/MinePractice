@@ -9,10 +9,12 @@ normal command-line tool.
 ## Using it
 
 ```sh
-bin/mp versions                 # releases, newest first
-bin/mp versions --all --json    # every version, as JSON
-bin/mp paths                    # where the launcher keeps its data
-bin/mp serve                    # protocol mode (what the UI uses)
+bin/mp versions                      # releases, newest first
+bin/mp versions --all --json         # every version, as JSON
+bin/mp install 1.21.4                # download everything 1.21.4 needs, Java included
+bin/mp launch 1.21.4 --name Steve    # install if needed, then play offline as Steve
+bin/mp paths                         # where the launcher keeps its data
+bin/mp serve                         # protocol mode (what the UI uses)
 ```
 
 Try the protocol by hand:
@@ -32,7 +34,10 @@ gem install --user-install bundler minitest rake   # once
 bundle exec rake test                               # or just: rake
 ```
 
-The tests never touch the network: they use `FakeHttp` and the fixtures in `test/fixtures/`.
+The tests never touch the network: they use `FakeHttp` and the fixtures in
+`test/fixtures/` (including two real version files, 26.4 and 1.8.9, for the
+modern and old formats). `installer_test.rb` installs and "launches" a tiny
+made-up version end to end against faked servers.
 
 ## Layout
 
@@ -42,9 +47,21 @@ lib/minepractice/
   api.rb                      the operations the backend offers (CLI and server both use it)
   server.rb                   JSON-lines server for the UI
   cli.rb                      the `mp` command
+  installer.rb                makes a version ready to launch (ties the pieces below together)
   version_manifest.rb         Mojang's version list
-  http.rb                     small HTTP client (timeouts, redirects, JSON)
-  paths.rb                    where data lives on each OS
+  version_details.rb          one version's file: libraries, assets, Java, arguments
+  rules.rb                    the "rules" in version files (OS, architecture, features)
+  asset_index.rb              game assets, including the old "virtual" layout
+  java_runtime.rb             Mojang's Java runtimes, installed per version
+  downloader.rb               parallel downloads with checksums, retries and resume
+  zip_reader.rb               minimal ZIP reader for native-library jars
+  launch_command.rb           the Java command line that starts the game
+  game_process.rb             runs the game, follows and parses its log
+  offline_account.rb          offline players and their UUIDs
+  platform.rb                 OS and CPU, in Mojang's terms
+  maven.rb                    Maven coordinates to paths
+  http.rb                     small HTTP client (timeouts, redirects, JSON, downloads)
+  paths.rb                    where data lives on each OS, and the folder layout
   errors.rb                   errors with stable codes for the protocol
 test/                         minitest suite
 ```

@@ -23,8 +23,9 @@ learning project: the UI runs on an early version of the framework that later
 became Avalonia, which lives in this repository and gets fixed as needed.
 
 > **Status: early development.** Nothing is released yet. Today the launcher
-> lists Minecraft versions (milestone M0). Launching the game is next (M1).
-> See the [roadmap](docs/ROADMAP.md).
+> can download and start any vanilla Minecraft version with an offline
+> account, fetching the right Java by itself (milestone M1). Instances and
+> settings are next (M2). See the [roadmap](docs/ROADMAP.md).
 
 ## Contents
 

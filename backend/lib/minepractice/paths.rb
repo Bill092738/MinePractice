@@ -30,5 +30,26 @@ module MinePractice
     def blank?(value)
       value.nil? || value.empty?
     end
+
+    # The folders inside the data dir. Laid out like Mojang's .minecraft, so
+    # anyone who knows that layout can find their way around.
+    Layout = Data.define(:root) do
+      def versions = File.join(root, "versions")
+      def version_dir(id) = File.join(versions, id)
+      def version_json(id) = File.join(version_dir(id), "#{id}.json")
+      def client_jar(id) = File.join(version_dir(id), "#{id}.jar")
+      def natives_dir(id) = File.join(version_dir(id), "natives")
+      def libraries = File.join(root, "libraries")
+      def assets = File.join(root, "assets")
+      def asset_index(id) = File.join(assets, "indexes", "#{id}.json")
+      def asset_object(hash) = File.join(assets, "objects", hash[0, 2], hash)
+      def virtual_assets(id) = File.join(assets, "virtual", id)
+      def log_config(id) = File.join(assets, "log_configs", id)
+      def runtimes = File.join(root, "runtimes")
+      def runtime_dir(component) = File.join(runtimes, component)
+      # Until instances arrive (M2), every version shares one game folder.
+      def game_dir = File.join(root, "game")
+      def logs = File.join(root, "logs")
+    end
   end
 end

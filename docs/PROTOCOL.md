@@ -39,6 +39,8 @@ request and arrives before its result. Without one, it is about the backend.
 ```
 
 Requests run concurrently, so results can arrive in any order. Match them by `id`.
+A request can be long-lived: `game.launch` answers only when the game exits,
+and sends events the whole time it runs.
 
 ## Events
 
@@ -46,6 +48,8 @@ Requests run concurrently, so results can arrive in any order. Match them by `id
 |---|---|---|
 | `ready` | none | `version`, `protocol`. Always the first message. |
 | `progress` | request | Varies by method. Always has `stage`. |
+| `started` | request | `game.launch`: the game is running. `pid`, `log_file`. |
+| `log` | request | `game.launch`: one log entry. `message`, and for the game's own log lines also `level`, `logger`, `thread` and `time` (ISO 8601, UTC). |
 
 ## Error codes
 
@@ -56,6 +60,9 @@ Requests run concurrently, so results can arrive in any order. Match them by `id
 | `unknown_method` | No such method. |
 | `http_error` | A server couldn't be reached, timed out or answered with an error status. |
 | `bad_response` | A server answered with data the backend didn't understand. |
+| `download_failed` | Files couldn't be downloaded or failed their checksum, even after retries. |
+| `bad_archive` | A downloaded archive (a natives jar) couldn't be unpacked. |
+| `unsupported` | Not possible on this platform, e.g. Mojang has no Java runtime for it. |
 | `internal_error` | A bug in the backend. Details are on its stderr. |
 
 The UI adds one code of its own, `backend_not_running`: the backend couldn't
@@ -90,3 +97,46 @@ Returns the versions newest first:
   ]
 }
 ```
+
+### `version.install`
+
+Params: `id`, a version id such as `"1.21.4"`.
+
+Downloads everything the version needs that isn't there yet: its version
+file, client jar, libraries, natives, assets, log configuration and the Java
+runtime it was built for. Files that are already present are kept. An
+installed version can be installed again offline.
+
+Progress, in this order:
+
+| `stage` | Meaning |
+| --- | --- |
+| `version` | Fetching the version file |
+| `java` | Checking the Java runtime |
+| `assets` | Fetching the asset index |
+| `downloading` | Downloading; also `files_done`, `files_total`, `bytes_done`, `bytes_total`. Sent a few times a second. |
+| `natives` | Unpacking native libraries |
+| `done` | Finished |
+
+Returns `{"id": "1.21.4", "java": "/path/to/runtimes/java-runtime-delta/bin/java"}`.
+
+### `game.launch`
+
+Params:
+
+| Name | Type | Notes |
+| --- | --- | --- |
+| `version` | string | Version id |
+| `player_name` | string | Offline account name: 3 to 16 letters, digits or underscores |
+| `memory_mb` | integer | Optional, default 2048, between 512 and 65536 |
+
+Installs the version like `version.install` (same progress events), then
+sends `{"stage": "starting"}`, starts the game and sends `started`. Then it
+sends a `log` event for every log entry until the game exits.
+
+The game writes its output to `logs/game-latest.log` in the data dir and runs
+in its own process group, so it keeps running if the launcher closes.
+
+Returns `{"exit_code": 0, "signal": null, "log_file": "..."}`. `exit_code` is
+`null` if the game was killed by a signal.
+
