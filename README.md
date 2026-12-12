@@ -5,6 +5,7 @@
 **A Minecraft launcher you can just open and play. No "install Java first".**
 
 ![Status](https://img.shields.io/badge/status-early%20development-orange)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Ruby](https://img.shields.io/badge/backend-Ruby%203.4-cc342d)
 ![C#](https://img.shields.io/badge/UI-C%23%20%C2%B7%20Perspex%200.1-512bd4)
 ![Platforms](https://img.shields.io/badge/platforms-Linux%20%C2%B7%20Windows-2e7d32)
@@ -138,8 +139,8 @@ See [BUILDING.md](docs/BUILDING.md) for the requirements, tests and configuratio
 
 ## License
 
-Not chosen yet. Third-party code under `vendor/` keeps its own licenses (MIT,
-Ms-PL, BSD-3-Clause, Apache 2.0); see [VENDOR.md](VENDOR.md).
+MinePractice's own code is released under the [MIT License](LICENSE) © 2026 Bill Zhao.
 
-MinePractice is not an official Minecraft product and is not affiliated with
-Mojang or Microsoft.
+Third-party code under `vendor/` keeps its own licenses: MIT (Perspex, Newtonsoft.Json, Splat), Ms-PL (the ReactiveUI files), BSD-3-Clause (HTML-Renderer) and Apache 2.0 (Rx, Serilog). [VENDOR.md](VENDOR.md) lists each component, its license and the changes made to it.
+
+MinePractice is not an official Minecraft product and is not affiliated with Mojang or Microsoft.
