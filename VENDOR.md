@@ -46,6 +46,25 @@ shows every change.
    The upstream `docs/` and `readme.md` still mention XAML and were left as
    they are.
 
+3. **Builds with the modern .NET SDK** instead of 2015 Visual Studio. The 15
+   framework projects and `samples/TestApplication` were converted from
+   PCL/.NET 4.5 project files to SDK-style projects targeting `net48`:
+   - Each project still lists its own source files (`EnableDefaultItems` is
+     off in `Directory.Build.props`), so exactly the same files are compiled.
+   - `packages.config` was replaced by `PackageReference`.
+   - `nuget.config` at the repo root restores only from `vendor/nuget/`.
+   - On Linux, the build uses Mono's 4.8 reference assemblies and facades.
+     GTK# is referenced from the Mono GAC and isn't copied into `bin/`,
+     because the GAC copy carries the `.dll.config` maps to the native
+     libraries.
+   - Other project-file fixes: HtmlRenderer references `System.Net.Http`, and
+     Perspex.Gtk turns off deterministic builds for its `1.0.*` version.
+   - The sample references the backend for its OS and defines `PERSPEX_GTK`
+     off Windows.
+   - The broken `TestApplication-Mono.csproj` was removed; its paths no longer
+     matched the tree even upstream.
+   - Not converted yet: the Windows backends (`src/Windows/`) and `tests/`.
+
 ## `vendor/nuget/`: NuGet packages
 
 These are the runtime packages the projects reference, as downloaded from

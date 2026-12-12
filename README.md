@@ -15,13 +15,21 @@ vendor/nuget/     NuGet packages it depends on
 
 ## Building
 
-Not set up yet. The plan is to convert the old PCL/.NET Framework 4.5 project
-files to SDK-style projects that target `net48`, build them with the .NET SDK,
-and run them on Mono on Linux.
+The framework builds with the modern .NET SDK, targeting .NET Framework 4.8, and
+runs on Mono with the GTK2/Cairo backend. NuGet restores only from
+`vendor/nuget/`, so no network is needed.
 
 Requirements on Arch/Artix:
 
 ```sh
 sudo pacman -S --needed mono dotnet-sdk gtk2
 paru -S gtk-sharp-2   # GTK# 2 bindings, from the AUR
+```
+
+Build and run the 2015 sample app:
+
+```sh
+dotnet build vendor/perspex/samples/TestApplication/TestApplication.csproj
+cd vendor/perspex/samples/TestApplication/bin/Debug/net48
+mono TestApplication.exe   # run from this folder: it loads images by relative path
 ```
