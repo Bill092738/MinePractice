@@ -10,7 +10,7 @@ namespace Perspex.Win32
     {
         private static readonly System.Windows.Forms.UserControl WinFormsControl = new System.Windows.Forms.UserControl();
 
-        public IntPtr Handle { get; private set; }
+        public new IntPtr Handle { get; private set; }
 
         protected override IntPtr CreateWindowOverride(ushort atom)
         {

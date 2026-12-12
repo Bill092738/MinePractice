@@ -64,7 +64,7 @@ shows every change.
      off Windows.
    - The broken `TestApplication-Mono.csproj` was removed; its paths no longer
      matched the tree even upstream.
-   - Not converted yet: the Windows backends (`src/Windows/`) and `tests/`.
+   - Not converted yet: `tests/`. (The Windows backends followed in change 6.)
 
 4. **GTK windows can be sized.** In `src/Gtk/Perspex.Gtk/WindowImpl.cs`,
    `ClientSize` was an empty auto-property: setting a window's size did
@@ -87,6 +87,26 @@ shows every change.
      `GdkWindow.GetOrigin` instead of `GetDeskrelativeOrigin`, which has been
      deprecated since GTK 2.22.
 
+6. **Windows backends build too.** `src/Windows/Perspex.Win32` and
+   `src/Windows/Perspex.Direct2D1` were converted to SDK-style projects like
+   the rest (their `packages.config` removed). Direct2D's SharpDX comes from
+   `vendor/sharpdx/` (below). `build/perspex-backend.props` picks the backend
+   an app references: `gtk` or `win32`, by default whichever matches the
+   build machine; `-p:PerspexBackend=win32` builds for Windows on Linux.
+   `EmbeddedWindowImpl.Handle` is marked `new`, as in change 5. The unedited
+   ReactiveUI source that Win32 pulls in (through Perspex.Diagnostics) has its
+   two warnings silenced in `Perspex.ReactiveUI.csproj` instead.
+   These backends compile, but haven't been run on Windows yet.
+
+## `vendor/sharpdx/`: SharpDX
+
+The three DLLs Perspex's Direct2D backend needs, from SharpDX **2.6.3**
+(`Bin/DirectX11-net40` in the `SharpDX` NuGet package, the profile the
+original project used): `SharpDX.dll`, `SharpDX.Direct2D1.dll`,
+`SharpDX.DXGI.dll`. MIT license, see `vendor/sharpdx/LICENSE`. The package
+itself is 49 MB, mostly builds for other platforms, so only these 870 KB are
+kept.
+
 ## `vendor/nuget/`: NuGet packages
 
 These are the runtime packages the projects reference, as downloaded from
@@ -105,5 +125,4 @@ nuget.org if needed:
 - `Microsoft.Bcl`, `Microsoft.Bcl.Build`: Microsoft's proprietary library
   license. They only add async support to the old PCL profiles and aren't
   needed once the projects target .NET Framework 4.8.
-- `SharpDX*` 2.6.3 (49 MB): used only by the Windows Direct2D backend.
 - Test-only packages: xunit, Moq, AutoFixture, Magick.NET.

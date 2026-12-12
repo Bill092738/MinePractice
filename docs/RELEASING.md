@@ -1,0 +1,100 @@
+# Releasing
+
+MinePractice ships in small, frequent releases. Each release is a vertical
+slice: something a player can notice, taken from the [roadmap](ROADMAP.md)
+through to a package someone can download. The roadmap lists which milestones
+go into which release.
+
+## Versions
+
+[Semantic Versioning](https://semver.org/). Until 1.0, the minor number goes
+up for every release with new features (0.1.0, 0.2.0, ...) and the patch
+number for fix-only releases (0.1.1).
+
+The version lives in two places, which must agree; `packaging/version.sh`
+checks it and every build script calls it:
+
+- `backend/lib/minepractice/version.rb` (`VERSION`)
+- `src/MinePractice/MinePractice.csproj` (`<Version>`)
+
+## Checklist
+
+1. **Changelog.** Move the entries under "Unreleased" in
+   [CHANGELOG.md](../CHANGELOG.md) to a new section for the version and date.
+   Write them for players, not developers.
+2. **Version.** Bump both places above.
+3. **Tests.** `cd backend && bundle exec rake test` passes, and clean builds
+   of the app have no warnings for either backend:
+   `dotnet build --no-incremental src/MinePractice/MinePractice.csproj`, and
+   the same with `-p:PerspexBackend=win32`.
+4. **Packages.**
+   ```sh
+   packaging/build-appimage.sh    # dist/MinePractice-<version>-x86_64.AppImage
+   packaging/build-msi.sh         # dist/MinePractice-<version>-x64.msi
+   ```
+5. **Smoke test.** `packaging/test-appimage.sh` must print `PASS`. It runs the
+   AppImage in a clean Fedora container on a virtual screen, presses Play and
+   waits for Minecraft to load; screenshots land in `dist/smoke-test/`. Test
+   the MSI on Windows when possible (install, Play, uninstall). Until that has
+   happened, mark the MSI as experimental in the release notes.
+6. **Checksums.** `cd dist && sha256sum *.AppImage *.msi > SHA256SUMS`
+7. **Commit, tag, push.** Commit with "Release <version>", then
+   `git tag v<version>` and push the commit and the tag.
+8. **GitHub release.** Create a release for the tag. Use the version's
+   changelog section as the notes, and attach the AppImage, the MSI and
+   `SHA256SUMS`.
+9. **Start the next round.** Add an empty "Unreleased" section to the
+   changelog again.
+
+## How the packages are built
+
+Both packages carry everything they need: players install nothing else.
+Minecraft and its Java are downloaded by the launcher when needed.
+
+### Linux: AppImage
+
+`packaging/build-appimage.sh` builds the UI in Release mode, then assembles
+the AppImage in an **Ubuntu 22.04** container (`packaging/linux/`). An
+AppImage runs on systems whose glibc is at least as new as the build
+system's, so building on an older distro makes it run on more systems.
+
+Inside the AppImage:
+
+| Part | Where it comes from |
+| --- | --- |
+| Mono 6.8 runtime and class libraries | Ubuntu's packages; Mono finds its files relative to its own binary |
+| GTK 2 and GTK# | Ubuntu's packages; GTK#'s glue libraries are remapped from absolute paths to plain names |
+| Ruby 3.4 | Built from source in the container, with `--enable-load-relative` so it can live anywhere |
+| Other native libraries | Collected by [linuxdeploy](https://github.com/linuxdeploy/linuxdeploy), minus its excludelist (glibc, libGL, ...) |
+| License texts | `usr/share/doc/minepractice/`, including every bundled Ubuntu package's copyright file |
+
+`packaging/linux/AppRun` starts it. It puts the bundled libraries on
+`LD_LIBRARY_PATH` (the backend restores the original value for the game),
+and points Ruby at the system's CA certificates.
+
+### Windows: MSI (experimental)
+
+`packaging/build-msi.sh` builds the UI with Perspex's Windows backends
+(`-p:PerspexBackend=win32`, possible on Linux), then makes the MSI with
+[wixl](https://gitlab.gnome.org/GNOME/msitools) in a container
+(`packaging/windows/`). It contains the UI, the backend's code, and
+[RubyInstaller](https://rubyinstaller.org)'s portable Ruby. The UI uses the
+.NET Framework 4.8 that comes with Windows 10/11.
+
+The MSI installs for the current user only, into
+`%LOCALAPPDATA%\Programs\MinePractice`, without asking for admin rights, and
+adds a Start menu shortcut. `UpgradeCode` in `packaging/windows/MinePractice.wxs`
+must never change: it is how a new version replaces an old one.
+
+### Pinned downloads
+
+Updated by hand, with the new checksum:
+
+| What | Where it's pinned |
+| --- | --- |
+| Ruby source (AppImage) | `RUBY_VERSION`, `RUBY_SHA256` in `packaging/linux/make-appimage.sh` |
+| RubyInstaller (MSI) | `RUBY_RELEASE`, `RUBY_SHA256` in `packaging/windows/make-msi.sh` |
+| linuxdeploy | Its "continuous" build; the build log prints its SHA-256 |
+
+Downloads and the Ruby build are cached in `.cache/packaging/`; delete it to
+start fresh.

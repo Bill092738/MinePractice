@@ -1,0 +1,21 @@
+#!/bin/sh
+# Entry point of the MinePractice AppImage.
+here="$(dirname "$(readlink -f "$0")")"
+
+# Use the bundled libraries (GTK 2, GTK#'s glue, OpenSSL, ...) first. The
+# backend puts the original value back before it starts the game, so Minecraft
+# only sees the system's libraries.
+export MINEPRACTICE_ORIG_LD_LIBRARY_PATH="${LD_LIBRARY_PATH-}"
+export LD_LIBRARY_PATH="$here/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+
+# The bundled Ruby was built on Ubuntu and looks for CA certificates where
+# Ubuntu keeps them; point it at this system's bundle instead.
+if [ -z "${SSL_CERT_FILE-}" ]; then
+  for f in /etc/ssl/certs/ca-certificates.crt /etc/pki/tls/certs/ca-bundle.crt \
+           /etc/ssl/ca-bundle.pem /etc/ssl/cert.pem; do
+    if [ -f "$f" ]; then export SSL_CERT_FILE="$f"; break; fi
+  done
+fi
+
+# Mono finds its assemblies and config relative to its own path (usr/lib/mono, usr/etc/mono).
+exec "$here/usr/bin/mono" "$here/usr/lib/minepractice/MinePractice.exe" "$@"

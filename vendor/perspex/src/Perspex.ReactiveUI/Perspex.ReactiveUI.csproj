@@ -5,6 +5,8 @@
     <AssemblyName>Perspex.ReactiveUI</AssemblyName>
     <RootNamespace>Perspex.ReactiveUI</RootNamespace>
     <DefineConstants>$(DefineConstants);MONO;PORTABLE</DefineConstants>
+    <!-- Warnings in the vendored ReactiveUI source (Ms-PL), left unedited on purpose. -->
+    <NoWarn>$(NoWarn);CS0108;CS0169</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

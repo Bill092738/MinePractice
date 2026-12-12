@@ -26,14 +26,13 @@
     <ProjectReference Include="..\..\vendor\perspex\src\Perspex.Themes.Default\Perspex.Themes.Default.csproj" />
   </ItemGroup>
 
-  <!-- Perspex loads its platform backend by assembly name at startup
-       (Application.InitializeSubsystems), so reference the one for this OS. -->
-  <ItemGroup Condition="'$(OS)' != 'Windows_NT'">
+  <!-- The Perspex platform backend: see build/perspex-backend.props. -->
+  <ItemGroup Condition="'$(PerspexBackend)' == 'gtk'">
     <ProjectReference Include="..\..\vendor\perspex\src\Gtk\Perspex.Cairo\Perspex.Cairo.csproj" />
     <ProjectReference Include="..\..\vendor\perspex\src\Gtk\Perspex.Gtk\Perspex.Gtk.csproj" />
   </ItemGroup>
 
-  <ItemGroup Condition="'$(OS)' == 'Windows_NT'">
+  <ItemGroup Condition="'$(PerspexBackend)' == 'win32'">
     <ProjectReference Include="..\..\vendor\perspex\src\Windows\Perspex.Direct2D1\Perspex.Direct2D1.csproj" />
     <ProjectReference Include="..\..\vendor\perspex\src\Windows\Perspex.Win32\Perspex.Win32.csproj" />
   </ItemGroup>

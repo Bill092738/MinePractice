@@ -29,6 +29,8 @@ namespace MinePractice.Backend
     /// <item>MINEPRACTICE_BACKEND: a packaged executable, or a script (a file starting
     /// with "#!", such as backend/bin/mp) to run with Ruby.</item>
     /// <item>A packaged executable next to the app: backend/mp.exe or backend/mp.</item>
+    /// <item>A packaged Ruby next to the app: backend/ruby/bin/ruby(.exe) running
+    /// backend/bin/mp. This is how the AppImage and the MSI ship the backend.</item>
     /// <item>The source tree, for development: the first backend/bin/mp found walking up
     /// from the app's folder, run with Ruby.</item>
     /// </list>
@@ -60,6 +62,16 @@ namespace MinePractice.Backend
                 if (File.Exists(packaged))
                 {
                     return new BackendCommand(packaged, ServeArgument, packaged);
+                }
+            }
+
+            var bundledScript = Path.Combine(appDirectory, "backend", "bin", "mp");
+            foreach (var name in new[] { "ruby.exe", "ruby" })
+            {
+                var bundledRuby = Path.Combine(appDirectory, "backend", "ruby", "bin", name);
+                if (File.Exists(bundledRuby) && File.Exists(bundledScript))
+                {
+                    return RubyScript(bundledRuby, bundledScript, "bundled Ruby");
                 }
             }
 

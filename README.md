@@ -22,10 +22,10 @@ The name is *mine* (Minecraft, and "my own") + *practice*. It is also a
 learning project: the UI runs on an early version of the framework that later
 became Avalonia, which lives in this repository and gets fixed as needed.
 
-> **Status: early development.** Nothing is released yet. Today the launcher
-> can download and start any vanilla Minecraft version with an offline
-> account, fetching the right Java by itself (milestone M1). Instances and
-> settings are next (M2). See the [roadmap](docs/ROADMAP.md).
+> **Status: early development.** Version 0.1 can download and start any
+> vanilla Minecraft version with an offline account, fetching the right Java
+> by itself. Instances and settings are next (0.2). See the
+> [changelog](CHANGELOG.md) and the [roadmap](docs/ROADMAP.md).
 
 ## Contents
 
@@ -53,12 +53,15 @@ Planned features. Checked ones work today.
 
 ## Download
 
-No release yet. Once there is one, it will be on the [Releases](https://github.com/Bill092738/MinePractice/releases) page:
+Get the latest version from the [Releases](https://github.com/Bill092738/MinePractice/releases) page:
 
 | Platform | Package | How to start |
 | --- | --- | --- |
-| Linux (x86-64) | `MinePractice-x86_64.AppImage` | Mark it executable (`chmod +x`), then double-click it |
-| Windows 10/11 | `MinePractice.msi` | Double-click to install, then use the Start menu |
+| Linux (x86-64) | `MinePractice-<version>-x86_64.AppImage` | Mark it executable (`chmod +x`), then double-click it |
+| Windows 10/11 (x64) | `MinePractice-<version>-x64.msi` | Double-click to install, then use the Start menu. **Experimental**: not yet tested on Windows |
+
+Nothing else needs to be installed: the packages bring their own runtimes,
+and the launcher downloads Minecraft and the right Java when you play.
 
 The packages aren't code-signed. Windows SmartScreen may say "Windows protected
 your PC": choose **More info → Run anyway**.
@@ -92,7 +95,7 @@ command-line tool (`mp versions`, ...). The UI starts it as a child process.
 | Backend | Ruby 3.4, standard library only |
 | Protocol | JSON lines, documented in [PROTOCOL.md](docs/PROTOCOL.md) |
 | Java | A bundled Java 25 runtime, plus Java 8/17/21 downloaded on demand (planned) |
-| Packaging | AppImage and MSI; the backend becomes a single binary with Tebako (planned) |
+| Packaging | AppImage (built on Ubuntu 22.04) and a per-user MSI, each with a bundled Ruby; see [RELEASING.md](docs/RELEASING.md) |
 
 ## Building from source
 
@@ -124,7 +127,7 @@ See [BUILDING.md](docs/BUILDING.md) for the requirements, tests and configuratio
 ## Limitations
 
 - **No macOS.** Perspex 0.1.0-alpha2 has no macOS backend.
-- **No Windows build yet.** Perspex's Windows backends still have to be ported to the new build (milestone M6).
+- **Windows is experimental.** The MSI is built on Linux and hasn't been tested on Windows yet.
 - **Chinese input** may not show the text being typed (preedit) in the GTK backend.
 - **No Microsoft accounts yet.** They need an Azure app and Mojang's approval, so they come after offline and LittleSkin accounts.
 
@@ -132,7 +135,10 @@ See [BUILDING.md](docs/BUILDING.md) for the requirements, tests and configuratio
 
 | Document | Contents |
 | --- | --- |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | Milestones and progress |
+| [CHANGELOG.md](CHANGELOG.md) | What changed in each release |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Releases, milestones and progress |
+| [docs/RELEASING.md](docs/RELEASING.md) | How releases and packages are made |
+| [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) | Third-party software in the packages, and its licenses |
 | [docs/BUILDING.md](docs/BUILDING.md) | Building, running and testing from source |
 | [docs/PROTOCOL.md](docs/PROTOCOL.md) | The protocol between UI and backend |
 | [backend/README.md](backend/README.md) | The backend and its command line |

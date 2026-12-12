@@ -15,6 +15,7 @@ Perspex's Windows backends ported first (roadmap milestone M6).
 | GTK 2 and GTK# 2 | GTK 2.24, GTK# 2.12 | Perspex's Linux backend |
 | Ruby | 3.4 | The backend |
 | Bundler, minitest, rake | any recent | Backend tests |
+| Docker | any recent | Only for building release packages (see [RELEASING.md](RELEASING.md)) |
 
 NuGet packages come from `vendor/nuget/`, so building needs no network.
 
@@ -63,6 +64,8 @@ prefix.
 | Install and play without the UI | `backend/bin/mp launch 1.21.4 --name Steve` |
 | Talk the protocol by hand | `echo '{"id":1,"method":"hello"}' \| backend/bin/mp serve` |
 | Perspex's 2015 sample app | see below |
+| Build and test the release packages | `packaging/build-appimage.sh`, `packaging/build-msi.sh`, `packaging/test-appimage.sh` (see [RELEASING.md](RELEASING.md)) |
+| Build the UI for Windows (on Linux) | `dotnet build -p:PerspexBackend=win32 src/MinePractice/MinePractice.csproj` |
 
 The backend tests run offline: they use a fake HTTP client and fixtures. See
 [backend/README.md](../backend/README.md) for how the backend is organized.

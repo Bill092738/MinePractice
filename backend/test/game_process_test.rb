@@ -49,6 +49,14 @@ class Log4jXmlTest < Minitest::Test
 end
 
 class GameProcessTest < Minitest::Test
+  def test_game_gets_the_original_library_path_inside_the_appimage
+    assert_equal({}, MinePractice::GameProcess.game_environment({ "LD_LIBRARY_PATH" => "/x" }))
+    assert_equal({ "LD_LIBRARY_PATH" => "/host/lib", "MINEPRACTICE_ORIG_LD_LIBRARY_PATH" => nil },
+                 MinePractice::GameProcess.game_environment({ "LD_LIBRARY_PATH" => "/app/usr/lib:/host/lib",
+                                                               "MINEPRACTICE_ORIG_LD_LIBRARY_PATH" => "/host/lib" }))
+    assert_nil MinePractice::GameProcess.game_environment({ "MINEPRACTICE_ORIG_LD_LIBRARY_PATH" => "" })["LD_LIBRARY_PATH"]
+  end
+
   def test_runs_a_process_and_follows_its_log
     Dir.mktmpdir do |dir|
       lines = []

@@ -20,7 +20,7 @@ module MinePractice
       FileUtils.mkdir_p(File.dirname(log_path))
       group = Gem.win_platform? ? { new_pgroup: true } : { pgroup: true }
       pid = File.open(log_path, "w") do |log|
-        Process.spawn(*argv, chdir: cwd, in: File::NULL, out: log, err: log, **group)
+        Process.spawn(game_environment, *argv, chdir: cwd, in: File::NULL, out: log, err: log, **group)
       end
       waiter = Process.detach(pid)
       on_start.call(pid)
@@ -29,6 +29,17 @@ module MinePractice
       follow(log_path, waiter) { |line| parser.feed(line) }
       parser.flush
       waiter.value
+    end
+
+    # The AppImage points LD_LIBRARY_PATH at its bundled libraries (GTK and
+    # friends) and saves the original value in MINEPRACTICE_ORIG_LD_LIBRARY_PATH.
+    # The game must see the original, or it could load our libraries instead of
+    # the system's. Empty means it wasn't set.
+    def self.game_environment(env = ENV)
+      return {} unless env.key?("MINEPRACTICE_ORIG_LD_LIBRARY_PATH")
+
+      original = env["MINEPRACTICE_ORIG_LD_LIBRARY_PATH"]
+      { "LD_LIBRARY_PATH" => original.empty? ? nil : original, "MINEPRACTICE_ORIG_LD_LIBRARY_PATH" => nil }
     end
 
     # Yields each line of +path+ as it is written, until the process is gone

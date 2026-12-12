@@ -12,3 +12,6 @@ packages/
 # Ruby
 backend/.bundle/
 backend/vendor/bundle/
+# release builds and their download cache
+dist/
+.cache/

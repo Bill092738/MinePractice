@@ -1,0 +1,11 @@
+<!-- Which Perspex platform backend an app is built with: "gtk" (GTK 2 + Cairo,
+     for Linux) or "win32" (Win32 + Direct2D, for Windows). Defaults to the OS
+     doing the build; the MSI build passes -p:PerspexBackend=win32 on Linux.
+     Perspex loads the backend by assembly name at startup
+     (Application.InitializeSubsystems), so apps reference exactly one. -->
+<Project>
+  <PropertyGroup Condition="'$(PerspexBackend)' == ''">
+    <PerspexBackend Condition="'$(OS)' == 'Windows_NT'">win32</PerspexBackend>
+    <PerspexBackend Condition="'$(OS)' != 'Windows_NT'">gtk</PerspexBackend>
+  </PropertyGroup>
+</Project>

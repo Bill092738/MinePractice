@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=MinePractice
+Comment=A Minecraft launcher you can just open and play
+Exec=minepractice
+Icon=minepractice
+Categories=Game;
+Terminal=false

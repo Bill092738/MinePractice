@@ -10,6 +10,22 @@ anything**, Java included.
 Targets: **Linux** (AppImage) and **Windows** (MSI). macOS is out of scope:
 Perspex 0.1.0-alpha2 has no macOS backend.
 
+## Releases
+
+Work ships in small releases (see [RELEASING.md](RELEASING.md)). Each one
+finishes one or two milestones below and goes all the way to the packages:
+
+| Release | Contents | Status |
+| --- | --- | --- |
+| 0.1 | M0 + M1: pick a version and play, offline. First AppImage; MSI experimental | Ready to tag |
+| 0.2 | M2: instances and settings. MSI tested on Windows | Next |
+| 0.3 | M3: LittleSkin accounts | |
+| 0.4 | M4: Fabric and Quilt, then NeoForge and Forge | |
+| 0.5 | M5: Modrinth mods and modpacks | |
+| later | M6 leftovers (bundled Java, CI), M7: Microsoft accounts | |
+
+The order can change between releases; that's the point of releasing often.
+
 ## M0: Skeleton ✅
 
 The two halves exist and talk to each other.
@@ -104,15 +120,18 @@ Accounts with skins, without needing Microsoft or Mojang.
       which may be redistributed, so current Minecraft starts on first launch
       without downloading Java. Java 8, 17 and 21 still download on demand
       (M1).
-- [ ] Backend as a single binary with Tebako (built on each OS).
-- [ ] Linux: AppImage containing Mono, GTK2, the UI, the backend and Java.
-- [ ] Windows: port Perspex's Win32 and Direct2D backends to the SDK build
-      and test them on Windows.
-- [ ] Windows: per-user MSI (`wixl` from msitools, or WiX in CI). Installs
-      without admin rights; data in `%APPDATA%\.minepractice`.
-- [ ] Third-party notices: ship a `THIRD-PARTY-NOTICES` file in both packages
-      with the license texts of everything bundled (Perspex and its
-      dependencies, Mono and GTK in the AppImage, the Temurin Java runtime).
+- [x] Backend shipped with a bundled Ruby: built from source for the
+      AppImage, RubyInstaller's portable build for the MSI. (Tebako, which
+      makes a single binary but must build Ruby on each OS, stays an option.)
+- [x] Linux: AppImage containing Mono, GTK2, the UI and the backend, built on
+      Ubuntu 22.04 and smoke-tested in a clean Fedora (`packaging/test-appimage.sh`).
+- [x] Windows: port Perspex's Win32 and Direct2D backends to the SDK build.
+- [ ] Windows: test them on Windows.
+- [x] Windows: per-user MSI built with `wixl`. Installs without admin rights;
+      data in `%APPDATA%\.minepractice`. Experimental until tested on Windows.
+- [x] Third-party notices: `THIRD-PARTY-NOTICES.md` and the license texts of
+      everything bundled ship in both packages. (Add Temurin's when Java is
+      bundled.)
 - [ ] GitHub Actions: build both packages on every tag.
 
 **Done when:** someone with nothing installed (no Java, Ruby, Mono or .NET

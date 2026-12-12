@@ -10,5 +10,6 @@
   </PropertyGroup>
 
   <Import Project="$(MSBuildThisFileDirectory)build/net48-mono.props" />
+  <Import Project="$(MSBuildThisFileDirectory)build/perspex-backend.props" />
 
 </Project>
