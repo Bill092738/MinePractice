@@ -44,7 +44,7 @@ became Avalonia, which lives in this repository and gets fixed as needed.
 Planned features. Checked ones work today.
 
 - [x] **Version list.** Every Minecraft release, snapshot and old beta/alpha, straight from Mojang.
-- [ ] **No Java setup.** Java 25 is built in for current Minecraft. Older versions need Java 8, 17 or 21, and the launcher downloads the right one the first time you play them.
+- [x] **No Java setup.** Java 25 is built in for current Minecraft. Older versions need Java 8, 17 or 21, and the launcher downloads the right one the first time you play them.
 - [ ] **Offline and LittleSkin accounts.** Play offline under any name, or sign in to [LittleSkin](https://littleskin.cn) (or another Yggdrasil-compatible skin server) for skins. Microsoft accounts come later.
 - [ ] **Instances.** Each instance has its own version, saves, mods and settings.
 - [ ] **Reliable downloads.** Parallel downloads with checksum checks and resume, and an optional [BMCLAPI](https://bmclapidoc.bangbang93.com) mirror for faster downloads in mainland China.
