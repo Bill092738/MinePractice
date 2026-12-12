@@ -2,9 +2,9 @@
 // Licensed under the MIT license. See licence.md file in the project root for full license information.
 
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using NGenerics.DataStructures.Queues;
 using Perspex.Platform;
 using Perspex.Threading;
 using Splat;
@@ -18,8 +18,7 @@ namespace Perspex.Win32.Threading
     {
         private static readonly IPlatformThreadingInterface s_platform;
 
-        private readonly PriorityQueue<Job, DispatcherPriority> _queue =
-            new PriorityQueue<Job, DispatcherPriority>(PriorityQueueType.Maximum);
+        private readonly JobQueue _queue = new JobQueue();
 
         /// <summary>
         /// Initializes static members of the <see cref="MainLoop"/> class.
@@ -116,7 +115,7 @@ namespace Perspex.Win32.Threading
         {
             lock (_queue)
             {
-                _queue.Add(job, job.Priority);
+                _queue.Add(job);
             }
             s_platform.Wake();
         }
@@ -153,6 +152,76 @@ namespace Perspex.Win32.Threading
             /// Gets the task completion source.
             /// </summary>
             public TaskCompletionSource<object> TaskCompletionSource { get; }
+        }
+
+        /// <summary>
+        /// A queue of jobs that dequeues the highest priority first, and jobs of equal
+        /// priority in the order they were added.
+        /// </summary>
+        private class JobQueue
+        {
+            private readonly SortedDictionary<DispatcherPriority, Queue<Job>> _byPriority =
+                new SortedDictionary<DispatcherPriority, Queue<Job>>(new HighestFirst());
+
+            /// <summary>
+            /// Gets the number of jobs in the queue.
+            /// </summary>
+            public int Count { get; private set; }
+
+            /// <summary>
+            /// Adds a job to the queue.
+            /// </summary>
+            /// <param name="job">The job.</param>
+            public void Add(Job job)
+            {
+                Queue<Job> jobs;
+
+                if (!_byPriority.TryGetValue(job.Priority, out jobs))
+                {
+                    jobs = new Queue<Job>();
+                    _byPriority.Add(job.Priority, jobs);
+                }
+
+                jobs.Enqueue(job);
+                ++Count;
+            }
+
+            /// <summary>
+            /// Removes and returns the job with the highest priority.
+            /// </summary>
+            /// <returns>The job.</returns>
+            public Job Dequeue()
+            {
+                KeyValuePair<DispatcherPriority, Queue<Job>> first;
+
+                using (var e = _byPriority.GetEnumerator())
+                {
+                    if (!e.MoveNext())
+                    {
+                        throw new InvalidOperationException("The job queue is empty.");
+                    }
+
+                    first = e.Current;
+                }
+
+                var job = first.Value.Dequeue();
+
+                if (first.Value.Count == 0)
+                {
+                    _byPriority.Remove(first.Key);
+                }
+
+                --Count;
+                return job;
+            }
+
+            private class HighestFirst : IComparer<DispatcherPriority>
+            {
+                public int Compare(DispatcherPriority x, DispatcherPriority y)
+                {
+                    return y.CompareTo(x);
+                }
+            }
         }
     }
 }

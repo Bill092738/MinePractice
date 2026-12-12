@@ -2,10 +2,10 @@
 // Licensed under the MIT license. See licence.md file in the project root for full license information.
 
 using System;
+using System.Collections.Generic;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Subjects;
-using NGenerics.DataStructures.General;
 using Perspex.VisualTree;
 using Serilog;
 using Serilog.Core.Enrichers;
@@ -46,12 +46,12 @@ namespace Perspex.Layout
         /// <summary>
         /// The controls that need to be measured, sorted by distance to layout root.
         /// </summary>
-        private Heap<Item> _toMeasure = new Heap<Item>(HeapType.Minimum);
+        private List<Item> _toMeasure = new List<Item>();
 
         /// <summary>
         /// The controls that need to be arranged, sorted by distance to layout root.
         /// </summary>
-        private Heap<Item> _toArrange = new Heap<Item>(HeapType.Minimum);
+        private List<Item> _toArrange = new List<Item>();
 
         /// <summary>
         /// Prevents re-entrancy.
@@ -207,7 +207,7 @@ namespace Perspex.Layout
             {
                 var measure = _toMeasure;
 
-                _toMeasure = new Heap<Item>(HeapType.Minimum);
+                _toMeasure = new List<Item>();
 
                 if (!Root.IsMeasureValid)
                 {
@@ -216,6 +216,8 @@ namespace Perspex.Layout
                         double.IsNaN(Root.Height) ? double.PositiveInfinity : Root.Height);
                     Root.Measure(size);
                 }
+
+                measure.Sort();
 
                 foreach (var item in measure)
                 {
@@ -254,7 +256,7 @@ namespace Perspex.Layout
             {
                 var arrange = _toArrange;
 
-                _toArrange = new Heap<Item>(HeapType.Minimum);
+                _toArrange = new List<Item>();
 
                 if (!Root.IsArrangeValid && Root.IsMeasureValid)
                 {
@@ -265,6 +267,8 @@ namespace Perspex.Layout
                 {
                     return;
                 }
+
+                arrange.Sort();
 
                 foreach (var item in arrange)
                 {
