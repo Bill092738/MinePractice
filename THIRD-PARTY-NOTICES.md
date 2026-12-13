@@ -26,9 +26,11 @@ packages. The launcher downloads them from Mojang when you play.
 | --- | --- | --- | --- |
 | [ReactiveUI](https://github.com/reactiveui/ReactiveUI) (part of Perspex's Windows backend) | 2015 snapshot | Ms-PL | `ReactiveUI.txt` |
 | [SharpDX](https://github.com/sharpdx/SharpDX) (Direct2D for Perspex) | 2.6.3 | MIT | `SharpDX.txt` |
+| [.NET Standard facades](https://github.com/dotnet/standard) (`System.Runtime.dll`, `System.IO.dll` and other `System.*.dll` files next to `MinePractice.exe`, from the .NET SDK) | 4.6.25714 | MIT | `dotnet-facades.txt` |
 | [RubyInstaller](https://rubyinstaller.org) (the portable Windows build of Ruby, including the libraries it ships, such as OpenSSL) | 3.4.13-1 | BSD-3-Clause, and those libraries' own licenses | `RubyInstaller/` |
 
-The UI runs on the .NET Framework 4.8 that comes with Windows.
+The UI runs on the .NET Framework 4.8 that comes with Windows; the facades
+let it load libraries built against newer versions of its assemblies.
 
 ## Linux package (AppImage) only
 

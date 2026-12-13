@@ -7,6 +7,12 @@ anything may still change between releases.
 
 ## [Unreleased]
 
+### Fixed
+
+- Windows: the launcher crashed at startup with `FileNotFoundException` for
+  `System.Runtime`. The MSI now ships the .NET Standard facade DLLs
+  (`System.Runtime.dll` and others) that `MinePractice.exe.config` redirects to.
+
 ## [0.1.0] - not released yet
 
 The first release: pick a version, press Play.

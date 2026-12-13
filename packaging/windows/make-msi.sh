@@ -5,6 +5,8 @@
 #
 # Installed layout (%LOCALAPPDATA%\Programs\MinePractice):
 #   MinePractice.exe, Perspex and SharpDX DLLs   the UI (.NET Framework 4.8 is part of Windows 10/11)
+#   System.*.dll                                 .NET Standard facades the UI's binding redirects need
+#                                                (see build/windows-facades.targets)
 #   backend\bin\mp, backend\lib\                 the backend's code
 #   backend\ruby\                                RubyInstaller's portable Ruby
 set -euo pipefail
@@ -41,7 +43,7 @@ licenses="$stage/licenses"
 mkdir -p "$licenses/Ruby" "$licenses/RubyInstaller"
 cp /src/LICENSE "$stage/LICENSE.txt"
 cp /src/THIRD-PARTY-NOTICES.md "$stage/"
-cp /src/packaging/licenses/*.txt "$licenses/"
+cp /src/packaging/licenses/*.txt /src/packaging/licenses/windows/*.txt "$licenses/"
 cp /src/vendor/perspex/licence.md "$licenses/Perspex.txt"
 cp /src/vendor/perspex/src/Perspex.ReactiveUI/src/COPYING "$licenses/ReactiveUI.txt"
 cp /src/vendor/sharpdx/LICENSE "$licenses/SharpDX.txt"

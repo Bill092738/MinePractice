@@ -37,4 +37,7 @@
     <ProjectReference Include="..\..\vendor\perspex\src\Windows\Perspex.Win32\Perspex.Win32.csproj" />
   </ItemGroup>
 
+  <!-- Ships the facade DLLs the Windows build's binding redirects point at. -->
+  <Import Project="..\..\build\windows-facades.targets" />
+
 </Project>
