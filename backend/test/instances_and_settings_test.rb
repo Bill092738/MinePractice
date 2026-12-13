@@ -65,14 +65,38 @@ class InstancesTest < Minitest::Test
   def test_create_list_and_find
     with_instances do |instances|
       a = instances.create(name: "My World", version: "1.21.4")
-      b = instances.create(name: "My World", version: "1.8.9")
+      b = instances.create(name: "My world", version: "1.8.9")
 
       assert_equal %w[my-world my-world-2], [a.id, b.id]
       assert_equal "shared", a.folder
       assert_equal [b.id, a.id].sort, instances.all.map(&:id).sort
       assert_equal a, instances.find("my-world")
       assert_equal a, instances.find("My World")
+      assert_equal b, instances.find("My world")
       assert_raises(MinePractice::InvalidRequestError) { instances.find("nope") }
+    end
+  end
+
+  def test_names_are_unique
+    with_instances do |instances|
+      instances.create(name: "Survival", version: "1.21.4")
+      instances.create(name: "Creative", version: "1.21.4")
+
+      error = assert_raises(MinePractice::InvalidRequestError) { instances.create(name: " Survival ", version: "1.8.9") }
+      assert_match(/already have an instance called Survival/, error.message)
+      assert_raises(MinePractice::InvalidRequestError) { instances.update("creative", { "name" => "Survival" }) }
+      assert_equal "Survival", instances.update("survival", { "name" => "Survival" }).name # keeping its own name is fine
+    end
+  end
+
+  def test_order_is_stable_within_the_same_second
+    with_instances do |instances, layout|
+      %w[b a c].each do |id|
+        FileUtils.mkdir_p(layout.instance_dir(id))
+        File.write(layout.instance_file(id), JSON.generate("name" => id, "version" => "1", "created_at" => "2026-01-01T00:00:00Z"))
+      end
+
+      assert_equal %w[a b c], instances.all.map(&:id)
     end
   end
 

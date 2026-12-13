@@ -155,7 +155,7 @@ Returns `{"instances": [...]}`, most recently played first. Each instance:
 | Name | Type | Notes |
 | --- | --- | --- |
 | `id` | string | Its folder name under `instances/`, made from the name. Never changes |
-| `name` | string | 1 to 40 characters |
+| `name` | string | 1 to 40 characters, unique among instances |
 | `version` | string | Minecraft version id |
 | `folder` | string | `"shared"` (default): the shared game folder. `"own"`: `instances/<id>/game`. `"custom"`: `custom_folder` |
 | `custom_folder` | string or null | Full path |

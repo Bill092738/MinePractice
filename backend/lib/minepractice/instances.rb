@@ -49,15 +49,16 @@ module MinePractice
       @layout = layout
     end
 
-    # Every instance, most recently played first, then newest first.
+    # Every instance, most recently played first, then newest first. Ties
+    # (times only have whole seconds) go by id, so the order never changes.
     def all
       ids = Dir.exist?(@layout.instances) ? Dir.children(@layout.instances) : []
       ids.filter_map { |id| load(id) }
-         .sort_by { |i| [i.last_played_at || "", i.created_at || ""] }.reverse
+         .sort { |a, b| [b.last_played_at || "", b.created_at || "", a.id] <=> [a.last_played_at || "", a.created_at || "", b.id] }
     end
 
-    # The instance with this id, or else with this name. Raises
-    # InvalidRequestError if there is none.
+    # The instance with this id, or else with this name (names are unique).
+    # Raises InvalidRequestError if there is none.
     def find(id_or_name)
       list = all
       list.find { |i| i.id == id_or_name } || list.find { |i| i.name == id_or_name } or
@@ -65,7 +66,7 @@ module MinePractice
     end
 
     def create(name:, version:)
-      name = check_name(name)
+      name = check_unique_name(name)
       instance = Instance.new(id: unique_id(name), name: name, version: version, folder: "shared",
                               custom_folder: nil, java_path: nil, created_at: now, last_played_at: nil)
       save(instance)
@@ -78,7 +79,7 @@ module MinePractice
       values = {}
       changes.each do |key, value|
         case key
-        when "name" then values[:name] = check_name(value)
+        when "name" then values[:name] = check_unique_name(value, except: instance.id)
         when "version" then values[:version] = check_string(key, value)
         when "folder"
           raise InvalidRequestError, "\"folder\" must be one of #{FOLDERS.join(', ')}" unless FOLDERS.include?(value)
@@ -139,6 +140,15 @@ module MinePractice
       name = value.is_a?(String) ? value.strip : ""
       if name.empty? || name.length > MAX_NAME || name.match?(/[[:cntrl:]]/)
         raise InvalidRequestError, "an instance name is 1 to #{MAX_NAME} characters"
+      end
+
+      name
+    end
+
+    def check_unique_name(value, except: nil)
+      name = check_name(value)
+      if all.any? { |i| i.name == name && i.id != except }
+        raise InvalidRequestError, "You already have an instance called #{name}. Pick another name."
       end
 
       name

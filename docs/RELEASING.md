@@ -33,8 +33,9 @@ checks it and every build script calls it:
    packaging/build-msi.sh         # dist/MinePractice-<version>-x64.msi
    ```
 5. **Smoke test.** `packaging/test-appimage.sh` must print `PASS`. It runs the
-   AppImage in a clean Fedora container on a virtual screen, presses Play and
-   waits for Minecraft to load; screenshots land in `dist/smoke-test/`. Test
+   AppImage in a clean Fedora container on a virtual screen, presses Play on a
+   1.8.9 instance and waits for Minecraft to load (current versions can't
+   start on the container's software-rendered virtual screen); screenshots land in `dist/smoke-test/`. Test
    the MSI on Windows when possible (install, Play, uninstall). Until that has
    happened, mark the MSI as experimental in the release notes.
 6. **Checksums.** `cd dist && sha256sum *.AppImage *.msi > SHA256SUMS`

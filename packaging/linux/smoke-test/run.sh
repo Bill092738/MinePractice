@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Runs inside the smoke-test container (see ../test-appimage.sh): starts the
-# AppImage on a virtual screen, presses Play (on a fresh data dir the launcher
-# makes an instance of the latest release; otherwise the instance played last
-# is selected), waits for Minecraft to start, then quits it. Screenshots go to /out.
+# Runs inside the smoke-test container (see ../test-appimage.sh): makes a
+# 1.8.9 instance, starts the AppImage on a virtual screen, presses Play, waits
+# for Minecraft to start, then quits it. Screenshots go to /out.
+#
+# 1.8.9 rather than the latest release: current versions (26.x, SDL 3) find no
+# usable GLX visual on Xvfb with Mesa's software renderer and don't start here.
 set -uo pipefail
 
 shot() { xwd -root -silent > "/out/$1.xwd"; echo "screenshot: $1"; }
@@ -12,9 +14,15 @@ Xvfb :99 -screen 0 1280x800x24 >/dev/null 2>&1 &
 export DISPLAY=:99
 sleep 2
 
-/app/MinePractice.AppImage --appimage-extract-and-run > /out/launcher.log 2>&1 &
+(cd /tmp && /app/MinePractice.AppImage --appimage-extract >/dev/null) || fail "could not unpack the AppImage"
+app=/tmp/squashfs-root
+LD_LIBRARY_PATH="$app/usr/lib" SSL_CERT_FILE=/etc/pki/tls/certs/ca-bundle.crt \
+  "$app/usr/lib/minepractice/backend/ruby/bin/ruby" "$app/usr/lib/minepractice/backend/bin/mp" \
+  instances create 1.8.9 --name "Smoke test" || fail "could not create the 1.8.9 instance"
+
+"$app/AppRun" > /out/launcher.log 2>&1 &
 timeout 60 xdotool search --sync --onlyvisible --name '^MinePractice$' >/dev/null || fail "launcher window never appeared"
-sleep 10  # let the instances load (and the first one be made)
+sleep 10  # let the instances load
 grep -qE 'Could not|Exception' /out/launcher.log && fail "launcher reported an error"
 shot 1-launcher
 
