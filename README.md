@@ -23,10 +23,11 @@ The name is *mine* (Minecraft, and "my own") + *practice*. It is also a
 learning project: the UI runs on an early version of the framework that later
 became Avalonia, which lives in this repository and gets fixed as needed.
 
-> **Status: early development.** Version 0.1 can download and start any
+> **Status: early development.** Version 0.2 can download and start any
 > vanilla Minecraft version with an offline account, fetching the right Java
-> by itself. Instances and settings are next (0.2). See the
-> [changelog](CHANGELOG.md) and the [roadmap](docs/ROADMAP.md).
+> by itself, and keeps several instances side by side. LittleSkin accounts
+> are next (0.3). See the [changelog](CHANGELOG.md) and the
+> [roadmap](docs/ROADMAP.md).
 
 ## Contents
 
@@ -47,8 +48,8 @@ Planned features. Checked ones work today.
 - [x] **Version list.** Every Minecraft release, snapshot and old beta/alpha, straight from Mojang.
 - [x] **No Java setup.** Java 25 is built in for current Minecraft. Older versions need Java 8, 17 or 21, and the launcher downloads the right one the first time you play them.
 - [ ] **Offline and LittleSkin accounts.** Play offline under any name, or sign in to [LittleSkin](https://littleskin.cn) (or another Yggdrasil-compatible skin server) for skins. Microsoft accounts come later.
-- [ ] **Instances.** Each instance has its own version, saves, mods and settings.
-- [ ] **Reliable downloads.** Parallel downloads with checksum checks and resume, and an optional [BMCLAPI](https://bmclapidoc.bangbang93.com) mirror for faster downloads in mainland China.
+- [x] **Instances.** Each instance has its own version. They share your worlds, or get a game folder of their own for mods.
+- [x] **Reliable downloads.** Parallel downloads with checksum checks and resume, and an optional [BMCLAPI](https://bmclapidoc.bangbang93.com) mirror for faster downloads in mainland China.
 - [ ] **Mods and modpacks.** Fabric, Quilt, NeoForge and Forge; mods and `.mrpack` modpacks from [Modrinth](https://modrinth.com).
 - [ ] **Simple packages.** An AppImage on Linux. An MSI on Windows that installs for your user only, so it needs no admin rights.
 
@@ -69,14 +70,16 @@ your PC": choose **More info → Run anyway**.
 
 ## Where your data goes
 
-Game versions, Java runtimes, instances and settings all live in one folder:
+Game versions, Java runtimes, instances, settings and your worlds (in its
+`game` folder) all live in one folder:
 
 | Platform | Folder |
 | --- | --- |
 | Linux | `~/.local/share/minepractice` (or `$XDG_DATA_HOME/minepractice`) |
 | Windows | `%APPDATA%\.minepractice` |
 
-Set `MINEPRACTICE_HOME` to use another folder.
+Set `MINEPRACTICE_HOME` to use another folder. An instance can keep its worlds
+somewhere else: see **Advanced options** in the launcher.
 
 ## Architecture
 

@@ -17,8 +17,8 @@ finishes one or two milestones below and goes all the way to the packages:
 
 | Release | Contents | Status |
 | --- | --- | --- |
-| 0.1 | M0 + M1: pick a version and play, offline. First AppImage; MSI experimental | Ready to tag |
-| 0.2 | M2: instances and settings. MSI tested on Windows | Next |
+| 0.1 | M0 + M1: pick a version and play, offline. First AppImage; MSI experimental | Released |
+| 0.2 | M2: instances and settings. MSI tested on Windows | In progress: M2 done, Windows test pending |
 | 0.3 | M3: LittleSkin accounts | |
 | 0.4 | M4: Fabric and Quilt, then NeoForge and Forge | |
 | 0.5 | M5: Modrinth mods and modpacks | |
@@ -72,16 +72,26 @@ The core of any launcher.
 from the UI, offline, on a machine without Java installed. ✔ (26.4 on Java 25
 and 1.8.9 on Java 8, using only the launcher's own runtimes; checked on Linux.)
 
-## M2: Instances and settings
+## M2: Instances and settings ✅
 
-- [ ] Instances: name + version + their own game folder, so saves and mods don't mix.
-- [ ] Settings file in the data dir: memory, extra JVM arguments, and an
-      optional custom Java for advanced users.
-- [ ] Download source: Mojang, or the BMCLAPI mirror (faster in mainland China).
-- [ ] Cache the version manifest so the list still works offline.
+Simple by default: everything a player doesn't need sits in one Advanced
+options dialog.
+
+- [x] Instances: a name and a version. They share one game folder by default
+      (0.1's `game/`, so existing worlds carry over). In Advanced options an
+      instance can get a folder of its own, for mods or worlds kept apart, or
+      any folder the player names. A first-time player gets an instance of
+      the latest release, so Play works right away.
+- [x] Settings file in the data dir (`settings.json`): player name, memory,
+      extra JVM arguments and download source. Each instance can name its
+      own Java for advanced users; by default the launcher still picks and
+      downloads the Java each version needs.
+- [x] Download source: Mojang, or the BMCLAPI mirror (faster in mainland
+      China), with Mojang as the fallback for any file the mirror can't serve.
+- [x] Cache the version manifest so the list still works offline.
 
 **Done when:** two instances of different versions can be created, launched
-and deleted from the UI.
+and deleted from the UI. ✔ (Checked on Linux in the smoke-test container.)
 
 ## M3: LittleSkin and other skin servers
 

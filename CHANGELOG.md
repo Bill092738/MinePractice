@@ -7,6 +7,40 @@ anything may still change between releases.
 
 ## [Unreleased]
 
+Instances and settings: more than one Minecraft, and a launcher that
+remembers you.
+
+### Added
+
+- Instances: give each Minecraft version you play a name, create and delete
+  them from the main window. They share your worlds by default, so the
+  worlds you played in 0.1 are still there. The first time you open the
+  launcher it makes an instance of the latest release for you, so you can
+  press Play right away.
+- Your player name is remembered.
+- **Advanced options**, for things you don't need to touch to play:
+  - Download from the BMCLAPI mirror, much faster in mainland China. Files
+    are still checked against Mojang's checksums, and Mojang is used for any
+    file the mirror can't serve.
+  - Memory for the game, and extra Java arguments.
+  - Give an instance a game folder of its own (for mods, or worlds you keep
+    apart), or any folder you choose.
+  - Use your own Java for an instance instead of the one the launcher picks.
+- The version list works without an internet connection: the launcher shows
+  the list it saved last time.
+- `mp instances` and `mp settings` on the command line. `mp launch` now takes
+  an instance (`mp instances create 1.21.4`, then `mp launch 1.21.4`).
+
+### Changed
+
+- The game's output is saved per instance, in `logs/<instance>.log`.
+- Protocol version 2 between the UI and the backend (see `docs/PROTOCOL.md`).
+
+### Fixed (in the bundled UI framework, Perspex 0.1.0-alpha2)
+
+- On Linux, closing a window from code left it on the screen. Dialogs now
+  close, and open centred on the window that opened them.
+
 ### Fixed
 
 - Windows: the launcher crashed at startup with `FileNotFoundException` for
@@ -41,7 +75,6 @@ The first release: pick a version, press Play.
 ### Known issues
 
 - The Windows MSI has not been tested on Windows yet.
-- The player name isn't remembered between runs; settings arrive in 0.2.
 - Chinese input methods may not show the text being typed in the Linux build.
 - The packages aren't code-signed, so Windows SmartScreen warns about them.
 
