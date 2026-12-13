@@ -98,6 +98,15 @@ shows every change.
    two warnings silenced in `Perspex.ReactiveUI.csproj` instead.
    These backends compile, but haven't been run on Windows yet.
 
+7. **GTK windows close, and dialogs sit on their owner.** In
+   `src/Gtk/Perspex.Gtk/WindowImpl.cs`, `Window.Close()` disposes the platform
+   window, but `Gtk.Window`'s `Dispose` only drops the managed handle: the
+   window stayed on screen and `Closed` never fired, so `ShowDialog` never
+   finished. `WindowImpl` now implements `IDisposable.Dispose` by destroying
+   the window (which raises `Closed`, as closing it by hand already did).
+   `ShowDialog` also makes the dialog transient for the active window and
+   centres it there.
+
 ## `vendor/sharpdx/`: SharpDX
 
 The three DLLs Perspex's Direct2D backend needs, from SharpDX **2.6.3**
