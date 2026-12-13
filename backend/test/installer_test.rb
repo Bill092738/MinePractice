@@ -67,10 +67,16 @@ class InstallerTest < Minitest::Test
   class FakeRunner
     attr_reader :argv, :cwd
 
+    # +during+ is called while the "game" runs.
+    def initialize(during: -> {})
+      @during = during
+    end
+
     def run(argv, cwd:, log_path:, on_start:, on_log:)
       @argv = argv
       @cwd = cwd
       on_start.call(4242)
+      @during.call
       on_log.call({ message: "hello from the game", level: "INFO", time: Time.at(0) })
       Struct.new(:exitstatus, :termsig).new(0, nil)
     end
@@ -163,8 +169,9 @@ class InstallerTest < Minitest::Test
     Dir.mktmpdir do |dir|
       runner = FakeRunner.new
       recorder = Recorder.new
-      result = api(dir, FakeHttp.new(responses), runner)
-               .call("game.launch", { "version" => "test-1", "player_name" => "Steve" }, recorder)
+      a = api(dir, FakeHttp.new(responses), runner)
+      a.call("instances.create", { "name" => "Test", "version" => "test-1" })
+      result = a.call("game.launch", { "instance" => "test", "player_name" => "Steve" }, recorder)
 
       names = recorder.events.map(&:first)
       assert_includes names, "started"
@@ -174,19 +181,118 @@ class InstallerTest < Minitest::Test
       assert_equal "1970-01-01T00:00:00.000Z", log[:time]
 
       assert_equal 0, result[:exit_code]
+      assert_equal File.join(dir, "logs", "test.log"), result[:log_file]
       assert_equal File.join(dir, "game"), runner.cwd
-      assert_equal "Steve", runner.argv[runner.argv.index("--username") + 1]
+      assert_equal "Steve", arg_after(runner.argv, "--username")
       assert_includes runner.argv, "-Xmx2048M"
+      refute_nil a.call("instances.list")[:instances].first[:last_played_at]
+    end
+  end
+
+  def test_launch_uses_the_settings
+    Dir.mktmpdir do |dir|
+      runner = FakeRunner.new
+      a = api(dir, FakeHttp.new(responses), runner)
+      a.call("settings.set", { "player_name" => "Alex", "memory_mb" => 4096, "jvm_args" => '-XX:+UseG1GC "-Dx=a b"' })
+      a.call("instances.create", { "version" => "test-1" })
+      a.call("game.launch", { "instance" => "test-1" })
+
+      assert_equal "Alex", arg_after(runner.argv, "--username")
+      memory = runner.argv.index("-Xmx4096M")
+      assert_equal ["-XX:+UseG1GC", "-Dx=a b"], runner.argv[memory + 1, 2]
+    end
+  end
+
+  def test_instance_with_its_own_folder
+    Dir.mktmpdir do |dir|
+      runner = FakeRunner.new
+      a = api(dir, FakeHttp.new(responses), runner)
+      a.call("instances.create", { "name" => "Mods", "version" => "test-1" })
+      a.call("instances.update", { "id" => "mods", "folder" => "own" })
+      a.call("game.launch", { "instance" => "Mods", "player_name" => "Steve" })
+
+      own = File.join(dir, "instances", "mods", "game")
+      assert_equal own, runner.cwd
+      assert_equal own, arg_after(runner.argv, "--gameDir")
+    end
+  end
+
+  def test_instance_with_its_own_java_downloads_no_java
+    Dir.mktmpdir do |dir|
+      java = File.join(dir, "my-java")
+      File.write(java, "")
+      http = FakeHttp.new(responses)
+      runner = FakeRunner.new
+      a = api(dir, http, runner)
+      a.call("instances.create", { "version" => "test-1" })
+      a.call("instances.update", { "id" => "test-1", "java_path" => java })
+      a.call("game.launch", { "instance" => "test-1", "player_name" => "Steve" })
+
+      assert_equal java, runner.argv.first
+      refute_includes http.requested, JAVA_ALL
+    end
+  end
+
+  def test_running_instance_cannot_be_deleted_or_started_twice
+    Dir.mktmpdir do |dir|
+      a = nil
+      errors = []
+      runner = FakeRunner.new(during: lambda {
+        %w[instances.delete game.launch].each do |method|
+          key = method == "game.launch" ? "instance" : "id"
+          a.call(method, { key => "test-1", "player_name" => "Steve" })
+        rescue MinePractice::InvalidRequestError => e
+          errors << e.code
+        end
+      })
+      a = api(dir, FakeHttp.new(responses), runner)
+      a.call("instances.create", { "version" => "test-1" })
+      a.call("game.launch", { "instance" => "test-1", "player_name" => "Steve" })
+
+      assert_equal %w[instance_running instance_running], errors
+      a.call("instances.delete", { "id" => "test-1" }) # fine once the game has exited
+      assert_empty a.call("instances.list")[:instances]
+    end
+  end
+
+  def test_bmclapi_downloads_from_the_mirror
+    Dir.mktmpdir do |dir|
+      mirrored = responses.to_h do |url, body|
+        [MinePractice::DownloadSource::BMCLAPI.candidates(url).first, body]
+      end
+      http = FakeHttp.new(mirrored)
+      a = api(dir, http)
+      a.call("settings.set", { "download_source" => "bmclapi" })
+      a.call("version.install", { "id" => "test-1" })
+
+      mojang = http.requested.grep(/mojang\.com|minecraft\.net/)
+      assert_empty mojang
+      assert_includes http.requested, "https://bmclapi2.bangbang93.com/mc/game/version_manifest_v2.json"
+    end
+  end
+
+  def test_bmclapi_falls_back_to_mojang
+    Dir.mktmpdir do |dir|
+      http = FakeHttp.new(responses) # the mirror answers nothing
+      a = api(dir, http)
+      a.call("settings.set", { "download_source" => "bmclapi" })
+      a.call("version.install", { "id" => "test-1" })
+
+      assert File.file?(File.join(dir, "versions", "test-1", "installed.json"))
     end
   end
 
   def test_launch_validates_params
     Dir.mktmpdir do |dir|
       a = api(dir, FakeHttp.new(responses))
-      assert_raises(MinePractice::InvalidRequestError) { a.call("game.launch", { "version" => "test-1", "player_name" => "x" }) }
+      a.call("instances.create", { "version" => "test-1" })
+      assert_raises(MinePractice::InvalidRequestError) { a.call("game.launch", { "instance" => "test-1", "player_name" => "x" }) }
       assert_raises(MinePractice::InvalidRequestError) do
-        a.call("game.launch", { "version" => "test-1", "player_name" => "Steve", "memory_mb" => 10 })
+        a.call("game.launch", { "instance" => "test-1", "player_name" => "Steve", "memory_mb" => 10 })
       end
+      assert_raises(MinePractice::InvalidRequestError) { a.call("game.launch", { "instance" => "nope" }) }
     end
   end
+
+  def arg_after(argv, flag) = argv[argv.index(flag) + 1]
 end

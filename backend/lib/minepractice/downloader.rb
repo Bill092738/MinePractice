@@ -2,6 +2,7 @@
 
 require "digest"
 require "fileutils"
+require_relative "download_source"
 require_relative "errors"
 require_relative "http"
 
@@ -28,15 +29,28 @@ module MinePractice
   #   ".part" is resumed with an HTTP range request.
   # - Each file is tried +retries+ + 1 times. Failures are collected and raised
   #   together at the end, so one bad file doesn't hide the others.
+  # - With a mirror as the +source+, the first try uses the mirror and later
+  #   tries use the original URL. A partial file from the mirror is resumed
+  #   from the original, which is fine: both serve the same, checked file.
   class Downloader
     # What +progress+ receives, at most every +progress_interval+ seconds and once at the end.
     Progress = Data.define(:files_done, :files_total, :bytes_done, :bytes_total)
 
-    def initialize(threads: 8, retries: 2, progress_interval: 0.25, http_factory: -> { Http.new(keep_alive: true) })
+    attr_reader :source
+
+    def initialize(threads: 8, retries: 2, progress_interval: 0.25, http_factory: -> { Http.new(keep_alive: true) },
+                   source: DownloadSource::MOJANG)
       @threads = threads
       @retries = retries
       @progress_interval = progress_interval
       @http_factory = http_factory
+      @source = source
+    end
+
+    # A copy of this downloader that downloads from +source+.
+    def with_source(source)
+      Downloader.new(threads: @threads, retries: @retries, progress_interval: @progress_interval,
+                     http_factory: @http_factory, source: source)
     end
 
     # Fetches every download that isn't already present. Calls +progress+ with a
@@ -83,10 +97,11 @@ module MinePractice
     end
 
     def fetch_with_retries(http, download, state, errors)
+      urls = @source.candidates(download.url)
       attempts = 0
       begin
         attempts += 1
-        fetch(http, download, state)
+        fetch(http, download, urls[[attempts, urls.size].min - 1], state)
         state.file_done
       rescue Error, SystemCallError, IOError => e
         retry if attempts <= @retries
@@ -95,7 +110,7 @@ module MinePractice
       end
     end
 
-    def fetch(http, download, state)
+    def fetch(http, download, url, state)
       FileUtils.mkdir_p(File.dirname(download.path))
       part = "#{download.path}.part"
       offset = File.file?(part) ? File.size(part) : 0
@@ -107,7 +122,7 @@ module MinePractice
       count = ->(n) { counted += n; state.bytes(n) }
       count.call(offset)
       File.open(part, offset.positive? ? "ab" : "wb") do |io|
-        resumed = http.download(download.url, io, offset: offset) { |n| count.call(n) }
+        resumed = http.download(url, io, offset: offset) { |n| count.call(n) }
         count.call(-offset) if offset.positive? && !resumed
       end
 

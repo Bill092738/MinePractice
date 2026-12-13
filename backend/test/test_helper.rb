@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "digest"
+require "fileutils"
 require "json"
 require "minitest/autorun"
 require "stringio"
@@ -70,6 +71,14 @@ def make_downloader(http)
   MinePractice::Downloader.new(threads: 4, retries: 1, http_factory: -> { http })
 end
 
-def fake_api(responses = { MinePractice::VersionManifest::URL => fixture_json("version_manifest_v2.json") })
-  MinePractice::Api.new(http: FakeHttp.new(responses), env: { "MINEPRACTICE_HOME" => "/tmp/mp-test" })
+# A data dir that's removed when the tests finish.
+def temp_data_dir
+  dir = Dir.mktmpdir("mp-test")
+  Minitest.after_run { FileUtils.rm_rf(dir) }
+  dir
+end
+
+def fake_api(responses = { MinePractice::VersionManifest::URL => fixture_json("version_manifest_v2.json") },
+             dir: temp_data_dir)
+  MinePractice::Api.new(http: FakeHttp.new(responses), env: { "MINEPRACTICE_HOME" => dir })
 end

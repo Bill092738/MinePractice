@@ -19,18 +19,21 @@ module MinePractice
       is_quick_play_realms: false,
     }.freeze
 
-    def initialize(installed:, account:, game_dir:, memory_mb: 2048, platform: Platform.current)
+    # +extra_jvm_args+ come from the player's settings. They go before the
+    # version's own JVM arguments, after -Xmx, so they can override it.
+    def initialize(installed:, account:, game_dir:, memory_mb: 2048, extra_jvm_args: [], platform: Platform.current)
       @installed = installed
       @account = account
       @game_dir = game_dir
       @memory_mb = memory_mb
+      @extra_jvm_args = extra_jvm_args
       @platform = platform
     end
 
     def argv
       details = @installed.details
-      [@installed.java_path, "-Xmx#{@memory_mb}M", *jvm_arguments, *logging_argument, details.main_class,
-       *game_arguments]
+      [@installed.java_path, "-Xmx#{@memory_mb}M", *@extra_jvm_args, *jvm_arguments, *logging_argument,
+       details.main_class, *game_arguments]
     end
 
     def classpath

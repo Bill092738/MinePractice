@@ -1,0 +1,261 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+
+class SettingsTest < Minitest::Test
+  def test_defaults_without_a_file
+    Dir.mktmpdir do |dir|
+      settings = MinePractice::Settings.load(File.join(dir, "settings.json"))
+
+      assert_equal({ player_name: "Player", memory_mb: 2048, jvm_args: "", download_source: "mojang" }, settings.to_h)
+    end
+  end
+
+  def test_update_and_save
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "settings.json")
+      MinePractice::Settings.load(path).update("player_name" => "Steve", "download_source" => "bmclapi").save(path)
+      settings = MinePractice::Settings.load(path)
+
+      assert_equal "Steve", settings.player_name
+      assert_same MinePractice::DownloadSource::BMCLAPI, settings.download_source
+    end
+  end
+
+  def test_rejects_bad_values_and_unknown_keys
+    settings = MinePractice::Settings.new({})
+    [{ "memory_mb" => 100 }, { "memory_mb" => "2048" }, { "player_name" => "a b" }, { "jvm_args" => '"open' },
+     { "download_source" => "ftp" }, { "colour" => "red" }].each do |change|
+      assert_raises(MinePractice::InvalidRequestError, change.inspect) { settings.update(change) }
+    end
+  end
+
+  def test_damaged_file_falls_back_to_defaults_and_keeps_unknown_keys
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "settings.json")
+      File.write(path, JSON.generate("memory_mb" => -1, "player_name" => "Steve", "from_the_future" => 1))
+      settings = MinePractice::Settings.load(path)
+      assert_equal 2048, settings.memory_mb
+      assert_equal "Steve", settings.player_name
+
+      settings.update("memory_mb" => 3000).save(path)
+      assert_equal 1, JSON.parse(File.read(path))["from_the_future"]
+
+      File.write(path, "{not json")
+      assert_equal "Player", MinePractice::Settings.load(path).player_name
+    end
+  end
+
+  def test_splits_jvm_arguments_and_keeps_backslashes
+    split = MinePractice::Settings.method(:split_arguments)
+
+    assert_equal ["-Xss1M", '-Dp=C:\Program Files\x', "-Da=b c", ""], split.call(%q(-Xss1M  "-Dp=C:\Program Files\x" -Da='b c' ""))
+    assert_empty split.call("   ")
+  end
+end
+
+class InstancesTest < Minitest::Test
+  def with_instances
+    Dir.mktmpdir do |dir|
+      layout = MinePractice::Paths::Layout.new(root: dir)
+      yield MinePractice::Instances.new(layout), layout
+    end
+  end
+
+  def test_create_list_and_find
+    with_instances do |instances|
+      a = instances.create(name: "My World", version: "1.21.4")
+      b = instances.create(name: "My World", version: "1.8.9")
+
+      assert_equal %w[my-world my-world-2], [a.id, b.id]
+      assert_equal "shared", a.folder
+      assert_equal [b.id, a.id].sort, instances.all.map(&:id).sort
+      assert_equal a, instances.find("my-world")
+      assert_equal a, instances.find("My World")
+      assert_raises(MinePractice::InvalidRequestError) { instances.find("nope") }
+    end
+  end
+
+  def test_ids_are_safe_folder_names
+    with_instances do |instances|
+      assert_equal "con-instance", instances.create(name: "CON", version: "1").id
+      assert_equal "instance", instances.create(name: "../..", version: "1").id
+      assert_equal "a-b-1.8", instances.create(name: "A / b 1.8", version: "1").id
+      assert_equal "我的世界", instances.create(name: "我的世界", version: "1").name
+      assert_raises(MinePractice::InvalidRequestError) { instances.create(name: "  ", version: "1") }
+      assert_raises(MinePractice::InvalidRequestError) { instances.create(name: "x" * 41, version: "1") }
+    end
+  end
+
+  def test_most_recently_played_first
+    with_instances do |instances|
+      old = instances.create(name: "Old", version: "1")
+      instances.create(name: "New", version: "1")
+      instances.played(old)
+
+      assert_equal %w[old new], instances.all.map(&:id)
+    end
+  end
+
+  def test_game_folders
+    with_instances do |instances, layout|
+      i = instances.create(name: "A", version: "1")
+      assert_equal layout.game_dir, i.game_dir(layout)
+
+      assert_equal layout.instance_game_dir("a"), instances.update("a", { "folder" => "own" }).game_dir(layout)
+      custom = instances.update("a", { "folder" => "custom", "custom_folder" => "/srv/mc" })
+      assert_equal "/srv/mc", custom.game_dir(layout)
+
+      assert_raises(MinePractice::InvalidRequestError) { instances.update("a", { "custom_folder" => "relative/path" }) }
+      assert_raises(MinePractice::InvalidRequestError) { instances.update("a", { "folder" => "elsewhere" }) }
+      assert_raises(MinePractice::InvalidRequestError) do
+        instances.update("a", { "folder" => "custom", "custom_folder" => nil })
+      end
+    end
+  end
+
+  def test_java_path_must_exist
+    with_instances do |instances, layout|
+      instances.create(name: "A", version: "1")
+      java = File.join(layout.root, "java")
+      File.write(java, "")
+
+      assert_equal java, instances.update("a", { "java_path" => java }).java_path
+      assert_nil instances.update("a", { "java_path" => "" }).java_path
+      assert_raises(MinePractice::InvalidRequestError) { instances.update("a", { "java_path" => "/no/java" }) }
+      assert_raises(MinePractice::InvalidRequestError) { instances.update("a", { "id" => "b" }) }
+    end
+  end
+
+  def test_delete_keeps_the_shared_folder
+    with_instances do |instances, layout|
+      instances.create(name: "A", version: "1")
+      instances.update("a", { "folder" => "own" })
+      FileUtils.mkdir_p(File.join(layout.instance_game_dir("a"), "saves"))
+      FileUtils.mkdir_p(File.join(layout.game_dir, "saves", "World"))
+
+      instances.delete("a")
+      refute File.exist?(layout.instance_dir("a"))
+      assert File.directory?(File.join(layout.game_dir, "saves", "World"))
+      assert_empty instances.all
+    end
+  end
+
+  def test_skips_broken_instance_files
+    with_instances do |instances, layout|
+      FileUtils.mkdir_p(layout.instance_dir("broken"))
+      File.write(layout.instance_file("broken"), "{}")
+      FileUtils.mkdir_p(layout.instance_dir("empty"))
+
+      assert_empty instances.all
+    end
+  end
+end
+
+class DownloadSourceTest < Minitest::Test
+  BMCLAPI = MinePractice::DownloadSource::BMCLAPI
+
+  def test_mojang_uses_urls_as_they_are
+    url = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
+    assert_equal [url], MinePractice::DownloadSource::MOJANG.candidates(url)
+  end
+
+  def test_bmclapi_rewrites_mojang_urls_with_mojang_as_fallback
+    {
+      "https://piston-meta.mojang.com/v1/packages/abc/26.4.json" => "https://bmclapi2.bangbang93.com/v1/packages/abc/26.4.json",
+      "https://piston-data.mojang.com/v1/objects/abc/client.jar" => "https://bmclapi2.bangbang93.com/v1/objects/abc/client.jar",
+      "https://libraries.minecraft.net/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar" =>
+        "https://bmclapi2.bangbang93.com/maven/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar",
+      "https://resources.download.minecraft.net/ab/abcd" => "https://bmclapi2.bangbang93.com/assets/ab/abcd",
+    }.each do |url, mirror|
+      assert_equal [mirror, url], BMCLAPI.candidates(url)
+    end
+  end
+
+  def test_bmclapi_leaves_other_urls_alone
+    assert_equal ["https://example.com/x"], BMCLAPI.candidates("https://example.com/x")
+    assert_equal ["https://libraries.minecraft.net.evil.com/x"], BMCLAPI.candidates("https://libraries.minecraft.net.evil.com/x")
+  end
+
+  def test_sourced_http_falls_back
+    url = "https://piston-meta.mojang.com/x.json"
+    http = FakeHttp.new(url => { "ok" => true })
+    assert_equal({ "ok" => true }, MinePractice::SourcedHttp.new(http, BMCLAPI).get_json(url))
+    assert_equal ["https://bmclapi2.bangbang93.com/x.json", url], http.requested
+
+    assert_raises(MinePractice::HttpError) { MinePractice::SourcedHttp.new(FakeHttp.new, BMCLAPI).get_json(url) }
+  end
+
+  def test_unknown_source
+    assert_raises(MinePractice::InvalidRequestError) { MinePractice::DownloadSource.named("ftp") }
+  end
+end
+
+class ManifestCacheTest < Minitest::Test
+  URL = MinePractice::VersionManifest::URL
+
+  def test_offline_uses_the_saved_list
+    Dir.mktmpdir do |dir|
+      online = fake_api(dir: dir)
+      refute online.call("versions.list")[:cached]
+
+      offline = fake_api({ URL => MinePractice::HttpError.new("offline") }, dir: dir)
+      data = offline.call("versions.list")
+      assert data[:cached]
+      assert_equal 4, data[:versions].size
+    end
+  end
+
+  def test_offline_without_a_saved_list_fails
+    assert_raises(MinePractice::HttpError) { fake_api({ URL => MinePractice::HttpError.new("offline") }).call("versions.list") }
+  end
+end
+
+class InstanceApiTest < Minitest::Test
+  def test_create_checks_the_version
+    api = fake_api
+    created = api.call("instances.create", { "name" => "Old times", "version" => "1.8.9" })
+
+    assert_equal({ id: "old-times", version: "1.8.9", installed: false, running: false, has_own_folder: false },
+                 created.slice(:id, :version, :installed, :running, :has_own_folder))
+    assert_raises(MinePractice::InvalidRequestError) { api.call("instances.create", { "version" => "0.0.0" }) }
+  end
+
+  def test_settings_roundtrip
+    api = fake_api
+    api.call("settings.set", { "player_name" => "Steve" })
+
+    assert_equal "Steve", api.call("settings.get")[:player_name]
+  end
+end
+
+class InstanceCLITest < Minitest::Test
+  def run_cli(api, *argv)
+    out = StringIO.new
+    err = StringIO.new
+    status = MinePractice::CLI.new(api: api, out: out, err: err).run(argv)
+    [status, out.string, err.string]
+  end
+
+  def test_create_list_delete
+    api = fake_api
+    assert_match(/No instances yet/, run_cli(api, "instances")[1])
+
+    status, out, = run_cli(api, "instances", "create", "1.21.4", "--name", "Survival")
+    assert_equal 0, status
+    assert_match(/Created Survival \(id survival, Minecraft 1\.21\.4\)/, out)
+    assert_match(/^survival\s+Survival\s+1\.21\.4/, run_cli(api, "instances")[1])
+
+    assert_equal [0, "Deleted Survival\n", ""], run_cli(api, "instances", "delete", "survival")
+  end
+
+  def test_settings
+    api = fake_api
+    assert_equal 0, run_cli(api, "settings", "set", "memory_mb", "3072").first
+    assert_match(/^memory_mb: 3072$/, run_cli(api, "settings")[1])
+
+    status, _, err = run_cli(api, "settings", "set", "memory_mb", "lots")
+    assert_equal 1, status
+    assert_match(/memory_mb/, err)
+  end
+end

@@ -32,44 +32,46 @@ module MinePractice
 
     # +progress+ is called with keyword arguments: always +stage+ ("version",
     # "java", "assets", "downloading", "natives", "done"), plus file and byte
-    # counts while downloading.
-    def install(version_id, progress: ->(**) {})
+    # counts while downloading. +game_dir+ is where very old versions get
+    # their resources/ copied. With +java_path+, that Java is used and no
+    # Java runtime is downloaded.
+    def install(version_id, game_dir: @layout.game_dir, java_path: nil, progress: ->(**) {})
       progress.call(stage: "version")
       details = version_details(version_id)
 
       progress.call(stage: "java")
       java = JavaRuntime.new(layout: @layout, http: @http, platform: @platform)
-      runtime = java_plan(java, details.java[:component])
+      runtime = java_path ? nil : java_plan(java, details.java[:component])
 
       progress.call(stage: "assets")
       index = asset_index(details)
       libraries = details.libraries(@platform)
 
-      downloads = [*game_downloads(details, libraries), *index.downloads(@layout), *runtime.downloads]
+      downloads = [*game_downloads(details, libraries), *index.downloads(@layout), *runtime&.downloads]
       @downloader.fetch_all(downloads, progress: lambda { |p|
         progress.call(stage: "downloading", files_done: p.files_done, files_total: p.files_total,
                       bytes_done: p.bytes_done, bytes_total: p.bytes_total)
       })
-      java.finish(runtime)
+      java.finish(runtime) if runtime
 
       progress.call(stage: "natives")
       extract_natives(details, libraries)
-      index.place_legacy_files(@layout, @layout.game_dir)
+      index.place_legacy_files(@layout, game_dir)
 
       write_marker(details)
       progress.call(stage: "done")
       Installed.new(details: details, libraries: libraries, asset_index: index,
-                    java_path: java.java_path(details.java[:component]), layout: @layout)
+                    java_path: java_path || java.java_path(details.java[:component]), layout: @layout)
     end
 
     private
 
-    # The version file, fetched through Mojang's manifest. If Mojang can't be
-    # reached, a previously downloaded copy is used.
+    # The version file, fetched through Mojang's manifest (or its saved copy).
+    # If Mojang can't be reached, a previously downloaded copy is used.
     def version_details(id)
       path = @layout.version_json(id)
       begin
-        entry = VersionManifest.fetch(http: @http).find(id)
+        entry = VersionManifest.fetch(http: @http, cache_path: @layout.version_manifest_cache).find(id)
       rescue HttpError
         raise unless File.file?(path)
 
