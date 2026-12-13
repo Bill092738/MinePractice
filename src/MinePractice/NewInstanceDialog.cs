@@ -1,0 +1,189 @@
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+using MinePractice.Backend;
+using MinePractice.Models;
+using Newtonsoft.Json.Linq;
+using Perspex;
+using Perspex.Controls;
+using Perspex.Controls.Primitives;
+using Perspex.Controls.Templates;
+using Perspex.Layout;
+
+namespace MinePractice
+{
+    /// <summary>
+    /// Creates an instance: pick a Minecraft version, optionally rename it.
+    /// Completes with the new instance's id, or null if cancelled.
+    /// </summary>
+    public sealed class NewInstanceDialog : Window
+    {
+        private readonly BackendClient _backend;
+        private readonly ListBox _versions;
+        private readonly CheckBox _showAll;
+        private readonly TextBox _name;
+        private readonly TextBlock _status;
+        private readonly Button _create;
+        private string _autoName = string.Empty;
+        private bool _busy;
+
+        private NewInstanceDialog(BackendClient backend)
+        {
+            _backend = backend;
+            Title = "New instance";
+            SetValue(ClientSizeProperty, new Size(640, 560));
+
+            _showAll = new CheckBox { Content = "Show snapshots and old versions" };
+            _showAll.Click += (s, e) => LoadVersions();
+
+            _versions = new ListBox
+            {
+                Margin = new Thickness(0, 8),
+                DataTemplates = new DataTemplates { new DataTemplate<VersionInfo>(VersionRow) },
+            };
+
+            _name = new TextBox();
+            _status = Ui.Hint(string.Empty);
+            _status.Width = 592; // alpha2 only wraps text that is given a finite width
+
+            _create = Ui.Button("Create", "accent");
+            _create.Click += (s, e) => Create();
+            var cancel = Ui.Button("Cancel");
+            cancel.Click += (s, e) => Close();
+
+            Content = new Grid
+            {
+                Margin = new Thickness(24, 20),
+                RowDefinitions = new RowDefinitions
+                {
+                    new RowDefinition(GridLength.Auto),
+                    new RowDefinition(GridLength.Auto),
+                    new RowDefinition(GridLength.Auto),
+                    new RowDefinition(1, GridUnitType.Star),
+                    new RowDefinition(GridLength.Auto),
+                    new RowDefinition(GridLength.Auto),
+                    new RowDefinition(GridLength.Auto),
+                    new RowDefinition(GridLength.Auto),
+                },
+                Children = new Controls
+                {
+                    Ui.Heading("New instance"),
+                    Ui.At(Ui.Hint("Pick the Minecraft version to play. It shares your worlds with your other instances."), 1),
+                    Ui.At(new Decorator { Child = _showAll, Margin = new Thickness(0, 12, 0, 0) }, 2),
+                    Ui.At(_versions, 3),
+                    Ui.At(Ui.Label("Name"), 4),
+                    Ui.At(_name, 5),
+                    Ui.At(new Decorator { Child = _status, Margin = new Thickness(0, 8) }, 6),
+                    Ui.At(new StackPanel
+                    {
+                        Orientation = Orientation.Horizontal,
+                        HorizontalAlignment = HorizontalAlignment.Right,
+                        Gap = 8,
+                        Children = new Controls { cancel, _create },
+                    }, 7),
+                },
+            };
+
+            // Subscribing reports the current value at once, so the controls must exist by now.
+            _versions.GetObservable(SelectingItemsControl.SelectedItemProperty).Subscribe(OnVersionSelected);
+            LoadVersions();
+        }
+
+        /// <summary>Completes with the created instance's id, or null.</summary>
+        public static Task<string?> Run(BackendClient backend) => new NewInstanceDialog(backend).ShowDialog<string?>();
+
+        private static Control VersionRow(VersionInfo version) => new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Gap = 12,
+            Children = new Controls
+            {
+                new TextBlock { Text = version.Id, FontSize = 15, Width = 200 },
+                new TextBlock { Text = version.Type, Foreground = Ui.Muted, Width = 80 },
+                new TextBlock { Text = version.ReleaseTime.ToString("yyyy-MM-dd"), Foreground = Ui.Muted, Width = 90 },
+                new TextBlock { Text = version.IsInstalled ? "downloaded" : string.Empty, Foreground = Ui.Green, Width = 100 },
+                new TextBlock { Text = version.IsLatest ? "latest" : string.Empty, Foreground = Ui.Accent },
+            },
+        };
+
+        // Fill in the version as the name, unless the player typed one.
+        private void OnVersionSelected(object? item)
+        {
+            if (item is VersionInfo version && ((_name.Text ?? string.Empty) == _autoName))
+            {
+                _autoName = version.Id;
+                _name.Text = version.Id;
+            }
+        }
+
+        private void SetBusy(bool busy)
+        {
+            _busy = busy;
+            _create.IsEnabled = !busy;
+            _showAll.IsEnabled = !busy;
+        }
+
+        private async void LoadVersions()
+        {
+            SetBusy(true);
+            _status.Foreground = Ui.Muted;
+            _status.Text = "Loading the version list…";
+            try
+            {
+                var type = _showAll.IsChecked ? null : "release";
+                var result = await _backend.RequestAsync("versions.list", new { type });
+                var latest = result["latest"]!;
+                var versions = result["versions"]!.Select(v => VersionInfo.FromJson(v, latest)).ToList();
+                _versions.Items = versions;
+                _versions.SelectedItem = versions.FirstOrDefault(v => v.IsLatest) ?? versions.FirstOrDefault();
+                _status.Text = (bool?)result["cached"] == true
+                    ? "No connection to Mojang: showing the version list saved last time."
+                    : string.Empty;
+            }
+            catch (BackendException e)
+            {
+                ShowError($"Could not load the version list: {e.Message}");
+            }
+            finally
+            {
+                SetBusy(false);
+            }
+        }
+
+        private async void Create()
+        {
+            if (_busy)
+            {
+                return;
+            }
+
+            if (!(_versions.SelectedItem is VersionInfo version))
+            {
+                ShowError("Pick a version first.");
+                return;
+            }
+
+            SetBusy(true);
+            _status.Foreground = Ui.Muted;
+            _status.Text = "Creating…";
+            try
+            {
+                var name = (_name.Text ?? string.Empty).Trim();
+                var created = await _backend.RequestAsync(
+                    "instances.create", new { version = version.Id, name = name.Length > 0 ? name : version.Id });
+                Close((string)created["id"]!);
+            }
+            catch (BackendException e)
+            {
+                ShowError(e.Message);
+                SetBusy(false);
+            }
+        }
+
+        private void ShowError(string message)
+        {
+            _status.Foreground = Ui.Red;
+            _status.Text = message;
+        }
+    }
+}
