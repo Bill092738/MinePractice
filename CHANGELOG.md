@@ -7,8 +7,10 @@ anything may still change between releases.
 
 ## [Unreleased]
 
-Instances and settings: more than one Minecraft, and a launcher that
-remembers you.
+## [0.2.0] - 2026-12-13
+
+Instances and settings: keep several Minecraft versions side by side, and a
+launcher that remembers you. Updating from 0.1 keeps your worlds.
 
 ### Added
 
@@ -36,18 +38,23 @@ remembers you.
 - The game's output is saved per instance, in `logs/<instance>.log`.
 - Protocol version 2 between the UI and the backend (see `docs/PROTOCOL.md`).
 
-### Fixed (in the bundled UI framework, Perspex 0.1.0-alpha2)
-
-- On Linux, closing a window from code left it on the screen. Dialogs now
-  close, and open centred on the window that opened them.
-
 ### Fixed
 
 - Windows: the launcher crashed at startup with `FileNotFoundException` for
   `System.Runtime`. The MSI now ships the .NET Standard facade DLLs
   (`System.Runtime.dll` and others) that `MinePractice.exe.config` redirects to.
 
-## [0.1.0] - not released yet
+### Fixed (in the bundled UI framework, Perspex 0.1.0-alpha2)
+
+- On Linux, closing a window from code left it on the screen. Dialogs now
+  close, and open centred on the window that opened them.
+
+### Known issues
+
+- Chinese input methods may not show the text being typed in the Linux build.
+- The packages aren't code-signed, so Windows SmartScreen warns about them.
+
+## [0.1.0] - 2026-12-12
 
 The first release: pick a version, press Play.
 
@@ -78,5 +85,6 @@ The first release: pick a version, press Play.
 - Chinese input methods may not show the text being typed in the Linux build.
 - The packages aren't code-signed, so Windows SmartScreen warns about them.
 
-[Unreleased]: https://github.com/Bill092738/MinePractice/compare/0.1.0...HEAD
+[Unreleased]: https://github.com/Bill092738/MinePractice/compare/0.2.0...HEAD
+[0.2.0]: https://github.com/Bill092738/MinePractice/compare/0.1.0...0.2.0
 [0.1.0]: https://github.com/Bill092738/MinePractice/releases/tag/0.1.0

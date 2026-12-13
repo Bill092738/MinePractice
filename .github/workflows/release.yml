@@ -82,14 +82,10 @@ jobs:
         working-directory: dist
         run: sha256sum *.AppImage *.msi > SHA256SUMS
 
-      - name: Extract this version's changelog section
-        run: |
-          awk -v v="$VERSION" '
-            $0 ~ "^## \\[" v "\\]" {flag=1; next}
-            /^## \[/ {flag=0}
-            flag' CHANGELOG.md > dist/notes.md
-          echo "" >> dist/notes.md
-          echo "The Windows MSI is experimental: it is built on Linux and install-tested in CI, but not yet tested by hand on Windows." >> dist/notes.md
+      # Intro, download table, this version's CHANGELOG.md section, checksums.
+      # Fails if CHANGELOG.md has no section for the version.
+      - name: Release notes
+        run: packaging/release-notes.sh "$VERSION" > dist/notes.md
 
       # Upload everything first; the release is only published by the
       # publish job below, after the Windows install test has passed.

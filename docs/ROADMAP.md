@@ -18,8 +18,8 @@ finishes one or two milestones below and goes all the way to the packages:
 | Release | Contents | Status |
 | --- | --- | --- |
 | 0.1 | M0 + M1: pick a version and play, offline. First AppImage; MSI experimental | Released |
-| 0.2 | M2: instances and settings. MSI tested on Windows | In progress: M2 done, Windows test pending |
-| 0.3 | M3: LittleSkin accounts | |
+| 0.2 | M2: instances and settings. MSI still experimental | Released |
+| 0.3 | M3: LittleSkin accounts. MSI tested on Windows | Next |
 | 0.4 | M4: Fabric and Quilt, then NeoForge and Forge | |
 | 0.5 | M5: Modrinth mods and modpacks | |
 | later | M6 leftovers (bundled Java, CI), M7: Microsoft accounts | |
