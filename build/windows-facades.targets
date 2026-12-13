@@ -1,0 +1,59 @@
+<!-- Ships the .NET Standard facade DLLs that the Windows build's MinePractice.exe.config
+     redirects to. Imported by src/MinePractice/MinePractice.csproj.
+
+     Off Windows the build compiles against Mono's 4.8-api facades (net48-mono.props),
+     whose versions are newer than the ones Perspex, Rx and Serilog reference
+     (System.Runtime 4.1.2.0 against 4.0.0.0, and so on). The build then writes binding
+     redirects to those newer versions into MinePractice.exe.config. Windows only has
+     the older ones in the GAC, so without app-local copies the app crashed at startup
+     with FileNotFoundException for System.Runtime.
+
+     For each redirect, this copies Microsoft's facade of the same version from the
+     .NET SDK (Microsoft.NET.Build.Extensions/net461/lib) into the output, and fails the
+     build if it can't find one. Only redirected facades are copied: some DLLs in that
+     folder (System.Net.Http, System.ValueTuple and others) carry real code that would
+     shadow the newer copies built into .NET Framework 4.8. -->
+<Project>
+
+  <PropertyGroup>
+    <NETStandardFacadesDir>$(MSBuildExtensionsPath)/Microsoft/Microsoft.NET.Build.Extensions/net461/lib</NETStandardFacadesDir>
+  </PropertyGroup>
+
+  <Target Name="CopyRedirectedFacadesForWindows"
+          AfterTargets="ResolveAssemblyReferences"
+          Condition="'$(OS)' != 'Windows_NT' AND '$(PerspexBackend)' == 'win32'">
+
+    <ItemGroup>
+      <!-- SuggestedBindingRedirects items look like "System.Runtime, Culture=neutral,
+           PublicKeyToken=b03f5f7f11d50a3a", with the redirect target in MaxVersion. -->
+      <_MpRedirect Include="@(SuggestedBindingRedirects)">
+        <AssemblyName>$([System.String]::Copy('%(Identity)').Split(',')[0].Trim())</AssemblyName>
+      </_MpRedirect>
+      <_MpShipped Include="@(ReferenceCopyLocalPaths->'%(Filename)')" Condition="'%(Extension)' == '.dll'" />
+      <_MpFacade Include="@(_MpRedirect->'$(NETStandardFacadesDir)/%(AssemblyName).dll')"
+                 Condition="Exists('$(NETStandardFacadesDir)/%(AssemblyName).dll')" />
+      <_MpUnshipped Include="@(_MpRedirect->'%(AssemblyName)')" Exclude="@(_MpShipped);@(_MpFacade->'%(AssemblyName)')" />
+    </ItemGroup>
+    <!-- A redirect to a DLL we neither ship nor have a facade for would break on Windows. -->
+    <Error Condition="'@(_MpUnshipped)' != ''"
+           Text="MinePractice.exe.config redirects @(_MpUnshipped, ', ') to versions Windows may not have, and $(NETStandardFacadesDir) has no facade for them." />
+
+    <GetAssemblyIdentity AssemblyFiles="@(_MpFacade)">
+      <Output TaskParameter="Assemblies" ItemName="_MpFacadeIdentity" />
+    </GetAssemblyIdentity>
+    <ItemGroup>
+      <_MpFacadeIdentity>
+        <Key>$([System.String]::Copy('%(Identity)').Split(',')[0].Trim()) %(Version)</Key>
+      </_MpFacadeIdentity>
+      <_MpActual Include="@(_MpFacadeIdentity->'%(Key)')" />
+      <_MpMismatch Include="@(_MpFacade->'%(AssemblyName) %(MaxVersion)')" Exclude="@(_MpActual)" />
+    </ItemGroup>
+    <Error Condition="'@(_MpMismatch)' != ''"
+           Text="Binding redirects (@(_MpMismatch, ', ')) don't match the SDK's facade versions (@(_MpActual, ', '))." />
+
+    <ItemGroup>
+      <ReferenceCopyLocalPaths Include="@(_MpFacade)" />
+    </ItemGroup>
+  </Target>
+
+</Project>
