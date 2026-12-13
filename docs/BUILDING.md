@@ -42,6 +42,16 @@ Install the same tools from the table above. Only Arch and Artix are tested.
 If Mono lives somewhere other than `/usr`, pass `-p:MonoPrefix=/your/prefix` to
 `dotnet build`.
 
+Debian and Ubuntu (22.04; GTK# 2 is gone from 24.04) keep each GTK# assembly
+in its own folder under `/usr/lib/cli/`. The build expects them together, as
+on Arch, so link them once (this is what CI does):
+
+```sh
+sudo apt-get install --no-install-recommends mono-devel libgtk2.0-cil-dev
+sudo mkdir -p /usr/lib/mono/gtk-sharp-2.0
+sudo ln -sf /usr/lib/cli/*-sharp-2.0/*.dll /usr/lib/mono/gtk-sharp-2.0/
+```
+
 ## Build and run
 
 ```sh

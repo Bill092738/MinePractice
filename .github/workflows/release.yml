@@ -45,10 +45,16 @@ jobs:
           dotnet-version: "8.0.x"
       # packaging/build-*.sh run `dotnet build` on the host (only the
       # AppImage/MSI assembly is containerized), so Mono must be installed.
+      # Ubuntu keeps each GTK# reference assembly in its own folder
+      # (/usr/lib/cli/gdk-sharp-2.0/gdk-sharp.dll, ...), but GtkSharpDir in
+      # build/net48-mono.props expects them together in lib/mono/gtk-sharp-2.0
+      # as on Arch. Link them there so the build needs no CI-only options.
       - name: Install Mono and GTK#
         run: |
           sudo apt-get update
-          sudo apt-get install -y mono-devel gtk-sharp2
+          sudo apt-get install -y --no-install-recommends mono-devel libgtk2.0-cil-dev
+          sudo mkdir -p /usr/lib/mono/gtk-sharp-2.0
+          sudo ln -sf /usr/lib/cli/*-sharp-2.0/*.dll /usr/lib/mono/gtk-sharp-2.0/
 
       # Caches the Ruby source build, linuxdeploy and the portable Ruby.
       # Keyed on the packaging scripts so a Ruby bump rebuilds once.

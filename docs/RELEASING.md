@@ -39,10 +39,15 @@ checks it and every build script calls it:
    happened, mark the MSI as experimental in the release notes.
 6. **Checksums.** `cd dist && sha256sum *.AppImage *.msi > SHA256SUMS`
 7. **Commit, tag, push.** Commit with "Release <version>", then
-   `git tag v<version>` and push the commit and the tag.
+   `git tag <version>` (no `v`, e.g. `0.2.0`) and push the commit and the tag.
 8. **GitHub release.** Create a release for the tag. Use the version's
    changelog section as the notes, and attach the AppImage, the MSI and
    `SHA256SUMS`.
+
+Pushing the tag runs `.github/workflows/release.yml`, which repeats steps 3
+(backend tests only) to 6 and does step 8 for you. It also install-tests the
+MSI on a Windows runner, and publishes the release only if everything passes.
+Steps 1 to 5 by hand are still the way to catch problems before tagging.
 9. **Start the next round.** Add an empty "Unreleased" section to the
    changelog again.
 

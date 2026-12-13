@@ -45,5 +45,5 @@ The first release: pick a version, press Play.
 - Chinese input methods may not show the text being typed in the Linux build.
 - The packages aren't code-signed, so Windows SmartScreen warns about them.
 
-[Unreleased]: https://github.com/Bill092738/MinePractice/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/Bill092738/MinePractice/releases/tag/v0.1.0
+[Unreleased]: https://github.com/Bill092738/MinePractice/compare/0.1.0...HEAD
+[0.1.0]: https://github.com/Bill092738/MinePractice/releases/tag/0.1.0
