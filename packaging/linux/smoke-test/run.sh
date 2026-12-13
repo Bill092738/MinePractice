@@ -16,7 +16,12 @@ sleep 2
 
 (cd /tmp && /app/MinePractice.AppImage --appimage-extract >/dev/null) || fail "could not unpack the AppImage"
 app=/tmp/squashfs-root
-LD_LIBRARY_PATH="$app/usr/lib" SSL_CERT_FILE=/etc/pki/tls/certs/ca-bundle.crt \
+# The bundled Ruby needs this system's CA bundle; look for it like AppRun does.
+for ca in /etc/ssl/certs/ca-certificates.crt /etc/pki/tls/certs/ca-bundle.crt \
+          /etc/ssl/ca-bundle.pem /etc/ssl/cert.pem; do
+  [[ -f "$ca" ]] && break
+done
+LD_LIBRARY_PATH="$app/usr/lib" SSL_CERT_FILE="$ca" \
   "$app/usr/lib/minepractice/backend/ruby/bin/ruby" "$app/usr/lib/minepractice/backend/bin/mp" \
   instances create 1.8.9 --name "Smoke test" || fail "could not create the 1.8.9 instance"
 
