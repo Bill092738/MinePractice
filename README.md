@@ -2,7 +2,7 @@
 
 # MinePractice
 
-**A Minecraft launcher you can just open and play. No "install Java first".**
+**A Minecraft launcher you can just open and play.**
 
 ![Status](https://img.shields.io/badge/status-early%20development-orange)
 [![CI](https://github.com/Bill092738/MinePractice/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Bill092738/MinePractice/actions/workflows/ci.yml)
