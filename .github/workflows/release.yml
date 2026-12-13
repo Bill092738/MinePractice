@@ -1,7 +1,8 @@
 # MinePractice release: tag <version> (no v prefix, e.g. 0.2.0) -> build both packages, smoke-test the
 # AppImage, checksum, create the GitHub release, and install-test the MSI on
 # a real Windows runner. Mirrors docs/RELEASING.md steps 3-8.
-# Draft prepared 2026-12-13 for Bill to review; not yet run anywhere.
+# Prepared by 圆头耄耋 (Muse); not yet run. Runner pin and bundle install
+# mirror the ci.yml fixes from its first run on 2026-12-13.
 name: Release
 
 on:
@@ -13,7 +14,9 @@ permissions:
 
 jobs:
   package:
-    runs-on: ubuntu-latest
+    # Pinned to 22.04: gtk-sharp2 was removed from Ubuntu 24.04, and 22.04
+    # matches the packaging container.
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
 
@@ -29,23 +32,23 @@ jobs:
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.4"
-          bundler-cache: true
-          working-directory: backend
+      # No bundler-cache: deployment mode refused the committed Gemfile.lock
+      # in CI (bundle exit 16); plain install of four dev gems is seconds.
       - name: Backend tests
         working-directory: backend
-        run: bundle exec rake test
+        run: |
+          bundle install
+          bundle exec rake test
 
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "8.0.x"
       # packaging/build-*.sh run `dotnet build` on the host (only the
       # AppImage/MSI assembly is containerized), so Mono must be installed.
-      # NOTE: GTK# package name may need adjusting per Ubuntu release.
       - name: Install Mono and GTK#
         run: |
           sudo apt-get update
-          sudo apt-get install -y mono-devel gtk-sharp2 || \
-            sudo apt-get install -y mono-devel libgtk2.0-cil-dev
+          sudo apt-get install -y mono-devel gtk-sharp2
 
       # Caches the Ruby source build, linuxdeploy and the portable Ruby.
       # Keyed on the packaging scripts so a Ruby bump rebuilds once.
