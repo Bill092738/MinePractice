@@ -15,13 +15,21 @@ module MinePractice
       Usage: mp <command> [options]
 
       Commands:
-        versions [--type TYPE | --all] [--json]   List Minecraft versions (default: releases)
-        install VERSION                            Download everything VERSION needs, including Java
-        launch VERSION [--name NAME] [--memory MB] Install if needed, then play (offline account)
-        paths [--json]                             Show where the launcher keeps its data
-        serve                                      Speak the JSON-lines protocol on stdin/stdout
-        version                                    Print the backend version
-        help                                       Show this message
+        versions [--type TYPE | --all] [--json]     List Minecraft versions (default: releases)
+        install VERSION                              Download everything VERSION needs, including Java
+        instances [--json]                           List instances
+        instances create VERSION [--name NAME]       Make an instance that plays VERSION
+        instances delete INSTANCE                    Delete an instance (and its own game folder, if any)
+        launch INSTANCE [--name NAME] [--memory MB]  Install if needed, then play (offline account NAME)
+        settings [--json]                            Show the settings
+        settings set KEY VALUE                       Change a setting
+        paths [--json]                               Show where the launcher keeps its data
+        serve                                        Speak the JSON-lines protocol on stdin/stdout
+        version                                      Print the backend version
+        help                                         Show this message
+
+      INSTANCE is an instance's id or name. Without --name and --memory, launch
+      uses the settings.
     TEXT
 
     def initialize(api: Api.new, out: $stdout, err: $stderr, input: $stdin)
@@ -38,6 +46,8 @@ module MinePractice
       when "versions" then versions(args)
       when "install" then install(args)
       when "launch" then launch(args)
+      when "instances" then instances(args)
+      when "settings" then settings(args)
       when "paths" then paths(args)
       when "serve" then serve
       when "version", "--version", "-v" then say(VERSION)
@@ -82,18 +92,69 @@ module MinePractice
     end
 
     def launch(args)
-      options = { "player_name" => "Player" }
+      options = {}
       OptionParser.new do |o|
         o.on("--name NAME") { |n| options["player_name"] = n }
         o.on("--memory MB", Integer) { |m| options["memory_mb"] = m }
       end.parse!(args)
-      id = args.shift or return usage_error("launch needs a version, e.g. `mp launch 1.21.4`")
+      id = args.shift or return usage_error("launch needs an instance, e.g. `mp launch 1.21.4`")
 
       reporter = Reporter.new(@out, @err)
-      result = @api.call("game.launch", options.merge("version" => id), reporter)
+      result = @api.call("game.launch", options.merge("instance" => id), reporter)
       reporter.done
       @err.puts("Minecraft exited with code #{result[:exit_code] || "signal #{result[:signal]}"}. Log: #{result[:log_file]}")
       result[:exit_code].to_i.zero? ? 0 : 1
+    end
+
+    def instances(args)
+      case args.first
+      when "create" then create_instance(args.drop(1))
+      when "delete"
+        id = args[1] or return usage_error("instances delete needs an instance")
+        deleted = @api.call("instances.delete", { "id" => id })
+        say("Deleted #{deleted[:name]}")
+      else list_instances(args)
+      end
+    end
+
+    def list_instances(args)
+      json = false
+      OptionParser.new { |o| o.on("--json") { json = true } }.parse!(args)
+      data = @api.call("instances.list")
+      return print_json(data) if json
+      return say("No instances yet. Make one with `mp instances create VERSION`.") if data[:instances].empty?
+
+      data[:instances].each do |i|
+        @out.puts(format("%-20s %-24s %-12s %s", i[:id], i[:name], i[:version], i[:game_dir]))
+      end
+      0
+    end
+
+    def create_instance(args)
+      options = {}
+      OptionParser.new { |o| o.on("--name NAME") { |n| options["name"] = n } }.parse!(args)
+      version = args.shift or return usage_error("instances create needs a version, e.g. `mp instances create 1.21.4`")
+      created = @api.call("instances.create", options.merge("version" => version))
+      say("Created #{created[:name]} (id #{created[:id]}, Minecraft #{created[:version]})")
+    end
+
+    def settings(args)
+      if args.first == "set"
+        key, value = args[1], args[2]
+        return usage_error("settings set needs a KEY and a VALUE") unless key && value
+
+        value = Integer(value, exception: false) || value if key == "memory_mb"
+        @api.call("settings.set", { key => value })
+        return say("#{key} = #{value}")
+      end
+
+      json = false
+      OptionParser.new { |o| o.on("--json") { json = true } }.parse!(args)
+      data = @api.call("settings.get")
+      return print_json(data) if json
+
+      data.each { |key, value| @out.puts("#{key}: #{value}") }
+      0
     end
 
     def paths(args)

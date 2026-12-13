@@ -126,10 +126,29 @@ namespace Perspex.Gtk
 
         public IDisposable ShowDialog()
         {
+            // Keep the dialog above, and centred on, the window that opened it.
+            foreach (var window in ListToplevels())
+            {
+                if (window != this && window.IsActive)
+                {
+                    TransientFor = window;
+                    WindowPosition = Gtk.WindowPosition.CenterOnParent;
+                    break;
+                }
+            }
+
             Modal = true;
             Show();
 
             return Disposable.Empty;
+        }
+
+        // Window.Close() disposes its platform window. Gtk.Window's own Dispose
+        // only drops the managed reference and leaves the window on screen, so
+        // closing a window has to destroy it (which raises Closed).
+        void IDisposable.Dispose()
+        {
+            Destroy();
         }
 
         void ITopLevelImpl.Activate()

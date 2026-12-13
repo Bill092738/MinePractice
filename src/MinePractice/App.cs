@@ -11,6 +11,7 @@ namespace MinePractice
             RegisterServices();
             InitializeSubsystems((int)Environment.OSVersion.Platform);
             Styles = new DefaultTheme();
+            Styles.Add(Ui.Styles());
         }
     }
 }

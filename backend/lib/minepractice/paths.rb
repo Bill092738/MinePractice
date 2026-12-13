@@ -49,9 +49,20 @@ module MinePractice
       def log_config(id) = File.join(assets, "log_configs", id)
       def runtimes = File.join(root, "runtimes")
       def runtime_dir(component) = File.join(runtimes, component)
-      # Until instances arrive (M2), every version shares one game folder.
+      # Mojang's version list as last fetched, so the list works offline.
+      def version_manifest_cache = File.join(versions, "version_manifest_v2.json")
+      # The game folder (saves, options, resource packs) every instance uses
+      # unless it is given one of its own. Version 0.1 used it for everything.
       def game_dir = File.join(root, "game")
+      def instances = File.join(root, "instances")
+      def instance_dir(id) = File.join(instances, id)
+      def instance_file(id) = File.join(instance_dir(id), "instance.json")
+      # An instance's own game folder, when it doesn't share game_dir.
+      def instance_game_dir(id) = File.join(instance_dir(id), "game")
+      def settings_file = File.join(root, "settings.json")
       def logs = File.join(root, "logs")
+      # What the game of one instance printed in its last run.
+      def game_log(instance_id) = File.join(logs, "#{instance_id}.log")
     end
   end
 end

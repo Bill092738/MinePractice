@@ -33,19 +33,23 @@ checks it and every build script calls it:
    packaging/build-msi.sh         # dist/MinePractice-<version>-x64.msi
    ```
 5. **Smoke test.** `packaging/test-appimage.sh` must print `PASS`. It runs the
-   AppImage in a clean Fedora container on a virtual screen, presses Play and
-   waits for Minecraft to load; screenshots land in `dist/smoke-test/`. Test
+   AppImage in a clean Fedora container on a virtual screen, presses Play on a
+   1.8.9 instance and waits for Minecraft to load (current versions can't
+   start on the container's software-rendered virtual screen); screenshots land in `dist/smoke-test/`. Test
    the MSI on Windows when possible (install, Play, uninstall). Until that has
    happened, mark the MSI as experimental in the release notes.
 6. **Checksums.** `cd dist && sha256sum *.AppImage *.msi > SHA256SUMS`
 7. **Commit, tag, push.** Commit with "Release <version>", then
    `git tag <version>` (no `v`, e.g. `0.2.0`) and push the commit and the tag.
-8. **GitHub release.** Create a release for the tag. Use the version's
-   changelog section as the notes, and attach the AppImage, the MSI and
-   `SHA256SUMS`.
+8. **GitHub release.** Create a release for the tag, with the notes from
+   `packaging/release-notes.sh` (it needs `dist/SHA256SUMS`), and attach the
+   AppImage, the MSI and `SHA256SUMS`. The notes are an intro, the download
+   table, the version's changelog section and the checksums. The script marks
+   the MSI as experimental until `msi_experimental` in it is set to 0.
 
 Pushing the tag runs `.github/workflows/release.yml`, which repeats steps 3
-(backend tests only) to 6 and does step 8 for you. It also install-tests the
+(backend tests only) to 6 and does step 8 for you, so the changelog section
+(step 1) must be in the tagged commit. It also install-tests the
 MSI on a Windows runner, and publishes the release only if everything passes.
 Steps 1 to 5 by hand are still the way to catch problems before tagging.
 9. **Start the next round.** Add an empty "Unreleased" section to the

@@ -12,7 +12,10 @@ normal command-line tool.
 bin/mp versions                      # releases, newest first
 bin/mp versions --all --json         # every version, as JSON
 bin/mp install 1.21.4                # download everything 1.21.4 needs, Java included
+bin/mp instances create 1.21.4       # an instance that plays 1.21.4 (id "1.21.4")
 bin/mp launch 1.21.4 --name Steve    # install if needed, then play offline as Steve
+bin/mp instances                     # list instances
+bin/mp settings set download_source bmclapi   # download from the BMCLAPI mirror
 bin/mp paths                         # where the launcher keeps its data
 bin/mp serve                         # protocol mode (what the UI uses)
 ```
@@ -48,7 +51,11 @@ lib/minepractice/
   server.rb                   JSON-lines server for the UI
   cli.rb                      the `mp` command
   installer.rb                makes a version ready to launch (ties the pieces below together)
-  version_manifest.rb         Mojang's version list
+  instances.rb                instances: name, version, game folder, optional Java
+  settings.rb                 settings.json: player name, memory, JVM arguments, download source
+  download_source.rb          Mojang or the BMCLAPI mirror, as URL rewriting with a fallback
+  json_file.rb                reading and atomically writing the launcher's JSON files
+  version_manifest.rb         Mojang's version list, saved for offline use
   version_details.rb          one version's file: libraries, assets, Java, arguments
   rules.rb                    the "rules" in version files (OS, architecture, features)
   asset_index.rb              game assets, including the old "virtual" layout
