@@ -7,10 +7,13 @@ anything may still change between releases.
 
 ## [Unreleased]
 
-## [0.2.0] - 2026-12-13
+## [0.2.1] - 2026-12-13
 
 Instances and settings: keep several Minecraft versions side by side, and a
 launcher that remembers you. Updating from 0.1 keeps your worlds.
+
+This is the first 0.2 release: 0.2.0 was tagged, but its release build
+failed in a test step before anything was published.
 
 ### Added
 
@@ -85,6 +88,6 @@ The first release: pick a version, press Play.
 - Chinese input methods may not show the text being typed in the Linux build.
 - The packages aren't code-signed, so Windows SmartScreen warns about them.
 
-[Unreleased]: https://github.com/Bill092738/MinePractice/compare/0.2.0...HEAD
-[0.2.0]: https://github.com/Bill092738/MinePractice/compare/0.1.0...0.2.0
+[Unreleased]: https://github.com/Bill092738/MinePractice/compare/0.2.1...HEAD
+[0.2.1]: https://github.com/Bill092738/MinePractice/compare/0.1.0...0.2.1
 [0.1.0]: https://github.com/Bill092738/MinePractice/releases/tag/0.1.0
