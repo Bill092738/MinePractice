@@ -5,6 +5,7 @@
 **A Minecraft launcher you can just open and play. No "install Java first".**
 
 ![Status](https://img.shields.io/badge/status-early%20development-orange)
+[![CI](https://github.com/Bill092738/MinePractice/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Bill092738/MinePractice/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Ruby](https://img.shields.io/badge/backend-Ruby%203.4-cc342d)
 ![C#](https://img.shields.io/badge/UI-C%23%20%C2%B7%20Perspex%200.1-512bd4)
