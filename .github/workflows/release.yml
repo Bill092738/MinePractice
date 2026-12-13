@@ -1,0 +1,151 @@
+# MinePractice release: tag <version> (no v prefix, e.g. 0.2.0) -> build both packages, smoke-test the
+# AppImage, checksum, create the GitHub release, and install-test the MSI on
+# a real Windows runner. Mirrors docs/RELEASING.md steps 3-8.
+# Prepared by 圆头耄耋 (Muse); not yet run. Runner pin and bundle install
+# mirror the ci.yml fixes from its first run on 2026-12-13.
+name: Release
+
+on:
+  push:
+    tags: ["[0-9]*.[0-9]*.[0-9]*"]
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    # Pinned to 22.04: gtk-sharp2 was removed from Ubuntu 24.04, and 22.04
+    # matches the packaging container.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check tag matches the version in the tree
+        run: |
+          version=$(packaging/version.sh)
+          if [ "$version" != "$GITHUB_REF_NAME" ]; then
+            echo "tag $GITHUB_REF_NAME != tree version $version" >&2
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+      # No bundler-cache: deployment mode refused the committed Gemfile.lock
+      # in CI (bundle exit 16); plain install of four dev gems is seconds.
+      - name: Backend tests
+        working-directory: backend
+        run: |
+          bundle install
+          bundle exec rake test
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      # packaging/build-*.sh run `dotnet build` on the host (only the
+      # AppImage/MSI assembly is containerized), so Mono must be installed.
+      # Ubuntu keeps each GTK# reference assembly in its own folder
+      # (/usr/lib/cli/gdk-sharp-2.0/gdk-sharp.dll, ...), but GtkSharpDir in
+      # build/net48-mono.props expects them together in lib/mono/gtk-sharp-2.0
+      # as on Arch. Link them there so the build needs no CI-only options.
+      - name: Install Mono and GTK#
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mono-devel libgtk2.0-cil-dev
+          sudo mkdir -p /usr/lib/mono/gtk-sharp-2.0
+          sudo ln -sf /usr/lib/cli/*-sharp-2.0/*.dll /usr/lib/mono/gtk-sharp-2.0/
+
+      # Caches the Ruby source build, linuxdeploy and the portable Ruby.
+      # Keyed on the packaging scripts so a Ruby bump rebuilds once.
+      - uses: actions/cache@v4
+        with:
+          path: .cache/packaging
+          key: packaging-${{ hashFiles('packaging/**') }}
+          restore-keys: packaging-
+
+      - name: Build AppImage
+        run: packaging/build-appimage.sh
+      - name: Build MSI (experimental)
+        run: packaging/build-msi.sh
+
+      - name: Smoke-test AppImage
+        run: packaging/test-appimage.sh
+      - name: Upload smoke-test screenshots on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-test
+          path: dist/smoke-test/
+
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum *.AppImage *.msi > SHA256SUMS
+
+      - name: Extract this version's changelog section
+        run: |
+          awk -v v="$VERSION" '
+            $0 ~ "^## \\[" v "\\]" {flag=1; next}
+            /^## \[/ {flag=0}
+            flag' CHANGELOG.md > dist/notes.md
+          echo "" >> dist/notes.md
+          echo "The Windows MSI is experimental: it is built on Linux and install-tested in CI, but not yet tested by hand on Windows." >> dist/notes.md
+
+      # Upload everything first; the release is only published by the
+      # publish job below, after the Windows install test has passed.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: |
+            dist/*.AppImage
+            dist/*.msi
+            dist/SHA256SUMS
+            dist/notes.md
+
+  # The one thing local builds cannot do: prove the MSI installs on Windows.
+  windows-install-test:
+    needs: package
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+      - name: Install MSI (per-user, no admin)
+        shell: pwsh
+        run: |
+          $msi = (Get-ChildItem *.msi).FullName
+          $p = Start-Process msiexec -ArgumentList "/i `"$msi`" /qn /l*v install.log" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content install.log -Tail 50; exit 1 }
+          $exe = "$env:LOCALAPPDATA\Programs\MinePractice\MinePractice.exe"
+          if (-not (Test-Path $exe)) { throw "installed exe not found: $exe" }
+      - name: Uninstall MSI
+        shell: pwsh
+        run: |
+          $msi = (Get-ChildItem *.msi).FullName
+          $p = Start-Process msiexec -ArgumentList "/x `"$msi`" /qn" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { exit 1 }
+
+  # Publish only after packaging, the AppImage smoke test and the Windows
+  # MSI install test have all passed, so a broken MSI never reaches a
+  # public release.
+  publish:
+    needs: [package, windows-install-test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$GITHUB_REF_NAME"
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber \
+              *.AppImage *.msi SHA256SUMS
+          else
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+              --title "MinePractice $version" \
+              --notes-file notes.md \
+              *.AppImage *.msi SHA256SUMS
+          fi
