@@ -1,0 +1,46 @@
+# MinePractice CI: backend tests + UI builds for both Perspex backends.
+# Draft prepared 2026-12-13 for Bill to review; not yet run anywhere.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+          working-directory: backend
+      - name: Backend tests
+        working-directory: backend
+        run: bundle exec rake test
+
+  ui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      # The UI targets net48 and builds against Mono's 4.8 reference
+      # assemblies; the runner image does not preinstall Mono.
+      # NOTE: package names for GTK# differ across Ubuntu releases
+      # (gtk-sharp2 vs libgtk2.0-cil-dev) — expect to adjust on first run.
+      - name: Install Mono and GTK#
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mono-devel gtk-sharp2 || \
+            sudo apt-get install -y mono-devel libgtk2.0-cil-dev
+      - name: Build UI (GTK backend)
+        run: dotnet build --no-incremental src/MinePractice/MinePractice.csproj
+      - name: Build UI (Win32 backend)
+        run: dotnet build --no-incremental -p:PerspexBackend=win32 src/MinePractice/MinePractice.csproj
