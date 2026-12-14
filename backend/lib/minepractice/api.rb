@@ -5,6 +5,7 @@ require_relative "download_source"
 require_relative "downloader"
 require_relative "errors"
 require_relative "game_process"
+require_relative "helper"
 require_relative "http"
 require_relative "installer"
 require_relative "instances"
@@ -39,15 +40,19 @@ module MinePractice
       "instances.update" => :instances_update,
       "instances.delete" => :instances_delete,
       "game.launch" => :game_launch,
+      "features.list" => :features_list,
+      "servers.list" => :servers_list,
+      "server.ping" => :server_ping,
     }.freeze
 
     def initialize(http: Http.new, env: ENV, platform: Platform.current, downloader: Downloader.new,
-                   game_runner: GameProcess)
+                   game_runner: GameProcess, helper: nil)
       @http = http
       @env = env
       @platform = platform
       @downloader = downloader
       @game_runner = game_runner
+      @helper = helper || Helper.new(env: env)
       @lock = Mutex.new
       @running = Set.new
     end
@@ -152,6 +157,32 @@ module MinePractice
       ensure
         @lock.synchronize { @running.delete(instance.id) }
       end
+    end
+
+    # The features in the UI's "More features" menu that may not work
+    # everywhere, and whether they do here. Server status needs mp-helper.
+    def features_list(_params, _context)
+      helper = @helper.status
+      { features: [{ id: "server_status", available: helper[:available], reason: helper[:reason] }] }
+    end
+
+    # params: "instance" (id or name). The servers in the multiplayer list of
+    # the instance's game folder (the game's servers.dat), in the game's order.
+    def servers_list(params, _context)
+      instance = instances.find(string_param(params, "instance"))
+      file = File.join(instance.game_dir(layout), "servers.dat")
+      servers = File.file?(file) ? @helper.call("servers.read", { path: file })["servers"] : []
+      { instance: instance.id, file: file, servers: servers }
+    end
+
+    # params: "address" as a player would type it ("host", "host:port"),
+    # "timeout_ms" (optional). The server's status, as the game's
+    # multiplayer screen shows it.
+    def server_ping(params, _context)
+      request = { address: string_param(params, "address") }
+      request[:timeout_ms] = params["timeout_ms"] if params.key?("timeout_ms")
+      timeout = params["timeout_ms"].is_a?(Integer) ? params["timeout_ms"] / 1000.0 : 5
+      @helper.call("server.ping", request, timeout: timeout).merge("address" => request[:address])
     end
 
     # Used when nobody listens for events.

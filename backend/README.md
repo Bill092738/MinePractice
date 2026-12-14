@@ -16,6 +16,8 @@ bin/mp instances create 1.21.4       # an instance that plays 1.21.4 (id "1.21.4
 bin/mp launch 1.21.4 --name Steve    # install if needed, then play offline as Steve
 bin/mp instances                     # list instances
 bin/mp settings set download_source bmclapi   # download from the BMCLAPI mirror
+bin/mp servers 1.21.4                # the servers in an instance's multiplayer list, with their status
+bin/mp ping mc.example.com           # one server's status
 bin/mp paths                         # where the launcher keeps its data
 bin/mp serve                         # protocol mode (what the UI uses)
 ```
@@ -27,6 +29,9 @@ echo '{"id":1,"method":"versions.list","params":{"type":"release"}}' | bin/mp se
 ```
 
 Set `MINEPRACTICE_HOME` to keep data somewhere other than the default.
+
+`servers` and `ping` need mp-helper, the native helper in `../helpers/d`
+(build it with `dub build` there). See [../docs/D-HELPERS.md](../docs/D-HELPERS.md).
 
 ## Developing
 
@@ -40,7 +45,10 @@ bundle exec rake test                               # or just: rake
 The tests never touch the network: they use `FakeHttp` and the fixtures in
 `test/fixtures/` (including two real version files, 26.4 and 1.8.9, for the
 modern and old formats). `installer_test.rb` installs and "launches" a tiny
-made-up version end to end against faked servers.
+made-up version end to end against faked servers. `helper_test.rb` uses a
+fake mp-helper (a Ruby script); if the real one is built, `RealHelperTest`
+also runs it against a fake Minecraft server on localhost
+(`MINEPRACTICE_REQUIRE_HELPER=1` makes that a failure instead of a skip).
 
 ## Layout
 
@@ -64,6 +72,7 @@ lib/minepractice/
   zip_reader.rb               minimal ZIP reader for native-library jars
   launch_command.rb           the Java command line that starts the game
   game_process.rb             runs the game, follows and parses its log
+  helper.rb                   runs mp-helper (server list and status), one request per run
   offline_account.rb          offline players and their UUIDs
   platform.rb                 OS and CPU, in Mojang's terms
   maven.rb                    Maven coordinates to paths

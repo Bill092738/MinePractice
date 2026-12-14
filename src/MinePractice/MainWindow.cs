@@ -17,7 +17,8 @@ namespace MinePractice
     /// <summary>
     /// The launcher's main window: instances on the left; player name, Play,
     /// progress and the game's log on the right. Rarely needed options live in
-    /// the Advanced options dialog; the language button sits in the corner.
+    /// the Advanced options dialog, extras such as server status in the More
+    /// features menu; the language button sits in the corner.
     /// The UI is built in code (XAML support was removed from the vendored
     /// Perspex), and rebuilt when the language changes.
     /// </summary>
@@ -36,6 +37,7 @@ namespace MinePractice
         private Button _newInstance = null!;
         private Button _deleteInstance = null!;
         private Button _advanced = null!;
+        private Button _moreFeatures = null!;
         private Button _language = null!;
         private TextBox _playerName = null!;
         private Button _play = null!;
@@ -136,6 +138,8 @@ namespace MinePractice
             _status = new TextBlock { Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center, Text = _statusMessage(s) };
             _advanced = Ui.Button(s.AdvancedOptions);
             _advanced.Click += (sender, e) => ShowAdvancedOptions();
+            _moreFeatures = Ui.Button(s.MoreFeatures);
+            _moreFeatures.Click += (sender, e) => ShowMoreFeatures();
 
             var instancesPane = new Grid
             {
@@ -196,7 +200,17 @@ namespace MinePractice
                     new ColumnDefinition(1, GridUnitType.Star),
                     new ColumnDefinition(GridLength.Auto),
                 },
-                Children = new Controls { _language, Ui.At(_status, 0, 1), Ui.At(_advanced, 0, 2) },
+                Children = new Controls
+                {
+                    _language,
+                    Ui.At(_status, 0, 1),
+                    Ui.At(new StackPanel
+                    {
+                        Orientation = Orientation.Horizontal,
+                        Gap = 8,
+                        Children = new Controls { _moreFeatures, _advanced },
+                    }, 0, 2),
+                },
                 [Grid.RowProperty] = 2,
                 [Grid.ColumnSpanProperty] = 2,
             };
@@ -278,6 +292,7 @@ namespace MinePractice
             _newInstance.IsEnabled = ready;
             _deleteInstance.IsEnabled = ready && selected != null && selected.Id != _runningId;
             _advanced.IsEnabled = ready;
+            _moreFeatures.IsEnabled = ready;
             _language.IsEnabled = ready;
             _playerName.IsEnabled = _runningId == null;
         }
@@ -428,6 +443,22 @@ namespace MinePractice
             catch (BackendException e)
             {
                 SetStatus(s => s.CouldNotOpenAdvancedOptions(s.Describe(e)));
+            }
+        }
+
+        private async void ShowMoreFeatures()
+        {
+            try
+            {
+                var feature = await MoreFeaturesDialog.Run(_backend!);
+                if (feature != null)
+                {
+                    await feature.Open(_backend!, Selected);
+                }
+            }
+            catch (BackendException e)
+            {
+                SetStatus(s => s.CouldNotOpenMoreFeatures(s.Describe(e)));
             }
         }
 

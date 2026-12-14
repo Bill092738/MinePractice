@@ -1,4 +1,4 @@
-# MinePractice CI: backend tests + UI builds for both Perspex backends.
+# MinePractice CI: helper and backend tests + UI builds for both Perspex backends.
 # Prepared by 圆头耄耋 (Muse). The UI builds are docs/RELEASING.md step 3:
 # both backends, clean, no warnings.
 name: CI
@@ -16,14 +16,37 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      # LDC as pinned (and checksum-checked) in packaging/ldc.sh, the same
+      # compiler the packages are built with.
+      - uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/ldc-cache
+          key: ldc-${{ hashFiles('packaging/ldc.sh') }}
+      - name: Install LDC
+        env:
+          LDC_CACHE: ${{ runner.temp }}/ldc-cache
+          LDC_DIR: ${{ runner.temp }}/ldc
+        run: |
+          source packaging/ldc.sh
+          ldc_install
+          echo "$ldc_dir/bin" >> "$GITHUB_PATH"
+      - name: Helper tests and build
+        working-directory: helpers/d
+        run: |
+          dub test
+          dub build
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.4"
       # No bundler-cache: it installs in deployment mode, which refused the
       # committed Gemfile.lock (bundle exit 16) on the first run. The dev
       # bundle is four small gems; a plain install takes seconds.
+      # With the helper built, RealHelperTest runs against it; this makes
+      # sure it can't be skipped here.
       - name: Backend tests
         working-directory: backend
+        env:
+          MINEPRACTICE_REQUIRE_HELPER: "1"
         run: |
           bundle install
           bundle exec rake test

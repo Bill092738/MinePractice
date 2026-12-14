@@ -64,6 +64,28 @@ namespace Perspex.Controls
                 ScrollViewer.HorizontalScrollBarVisibilityProperty,
                 horizontalScrollBarVisibility,
                 BindingPriority.Style);
+
+            // MinePractice: when the text is set from code, keep the caret and
+            // the selection inside it. Otherwise the next key typed after the
+            // text got shorter threw in Substring (VENDOR.md, change 9).
+            GetObservable(TextProperty).Subscribe(text =>
+            {
+                var length = text?.Length ?? 0;
+                if (CaretIndex > length)
+                {
+                    CaretIndex = length;
+                }
+
+                if (SelectionStart > length)
+                {
+                    SelectionStart = length;
+                }
+
+                if (SelectionEnd > length)
+                {
+                    SelectionEnd = length;
+                }
+            });
         }
 
         public bool AcceptsReturn

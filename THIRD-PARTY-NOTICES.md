@@ -19,6 +19,7 @@ packages. The launcher downloads them from Mojang when you play.
 | [Splat](https://github.com/reactiveui/splat) | 1.6.2 | MIT | `Splat.txt` |
 | [Newtonsoft.Json](https://www.newtonsoft.com/json) | 13.0.3 | MIT | `Newtonsoft.Json.txt` |
 | [Ruby](https://www.ruby-lang.org) (runs the backend) | 3.4.13 | Ruby License or BSD-2-Clause | `Ruby/` |
+| D runtime and standard library (druntime and Phobos, with the zlib inside Phobos), as built by [LDC](https://github.com/ldc-developers/ldc), compiled into `mp-helper` | LDC 1.43.0 | Boost Software License 1.0 (zlib: zlib License) | `LDC.txt` |
 
 ## Windows package only
 
@@ -28,6 +29,10 @@ packages. The launcher downloads them from Mojang when you play.
 | [SharpDX](https://github.com/sharpdx/SharpDX) (Direct2D for Perspex) | 2.6.3 | MIT | `SharpDX.txt` |
 | [.NET Standard facades](https://github.com/dotnet/standard) (`System.Runtime.dll`, `System.IO.dll` and other `System.*.dll` files next to `MinePractice.exe`, from the .NET SDK) | 4.6.25714 | MIT | `dotnet-facades.txt` |
 | [RubyInstaller](https://rubyinstaller.org) (the portable Windows build of Ruby, including the libraries it ships, such as OpenSSL) | 3.4.13-1 | BSD-3-Clause, and those libraries' own licenses | `RubyInstaller/` |
+| Microsoft Visual C++ runtime (`vcruntime140.dll` in `backend\helper\`, used by `mp-helper.exe`), from the [Visual C++ Redistributable](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist) | 14.52.37025 | Microsoft Visual C++ Redistributable license terms: redistributable with applications | <https://aka.ms/VCRedistLicense> |
+
+`mp-helper.exe` is linked against LDC's Windows system libraries, which are
+made from [MinGW-w64](https://www.mingw-w64.org)'s definitions.
 
 The UI runs on the .NET Framework 4.8 that comes with Windows; the facades
 let it load libraries built against newer versions of its assemblies.

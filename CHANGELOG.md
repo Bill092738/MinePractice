@@ -9,6 +9,29 @@ milestone; patch versions bring fixes and smaller additions
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-14
+
+### Added
+
+- **More features**, a new button next to Advanced options. It keeps extras
+  that you don't need to play off the main window.
+- **Server status**, the first thing in More features: see which servers in
+  the selected instance's multiplayer list are online, how many players they
+  have, their version, their message of the day and how fast they answer.
+  You can also type any address to check it (it isn't saved; add servers in
+  the game to keep them). Addresses work as in the game, including servers
+  that are found through their DNS (SRV) record.
+- `mp servers INSTANCE` and `mp ping ADDRESS` on the command line.
+
+### Fixed (in the bundled UI framework, Perspex 0.1.0-alpha2)
+
+- On Linux, typing into a text box right after the launcher had shortened
+  its text could crash the launcher.
+
+### Known issues
+
+- Servers older than Minecraft 1.7 show as unreachable.
+
 ## [0.2.2] - 2026-12-14
 
 ### Added
@@ -111,7 +134,8 @@ The first release: pick a version, press Play.
 - Chinese input methods may not show the text being typed in the Linux build.
 - The packages aren't code-signed, so Windows SmartScreen warns about them.
 
-[Unreleased]: https://github.com/Bill092738/MinePractice/compare/0.2.2...HEAD
+[Unreleased]: https://github.com/Bill092738/MinePractice/compare/0.2.3...HEAD
+[0.2.3]: https://github.com/Bill092738/MinePractice/compare/0.2.2...0.2.3
 [0.2.2]: https://github.com/Bill092738/MinePractice/compare/0.2.1...0.2.2
 [0.2.1]: https://github.com/Bill092738/MinePractice/compare/0.1.0...0.2.1
 [0.1.0]: https://github.com/Bill092738/MinePractice/releases/tag/0.1.0

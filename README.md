@@ -9,6 +9,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Ruby](https://img.shields.io/badge/backend-Ruby%203.4-cc342d)
 ![C#](https://img.shields.io/badge/UI-C%23%20%C2%B7%20Perspex%200.1-512bd4)
+![D](https://img.shields.io/badge/helper-D%20%C2%B7%20LDC-b03931)
 ![Platforms](https://img.shields.io/badge/platforms-Linux%20%C2%B7%20Windows-2e7d32)
 
 </div>
@@ -50,6 +51,7 @@ Planned features. Checked ones work today.
 - [x] **English and 简体中文.** Switch with the 文 button in the corner.
 - [ ] **Offline and LittleSkin accounts.** Play offline under any name, or sign in to [LittleSkin](https://littleskin.cn) (or another Yggdrasil-compatible skin server) for skins. Microsoft accounts come later.
 - [x] **Instances.** Each instance has its own version. They share your worlds, or get a game folder of their own for mods.
+- [x] **Server status.** See which of your multiplayer servers are online, with their players and message of the day, or check any address. In **More features**.
 - [x] **Reliable downloads.** Parallel downloads with checksum checks and resume, and an optional [BMCLAPI](https://bmclapidoc.bangbang93.com) mirror for faster downloads in mainland China.
 - [ ] **Mods and modpacks.** Fabric, Quilt, NeoForge and Forge; mods and `.mrpack` modpacks from [Modrinth](https://modrinth.com).
 - [ ] **Simple packages.** An AppImage on Linux. An MSI on Windows that installs for your user only, so it needs no admin rights.
@@ -88,16 +90,24 @@ somewhere else: see **Advanced options** in the launcher.
 ┌──────────────────────┐   JSON lines over stdin/stdout   ┌───────────────────┐
 │  UI                  │ ──────────────────────────────▶ │  Backend          │ ──▶ Mojang, LittleSkin, mirrors
 │  C#, Perspex         │ ◀────────────────────────────── │  Ruby (`mp`)      │ ──▶ Java ──▶ Minecraft
-└──────────────────────┘                                  └───────────────────┘
+└──────────────────────┘                                  └─────────┬─────────┘
+                                                                    │ one request per run
+                                                          ┌─────────▼─────────┐
+                                                          │  mp-helper        │ ──▶ Minecraft servers (status)
+                                                          │  D, native        │
+                                                          └───────────────────┘
 ```
 
 The UI only displays things. The backend does the work, and it's also a
 command-line tool (`mp versions`, ...). The UI starts it as a child process.
+For server status the backend runs mp-helper, a small native program in D
+([D-HELPERS.md](docs/D-HELPERS.md)); without it, everything else still works.
 
 | Layer | Technology |
 | --- | --- |
 | UI | C# on .NET Framework 4.8 (Mono on Linux), [Perspex 0.1.0-alpha2](VENDOR.md) (vendored and patched) |
 | Backend | Ruby 3.4, standard library only |
+| Helper | D, built with [LDC](https://github.com/ldc-developers/ldc); standard library only. Server status |
 | Protocol | JSON lines, documented in [PROTOCOL.md](docs/PROTOCOL.md) |
 | Java | A bundled Java 25 runtime, plus Java 8/17/21 downloaded on demand (planned) |
 | Packaging | AppImage (built on Ubuntu 22.04) and a per-user MSI, each with a bundled Ruby; see [RELEASING.md](docs/RELEASING.md) |
@@ -121,6 +131,7 @@ See [BUILDING.md](docs/BUILDING.md) for the requirements, tests and configuratio
 │   ├── bin/mp             # Entry point
 │   ├── lib/minepractice/  # API, JSON-lines server, Mojang client, paths
 │   └── test/              # minitest suite (offline)
+├── helpers/d/             # mp-helper, the native helper in D (server list and status)
 ├── src/MinePractice/      # C# UI: windows, backend client, models
 ├── docs/                  # Roadmap, protocol, build instructions
 ├── build/                 # Shared MSBuild settings (net48 on Mono)
@@ -146,6 +157,7 @@ See [BUILDING.md](docs/BUILDING.md) for the requirements, tests and configuratio
 | [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) | Third-party software in the packages, and its licenses |
 | [docs/BUILDING.md](docs/BUILDING.md) | Building, running and testing from source |
 | [docs/PROTOCOL.md](docs/PROTOCOL.md) | The protocol between UI and backend |
+| [docs/D-HELPERS.md](docs/D-HELPERS.md) | mp-helper, the native helper in D |
 | [backend/README.md](backend/README.md) | The backend and its command line |
 | [VENDOR.md](VENDOR.md) | Third-party code, its licenses and our changes to it |
 

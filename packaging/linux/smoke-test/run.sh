@@ -25,6 +25,12 @@ LD_LIBRARY_PATH="$app/usr/lib" SSL_CERT_FILE="$ca" \
   "$app/usr/lib/minepractice/backend/ruby/bin/ruby" "$app/usr/lib/minepractice/backend/bin/mp" \
   instances create 1.8.9 --name "Smoke test" || fail "could not create the 1.8.9 instance"
 
+# mp-helper runs on this system and the backend can use it (Server status).
+features=$(echo '{"id":1,"method":"features.list"}' | LD_LIBRARY_PATH="$app/usr/lib" \
+  "$app/usr/lib/minepractice/backend/ruby/bin/ruby" "$app/usr/lib/minepractice/backend/bin/mp" serve)
+grep -q '"available":true' <<<"$features" || fail "mp-helper is not available: $features"
+echo "mp-helper is available"
+
 "$app/AppRun" > /out/launcher.log 2>&1 &
 timeout 60 xdotool search --sync --onlyvisible --name '^MinePractice$' >/dev/null || fail "launcher window never appeared"
 sleep 10  # let the instances load

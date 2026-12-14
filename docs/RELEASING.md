@@ -18,11 +18,13 @@ go into which release.
 So the minor number tracks the milestones in the [roadmap](ROADMAP.md), and
 patch releases can still bring something new.
 
-The version lives in two places, which must agree; `packaging/version.sh`
+The version lives in three places, which must agree; `packaging/version.sh`
 checks it and every build script calls it:
 
 - `backend/lib/minepractice/version.rb` (`VERSION`)
 - `src/MinePractice/MinePractice.csproj` (`<Version>`)
+- `helpers/d/source/minepractice/version_.d` (`VERSION`); the backend only
+  uses a helper of its own version
 
 ## Checklist
 
@@ -30,7 +32,8 @@ checks it and every build script calls it:
    [CHANGELOG.md](../CHANGELOG.md) to a new section for the version and date.
    Write them for players, not developers.
 2. **Version.** Bump both places above.
-3. **Tests.** `cd backend && bundle exec rake test` passes, and clean builds
+3. **Tests.** `cd helpers/d && dub test && dub build`, then
+   `cd backend && MINEPRACTICE_REQUIRE_HELPER=1 bundle exec rake test` pass, and clean builds
    of the app have no warnings for either backend:
    `dotnet build --no-incremental src/MinePractice/MinePractice.csproj`, and
    the same with `-p:PerspexBackend=win32`.
@@ -81,6 +84,7 @@ Inside the AppImage:
 | Mono 6.8 runtime and class libraries | Ubuntu's packages; Mono finds its files relative to its own binary |
 | GTK 2 and GTK# | Ubuntu's packages; GTK#'s glue libraries are remapped from absolute paths to plain names |
 | Ruby 3.4 | Built from source in the container, with `--enable-load-relative` so it can live anywhere |
+| mp-helper | Built in the container with LDC, so it needs no newer glibc than the rest |
 | Other native libraries | Collected by [linuxdeploy](https://github.com/linuxdeploy/linuxdeploy), minus its excludelist (glibc, libGL, ...) |
 | License texts | `usr/share/doc/minepractice/`, including every bundled Ubuntu package's copyright file |
 
@@ -93,8 +97,10 @@ and points Ruby at the system's CA certificates.
 `packaging/build-msi.sh` builds the UI with Perspex's Windows backends
 (`-p:PerspexBackend=win32`, possible on Linux), then makes the MSI with
 [wixl](https://gitlab.gnome.org/GNOME/msitools) in a container
-(`packaging/windows/`). It contains the UI, the backend's code, and
-[RubyInstaller](https://rubyinstaller.org)'s portable Ruby. The UI uses the
+(`packaging/windows/`). It contains the UI, the backend's code,
+[RubyInstaller](https://rubyinstaller.org)'s portable Ruby, and mp-helper,
+cross-compiled in the container with LDC's Windows libraries, with the
+`vcruntime140.dll` it needs next to it. The UI uses the
 .NET Framework 4.8 that comes with Windows 10/11.
 
 The MSI installs for the current user only, into
@@ -109,7 +115,9 @@ Updated by hand, with the new checksum:
 | What | Where it's pinned |
 | --- | --- |
 | Ruby source (AppImage) | `RUBY_VERSION`, `RUBY_SHA256` in `packaging/linux/make-appimage.sh` |
+| LDC, for mp-helper (both packages and CI) | `LDC_VERSION`, `LDC_SHA256`, `LDC_WINDOWS_SHA256` in `packaging/ldc.sh` |
 | RubyInstaller (MSI) | `RUBY_RELEASE`, `RUBY_SHA256` in `packaging/windows/make-msi.sh` |
+| Visual C++ Redistributable, for `vcruntime140.dll` (MSI) | `VCREDIST_*`, `VCRUNTIME_SHA256` in `packaging/windows/make-msi.sh`; the versioned URL is where <https://aka.ms/vc14/vc_redist.x64.exe> redirects |
 | linuxdeploy | Its "continuous" build; the build log prints its SHA-256 |
 
 Downloads and the Ruby build are cached in `.cache/packaging/`; delete it to

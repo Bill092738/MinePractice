@@ -124,6 +124,14 @@ shows every change.
    when leaving the language dialog through its bottom edge. `MouseMove` now
    skips such events, as `MouseDown`, `MouseUp` and `MouseWheel` already did.
 
+9. **Typing after the text was changed from code doesn't crash.** In
+   `src/Perspex.Controls/TextBox.cs`, setting `Text` from code left the caret
+   and the selection where they were, even past the end of a shorter text. The
+   next key typed then threw `ArgumentOutOfRangeException` in `Substring`,
+   inside a GTK callback, which ended the app. Seen when typing a second
+   address in Server status after the box had been cleared. `TextBox` now
+   moves the caret and the selection back inside the text whenever it changes.
+
 ## `vendor/sharpdx/`: SharpDX
 
 The three DLLs Perspex's Direct2D backend needs, from SharpDX **2.6.3**
