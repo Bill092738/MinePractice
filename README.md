@@ -9,7 +9,6 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Ruby](https://img.shields.io/badge/backend-Ruby%203.4-cc342d)
 ![C#](https://img.shields.io/badge/UI-C%23%20%C2%B7%20Perspex%200.1-512bd4)
-![D](https://img.shields.io/badge/helper-D%20%C2%B7%20LDC-b03931)
 ![Platforms](https://img.shields.io/badge/platforms-Linux%20%C2%B7%20Windows-2e7d32)
 
 </div>
