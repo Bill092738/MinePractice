@@ -47,7 +47,7 @@ Planned features. Checked ones work today.
 
 - [x] **Version list.** Every Minecraft release, snapshot and old beta/alpha, straight from Mojang.
 - [x] **No Java setup.** Java 25 is built in for current Minecraft. Older versions need Java 8, 17 or 21, and the launcher downloads the right one the first time you play them.
-- [x] **English and 简体中文.** Switch with the 文 in the corner. The Chinese is in "微软式中文", on purpose.
+- [x] **English and 简体中文.** Switch with the 文 button in the corner.
 - [ ] **Offline and LittleSkin accounts.** Play offline under any name, or sign in to [LittleSkin](https://littleskin.cn) (or another Yggdrasil-compatible skin server) for skins. Microsoft accounts come later.
 - [x] **Instances.** Each instance has its own version. They share your worlds, or get a game folder of their own for mods.
 - [x] **Reliable downloads.** Parallel downloads with checksum checks and resume, and an optional [BMCLAPI](https://bmclapidoc.bangbang93.com) mirror for faster downloads in mainland China.
