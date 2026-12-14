@@ -18,7 +18,7 @@ jobs:
     # matches the packaging container.
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Check tag matches the version in the tree
         run: |
@@ -40,7 +40,7 @@ jobs:
           bundle install
           bundle exec rake test
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "8.0.x"
       # packaging/build-*.sh run `dotnet build` on the host (only the
@@ -58,7 +58,7 @@ jobs:
 
       # Caches the Ruby source build, linuxdeploy and the portable Ruby.
       # Keyed on the packaging scripts so a Ruby bump rebuilds once.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .cache/packaging
           key: packaging-${{ hashFiles('packaging/**') }}
@@ -73,7 +73,7 @@ jobs:
         run: packaging/test-appimage.sh
       - name: Upload smoke-test screenshots on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: smoke-test
           path: dist/smoke-test/
@@ -89,7 +89,7 @@ jobs:
 
       # Upload everything first; the release is only published by the
       # publish job below, after the Windows install test has passed.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dist
           path: |
@@ -103,7 +103,7 @@ jobs:
     needs: package
     runs-on: windows-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: dist
       - name: Install MSI (per-user, no admin)
@@ -128,7 +128,7 @@ jobs:
     needs: [package, windows-install-test]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: dist
       - name: Create GitHub release
