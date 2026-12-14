@@ -8,8 +8,9 @@
 #   usr/bin/mono                 Mono runtime (relocatable: it finds usr/lib/mono and usr/etc/mono itself)
 #   usr/lib/mono/                .NET class libraries and the GTK# assemblies
 #   usr/lib/*.so*                GTK 2, GTK#'s glue libraries and everything they need
-#   usr/lib/minepractice/        MinePractice.exe, Perspex, and backend/ (code + bundled Ruby)
+#   usr/lib/minepractice/        MinePractice.exe, Perspex, and backend/ (code, bundled Ruby, helper/mp-helper)
 set -euo pipefail
+source /src/packaging/ldc.sh
 
 RUBY_VERSION=3.4.13
 RUBY_SHA256=d0d3bf3dd8c224a3c3b7ecd816a0f1b2cbcf4f87b5afcbdbe91d3fef177f351a
@@ -42,6 +43,12 @@ if [[ ! -x "$ruby_prefix/bin/ruby" ]]; then
    make -j"$(nproc)" >/dev/null && make install >/dev/null)
 fi
 
+# mp-helper, built here so it needs no newer glibc than the rest of the AppImage.
+step "Building mp-helper with LDC $LDC_VERSION"
+ldc_install
+ldc_build_helper /tmp/mp-helper/mp-helper
+strip /tmp/mp-helper/mp-helper
+
 if [[ ! -x /cache/linuxdeploy ]]; then
   step "Downloading linuxdeploy"
   curl -fsSL "$LINUXDEPLOY_URL" -o /cache/linuxdeploy
@@ -61,6 +68,8 @@ cp -r /src/backend/bin /src/backend/lib "$app/usr/lib/minepractice/backend/"
 cp -r "$ruby_prefix" "$app/usr/lib/minepractice/backend/ruby"
 rm -rf "$app/usr/lib/minepractice/backend/ruby/"{include,share} \
        "$app/usr/lib/minepractice/backend/ruby/lib/"{pkgconfig,libruby-static.a}
+mkdir -p "$app/usr/lib/minepractice/backend/helper"
+cp /tmp/mp-helper/mp-helper "$app/usr/lib/minepractice/backend/helper/"
 
 # Mono: the runtime, the class libraries, the GTK# assemblies and the config
 # files. Ubuntu's Mono loads framework assemblies (System, System.Core, ...)
@@ -112,6 +121,7 @@ cd /tmp
   --deploy-deps-only "$app/usr/bin/mono" \
   --deploy-deps-only "$app/usr/lib/libmono-native.so.0" \
   --deploy-deps-only "$app/usr/lib/minepractice/backend/ruby/bin/ruby" \
+  --deploy-deps-only "$app/usr/lib/minepractice/backend/helper/mp-helper" \
   --deploy-deps-only "$app/usr/lib/minepractice/backend/ruby/lib/ruby/3.4.0/x86_64-linux" \
   >/tmp/linuxdeploy.log 2>&1 || { tail -40 /tmp/linuxdeploy.log; exit 1; }
 
@@ -131,6 +141,7 @@ cp /src/LICENSE "$app/usr/share/doc/minepractice/LICENSE"
 cp /src/THIRD-PARTY-NOTICES.md "$app/usr/share/doc/minepractice/"
 cp /src/packaging/licenses/*.txt "$licenses/"
 cp /src/vendor/perspex/licence.md "$licenses/Perspex.txt"
+cp "$ldc_dir/LICENSE" "$licenses/LDC.txt"
 tar -xzf "$ruby_tarball" -C "$licenses/Ruby" --strip-components=1 \
   "ruby-$RUBY_VERSION/COPYING" "ruby-$RUBY_VERSION/BSDL" "ruby-$RUBY_VERSION/LEGAL"
 packages=$(

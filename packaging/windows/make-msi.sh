@@ -9,7 +9,9 @@
 #                                                (see build/windows-facades.targets)
 #   backend\bin\mp, backend\lib\                 the backend's code
 #   backend\ruby\                                RubyInstaller's portable Ruby
+#   backend\helper\mp-helper.exe                 mp-helper, cross-compiled here with LDC
 set -euo pipefail
+source /src/packaging/ldc.sh
 
 RUBY_RELEASE=3.4.13-1
 RUBY_SHA256=228d698c2311dee6207017634faac64a07b7208cdc7a6a50972c4b19d9153a42
@@ -36,6 +38,10 @@ cp -r /src/backend/bin /src/backend/lib "$stage/backend/"
 mv /tmp/ruby/rubyinstaller-$RUBY_RELEASE-x64 "$stage/backend/ruby"
 rm -rf "$stage/backend/ruby/"{include,share}
 
+step "Building mp-helper with LDC $LDC_VERSION (for Windows)"
+ldc_install windows
+ldc_build_helper "$stage/backend/helper/mp-helper.exe" --arch=x86_64-windows-msvc
+
 step "Adding license texts"
 # See THIRD-PARTY-NOTICES.md. Ruby's own license texts come from its source
 # tarball, which the AppImage build caches.
@@ -47,6 +53,7 @@ cp /src/packaging/licenses/*.txt /src/packaging/licenses/windows/*.txt "$license
 cp /src/vendor/perspex/licence.md "$licenses/Perspex.txt"
 cp /src/vendor/perspex/src/Perspex.ReactiveUI/src/COPYING "$licenses/ReactiveUI.txt"
 cp /src/vendor/sharpdx/LICENSE "$licenses/SharpDX.txt"
+cp "$ldc_dir/LICENSE" "$licenses/LDC.txt"
 ruby_tarball=/cache/ruby-${RUBY_RELEASE%-*}.tar.gz
 if [[ ! -f "$ruby_tarball" ]]; then
   echo "missing $ruby_tarball: run packaging/build-appimage.sh once first" >&2; exit 1
