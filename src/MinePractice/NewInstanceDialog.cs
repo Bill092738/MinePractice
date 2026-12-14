@@ -30,10 +30,12 @@ namespace MinePractice
         private NewInstanceDialog(BackendClient backend)
         {
             _backend = backend;
-            Title = "New instance";
+            var s = Strings.Current;
+            Title = s.NewInstance;
+            FontFamily = s.FontFamily;
             SetValue(ClientSizeProperty, new Size(640, 560));
 
-            _showAll = new CheckBox { Content = "Show snapshots and old versions" };
+            _showAll = new CheckBox { Content = s.ShowAllVersions };
             _showAll.Click += (s, e) => LoadVersions();
 
             _versions = new ListBox
@@ -46,9 +48,9 @@ namespace MinePractice
             _status = Ui.Hint(string.Empty);
             _status.Width = 592; // alpha2 only wraps text that is given a finite width
 
-            _create = Ui.Button("Create", "accent");
+            _create = Ui.Button(s.Create, "accent");
             _create.Click += (s, e) => Create();
-            var cancel = Ui.Button("Cancel");
+            var cancel = Ui.Button(s.Cancel);
             cancel.Click += (s, e) => Close();
 
             Content = new Grid
@@ -67,11 +69,11 @@ namespace MinePractice
                 },
                 Children = new Controls
                 {
-                    Ui.Heading("New instance"),
-                    Ui.At(Ui.Hint("Pick the Minecraft version to play. It shares your worlds with your other instances."), 1),
+                    Ui.Heading(s.NewInstance),
+                    Ui.At(Ui.Hint(s.NewInstanceHint), 1),
                     Ui.At(new Decorator { Child = _showAll, Margin = new Thickness(0, 12, 0, 0) }, 2),
                     Ui.At(_versions, 3),
-                    Ui.At(Ui.Label("Name"), 4),
+                    Ui.At(Ui.Label(s.Name), 4),
                     Ui.At(_name, 5),
                     Ui.At(new Decorator { Child = _status, Margin = new Thickness(0, 8) }, 6),
                     Ui.At(new StackPanel
@@ -99,10 +101,10 @@ namespace MinePractice
             Children = new Controls
             {
                 new TextBlock { Text = version.Id, FontSize = 15, Width = 200 },
-                new TextBlock { Text = version.Type, Foreground = Ui.Muted, Width = 80 },
+                new TextBlock { Text = Strings.Current.VersionType(version.Type), Foreground = Ui.Muted, Width = 80 },
                 new TextBlock { Text = version.ReleaseTime.ToString("yyyy-MM-dd"), Foreground = Ui.Muted, Width = 90 },
-                new TextBlock { Text = version.IsInstalled ? "downloaded" : string.Empty, Foreground = Ui.Green, Width = 100 },
-                new TextBlock { Text = version.IsLatest ? "latest" : string.Empty, Foreground = Ui.Accent },
+                new TextBlock { Text = version.IsInstalled ? Strings.Current.Downloaded : string.Empty, Foreground = Ui.Green, Width = 100 },
+                new TextBlock { Text = version.IsLatest ? Strings.Current.Latest : string.Empty, Foreground = Ui.Accent },
             },
         };
 
@@ -127,7 +129,7 @@ namespace MinePractice
         {
             SetBusy(true);
             _status.Foreground = Ui.Muted;
-            _status.Text = "Loading the version list…";
+            _status.Text = Strings.Current.LoadingVersions;
             try
             {
                 var type = _showAll.IsChecked ? null : "release";
@@ -137,12 +139,12 @@ namespace MinePractice
                 _versions.Items = versions;
                 _versions.SelectedItem = versions.FirstOrDefault(v => v.IsLatest) ?? versions.FirstOrDefault();
                 _status.Text = (bool?)result["cached"] == true
-                    ? "No connection to Mojang: showing the version list saved last time."
+                    ? Strings.Current.OfflineVersionList
                     : string.Empty;
             }
             catch (BackendException e)
             {
-                ShowError($"Could not load the version list: {e.Message}");
+                ShowError(Strings.Current.CouldNotLoadVersions(Strings.Current.Describe(e)));
             }
             finally
             {
@@ -159,13 +161,13 @@ namespace MinePractice
 
             if (!(_versions.SelectedItem is VersionInfo version))
             {
-                ShowError("Pick a version first.");
+                ShowError(Strings.Current.PickVersionFirst);
                 return;
             }
 
             SetBusy(true);
             _status.Foreground = Ui.Muted;
-            _status.Text = "Creating…";
+            _status.Text = Strings.Current.Creating;
             try
             {
                 var name = (_name.Text ?? string.Empty).Trim();
@@ -175,7 +177,7 @@ namespace MinePractice
             }
             catch (BackendException e)
             {
-                ShowError(e.Message);
+                ShowError(Strings.Current.Describe(e));
                 SetBusy(false);
             }
         }

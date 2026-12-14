@@ -19,8 +19,6 @@ namespace MinePractice
         // Fixed widths: alpha2 only wraps text that is given a finite width.
         private const double ColumnWidth = 400;
 
-        private static readonly bool IsWindows = Environment.OSVersion.Platform == PlatformID.Win32NT;
-
         private readonly BackendClient _backend;
         private readonly InstanceInfo? _instance;
 
@@ -40,12 +38,16 @@ namespace MinePractice
         {
             _backend = backend;
             _instance = instance;
-            Title = "Advanced options";
+            var s = Strings.Current;
+            Title = s.AdvancedOptions;
+            FontFamily = s.FontFamily;
+            // The height follows the content: Chinese text needs taller lines.
             SetValue(ClientSizeProperty, new Size(ColumnWidth * 2 + 72, 560));
+            SizeToContent = SizeToContent.Height;
 
             var bmclapi = (string?)settings["download_source"] == "bmclapi";
-            _mojang = new RadioButton { Content = "Mojang (recommended)", IsChecked = !bmclapi };
-            _bmclapi = new RadioButton { Content = "BMCLAPI mirror: faster in mainland China", IsChecked = bmclapi };
+            _mojang = new RadioButton { Content = s.MojangRecommended, IsChecked = !bmclapi };
+            _bmclapi = new RadioButton { Content = s.BmclapiMirror, IsChecked = bmclapi };
             _memory = new TextBox { Text = ((int?)settings["memory_mb"] ?? 2048).ToString(), Width = 120, HorizontalAlignment = HorizontalAlignment.Left };
             _jvmArgs = new TextBox { Text = (string?)settings["jvm_args"] ?? string.Empty };
 
@@ -54,46 +56,44 @@ namespace MinePractice
                 Width = ColumnWidth,
                 Children = new Controls
                 {
-                    Section("Downloads"),
+                    Section(s.Downloads),
                     new StackPanel { Gap = 4, Children = new Controls { _mojang, _bmclapi } },
-                    Ui.Hint("Every file is checked against Mojang's checksums either way. If the mirror fails, Mojang is used."),
+                    Ui.Hint(s.ChecksumHint),
 
-                    Section("Memory and Java arguments"),
-                    Ui.Label("Memory for the game, in MB"),
+                    Section(s.MemoryAndJavaArguments),
+                    Ui.Label(s.MemoryInMb),
                     _memory,
-                    Ui.Label("Extra Java arguments"),
+                    Ui.Label(s.ExtraJavaArguments),
                     _jvmArgs,
-                    Ui.Hint("For example: -XX:+UseG1GC. Applies to every instance."),
+                    Ui.Hint(s.JavaArgumentsHint),
                 },
             };
 
             var instancePanel = new StackPanel { Width = ColumnWidth, Margin = new Thickness(24, 0, 0, 0) };
             if (instance != null)
             {
-                _sharedFolder = new RadioButton { Content = "Shared with your other instances (recommended)", IsChecked = instance.Folder == "shared" };
-                _ownFolder = new RadioButton { Content = "Its own folder, kept apart from the others", IsChecked = instance.Folder == "own" };
-                _customFolder = new RadioButton { Content = "A folder you choose:", IsChecked = instance.Folder == "custom" };
+                _sharedFolder = new RadioButton { Content = s.FolderShared, IsChecked = instance.Folder == "shared" };
+                _ownFolder = new RadioButton { Content = s.FolderOwn, IsChecked = instance.Folder == "own" };
+                _customFolder = new RadioButton { Content = s.FolderCustom, IsChecked = instance.Folder == "custom" };
                 _customFolderPath = new TextBox { Text = instance.CustomFolder ?? string.Empty, Margin = new Thickness(24, 0, 0, 0) };
                 _javaPath = new TextBox { Text = instance.JavaPath ?? string.Empty };
 
                 instancePanel.Children.AddRange(new Control[]
                 {
-                    Section($"This instance: {instance.Name}"),
-                    Ui.Label("Game folder (worlds, options, resource packs)"),
+                    Section(s.ThisInstance(instance.Name)),
+                    Ui.Label(s.GameFolder),
                     new StackPanel { Gap = 4, Children = new Controls { _sharedFolder, _ownFolder, _customFolder, _customFolderPath } },
-                    Ui.Hint((IsWindows ? @"For example: D:\Minecraft" : "For example: /home/you/minecraft")
-                            + $". Now in use: {instance.GameDir}. Changing this moves no files; a folder of its own starts empty."),
-                    Ui.Label("Java"),
+                    Ui.Hint(s.FolderHint(instance.GameDir)),
+                    Ui.Label(s.Java),
                     _javaPath,
-                    Ui.Hint("Leave empty and the launcher picks and downloads the right Java. For example: "
-                            + (IsWindows ? @"C:\Program Files\Java\jdk-21\bin\javaw.exe" : "/usr/lib/jvm/java-21-openjdk/bin/java")),
+                    Ui.Hint(s.JavaHint),
                 });
             }
 
             _error = new TextBlock { Foreground = Ui.Red, TextWrapping = TextWrapping.Wrap, Width = ColumnWidth * 2 + 24 };
-            _save = Ui.Button("Save", "accent");
+            _save = Ui.Button(s.Save, "accent");
             _save.Click += (s, e) => Save();
-            var cancel = Ui.Button("Cancel");
+            var cancel = Ui.Button(s.Cancel);
             cancel.Click += (s, e) => Close();
 
             Content = new StackPanel
@@ -101,8 +101,8 @@ namespace MinePractice
                 Margin = new Thickness(24, 20),
                 Children = new Controls
                 {
-                    Ui.Heading("Advanced options"),
-                    Ui.Hint("You don't need to change anything here to play."),
+                    Ui.Heading(s.AdvancedOptions),
+                    Ui.Hint(s.NothingToChangeHere),
                     new StackPanel { Orientation = Orientation.Horizontal, Children = new Controls { launcher, instancePanel } },
                     new Decorator { Child = _error, Margin = new Thickness(0, 16, 0, 0) },
                     new StackPanel
@@ -139,7 +139,7 @@ namespace MinePractice
         {
             if (!int.TryParse((_memory.Text ?? string.Empty).Trim(), out var memory))
             {
-                _error.Text = "Memory must be a whole number of MB, for example 4096.";
+                _error.Text = Strings.Current.MemoryNotANumber;
                 return;
             }
 
@@ -177,7 +177,7 @@ namespace MinePractice
             catch (BackendException e)
             {
                 // Settings saved before an instance error stay saved; say what's left to fix.
-                _error.Text = e.Message;
+                _error.Text = Strings.Current.Describe(e);
                 _save.IsEnabled = true;
             }
         }

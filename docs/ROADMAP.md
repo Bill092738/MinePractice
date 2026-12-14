@@ -162,6 +162,11 @@ Deliberately last: it needs paperwork, not just code.
 
 ## Side quests
 
+Anything here can be picked up between milestones:
+
+- [x] Simplified Chinese UI (in the style of "微软式中文"), switched with the 文
+      button in the corner. All UI text lives in `src/MinePractice/Strings.cs`.
+
 Improvements to the vendored Perspex, done as they're needed:
 
 - [ ] Chinese input: the GTK backend commits text from the input method, but

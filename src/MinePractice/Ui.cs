@@ -17,6 +17,16 @@ namespace MinePractice
         public static readonly Brush Green = SolidColorBrush.Parse("#2e9e3e");
         public static readonly Brush Red = SolidColorBrush.Parse("#c62828");
         public static readonly Brush White = SolidColorBrush.Parse("#ffffff");
+        public static readonly Brush Glyph = SolidColorBrush.Parse("#9e9e9e");
+
+        /// <summary>
+        /// A font that has Chinese. Text set in a Latin font with Chinese from a
+        /// fallback font sits too low on its line. GTK (Pango) takes a list and
+        /// uses the first installed font; DirectWrite takes one name.
+        /// </summary>
+        public static readonly string ChineseFont = System.Environment.OSVersion.Platform == System.PlatformID.Win32NT
+            ? "Microsoft YaHei UI"
+            : "Noto Sans CJK SC,Source Han Sans SC,WenQuanYi Micro Hei,Droid Sans Fallback,sans-serif";
 
         /// <summary>Button styles, added after Perspex's default theme so they win.</summary>
         public static Styles Styles()
@@ -38,6 +48,11 @@ namespace MinePractice
                 Style(x => x.OfType<Button>().Class("accent").Class(":pointerover").Class(":pressed").Template().Name("border"), TemplatedControl.BackgroundProperty, accentPressed),
                 Style(x => x.OfType<Button>().Class("danger"), TemplatedControl.BackgroundProperty, danger, TemplatedControl.BorderBrushProperty, danger, TemplatedControl.ForegroundProperty, White),
                 Style(x => x.OfType<Button>().Class("danger").Class(":pointerover").Template().Name("border"), TemplatedControl.BorderBrushProperty, dangerHover),
+
+                // The small boxed "文" in the corner, like the input-method indicator of Windows 8/10.
+                Style(x => x.OfType<Button>().Class("glyph"), TemplatedControl.BackgroundProperty, White, TemplatedControl.BorderBrushProperty, White, TemplatedControl.BorderThicknessProperty, 0.0),
+                Style(x => x.OfType<Button>().Class("glyph").Class(":pointerover").Template().Name("border"), TemplatedControl.BackgroundProperty, flat),
+                Style(x => x.OfType<Button>().Class("glyph").Class(":pointerover").Class(":pressed").Template().Name("border"), TemplatedControl.BackgroundProperty, flatHover),
             };
         }
 
@@ -60,6 +75,36 @@ namespace MinePractice
                 button.Classes.Add(style);
             }
 
+            return button;
+        }
+
+        /// <summary>The language button: a small grey box with "文" in it.</summary>
+        /// <remarks>
+        /// The box is a Border sized by its text: alpha2 draws text lower than
+        /// a fixed-size box expects, so a fixed box doesn't hold the glyph.
+        /// </remarks>
+        public static Button LanguageButton()
+        {
+            var button = new Button
+            {
+                Padding = new Thickness(2),
+                VerticalAlignment = Perspex.Layout.VerticalAlignment.Center,
+                Content = new Border
+                {
+                    Padding = new Thickness(3, 1),
+                    BorderThickness = 1,
+                    BorderBrush = Glyph,
+                    Child = new TextBlock
+                    {
+                        Text = "文",
+                        FontSize = 12,
+                        FontFamily = ChineseFont,
+                        Foreground = Glyph,
+                        TextAlignment = TextAlignment.Center,
+                    },
+                },
+            };
+            button.Classes.Add("glyph");
             return button;
         }
 

@@ -7,15 +7,18 @@ class SettingsTest < Minitest::Test
     Dir.mktmpdir do |dir|
       settings = MinePractice::Settings.load(File.join(dir, "settings.json"))
 
-      assert_equal({ player_name: "Player", memory_mb: 2048, jvm_args: "", download_source: "mojang" }, settings.to_h)
+      assert_equal({ player_name: "Player", memory_mb: 2048, jvm_args: "", download_source: "mojang", language: "en" },
+                   settings.to_h)
     end
   end
 
   def test_update_and_save
     Dir.mktmpdir do |dir|
       path = File.join(dir, "settings.json")
-      MinePractice::Settings.load(path).update("player_name" => "Steve", "download_source" => "bmclapi").save(path)
+      MinePractice::Settings.load(path).update("player_name" => "Steve", "download_source" => "bmclapi",
+                                               "language" => "zh-CN").save(path)
       settings = MinePractice::Settings.load(path)
+      assert_equal "zh-CN", settings.to_h[:language]
 
       assert_equal "Steve", settings.player_name
       assert_same MinePractice::DownloadSource::BMCLAPI, settings.download_source
@@ -25,7 +28,7 @@ class SettingsTest < Minitest::Test
   def test_rejects_bad_values_and_unknown_keys
     settings = MinePractice::Settings.new({})
     [{ "memory_mb" => 100 }, { "memory_mb" => "2048" }, { "player_name" => "a b" }, { "jvm_args" => '"open' },
-     { "download_source" => "ftp" }, { "colour" => "red" }].each do |change|
+     { "download_source" => "ftp" }, { "language" => "fr" }, { "colour" => "red" }].each do |change|
       assert_raises(MinePractice::InvalidRequestError, change.inspect) { settings.update(change) }
     end
   end
