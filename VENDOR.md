@@ -81,6 +81,10 @@ shows every change.
      it needs the pattern).
    - `src/Gtk/Perspex.Cairo/Media/TileBrushes.cs`: image brushes now dispose
      their intermediate surface, like visual brushes already did.
+   - `src/Gtk/Perspex.Cairo/Media/FormattedTextImpl.cs`: a `TextBlock` with
+     no text passed `null` to `pango_layout_set_text`, which printed
+     "Pango-CRITICAL: assertion 'length == 0 || text != NULL' failed". It now
+     passes an empty string, as the Direct2D backend already did.
    - `src/Gtk/Perspex.Gtk`: the two compiler warnings are gone.
      `GtkKeyboardDevice.Instance` is marked `new`, since it deliberately hides
      the base class's `Instance`. `WindowImpl.PointToScreen` uses
