@@ -16,7 +16,7 @@ milestone; patch versions bring fixes and smaller additions
 - 简体中文. Press the small 文 in the bottom-left corner to choose English or
   Simplified Chinese; the launcher switches at once and remembers it. English
   stays the default. The Chinese is written in the style of Microsoft's
-  machine translations, on purpose: 请坐和放宽. The game's log, the `mp`
+  machine translations for fun. The game's log, the `mp`
   command line and the details of error messages stay in English.
 
 ### Fixed
