@@ -7,9 +7,16 @@ go into which release.
 
 ## Versions
 
-[Semantic Versioning](https://semver.org/). Until 1.0, the minor number goes
-up for every release with new features (0.1.0, 0.2.0, ...) and the patch
-number for fix-only releases (0.1.1).
+[Semantic Versioning](https://semver.org/), with a rule of our own until 1.0:
+
+- The **minor** number goes up when a release finishes a roadmap milestone
+  (0.1.0, 0.2.0, ...): a new thing the launcher can do.
+- The **patch** number goes up for everything between milestones (0.2.1,
+  0.2.2, ...): fixes, and small additions that don't change what the launcher
+  does, such as a translation, a side quest or a new option.
+
+So the minor number tracks the milestones in the [roadmap](ROADMAP.md), and
+patch releases can still bring something new.
 
 The version lives in two places, which must agree; `packaging/version.sh`
 checks it and every build script calls it:

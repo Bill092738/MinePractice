@@ -19,12 +19,15 @@ finishes one or two milestones below and goes all the way to the packages:
 | --- | --- | --- |
 | 0.1 | M0 + M1: pick a version and play, offline. First AppImage; MSI experimental | Released |
 | 0.2 | M2: instances and settings. MSI still experimental | Released |
-| 0.3 | M3: LittleSkin accounts. MSI tested on Windows | Next |
+| 0.2.2 | Side quest: 简体中文 UI | Next |
+| 0.3 | M3: LittleSkin accounts. MSI tested on Windows | |
 | 0.4 | M4: Fabric and Quilt, then NeoForge and Forge | |
 | 0.5 | M5: Modrinth mods and modpacks | |
 | later | M6 leftovers (bundled Java, CI), M7: Microsoft accounts | |
 
-The order can change between releases; that's the point of releasing often.
+Between milestones, patch releases (0.2.2, ...) ship fixes and side quests;
+see [RELEASING.md](RELEASING.md#versions). The order can change between
+releases; that's the point of releasing often.
 
 ## M0: Skeleton ✅
 
