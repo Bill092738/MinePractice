@@ -1,1 +1,12 @@
-{"description":"Native D helper for MinePractice (exploration; see docs/D-HELPERS.md)","importPaths":["source"],"license":"MIT","name":"minepractice-helpers","sourcePaths":["source"],"targetName":"mp-helper","targetType":"executable"}
+{
+	"name": "minepractice-helper",
+	"description": "mp-helper: native helper the MinePractice backend runs for server status (see docs/D-HELPERS.md)",
+	"license": "MIT",
+	"targetName": "mp-helper",
+	"targetPath": "bin",
+	"targetType": "executable",
+	"sourcePaths": ["source"],
+	"importPaths": ["source"],
+	"mainSourceFile": "source/app.d",
+	"buildRequirements": ["requireBoundsCheck"]
+}

@@ -1,237 +1,106 @@
-# Proposal: D helpers
+# mp-helper: the native helper in D
 
-Status: exploration. Nothing here is wired into the build, CI, or packaging
-yet. This document sketches three places the D language could fit into
-MinePractice, with skeleton code in `helpers/d/` to start from. Prepared by
-圆头耄耋 (Muse) at Bill's request, 2026-12-14.
+MinePractice has one part written in [D](https://dlang.org): `mp-helper`, a
+small native program in `helpers/d/`. It does work that suits a compiled
+language with a good standard library: binary file formats and raw network
+protocols. Today that is **server status**: reading the game's multiplayer
+server list (`servers.dat`, NBT) and asking servers for their status (Server
+List Ping), with SRV records.
 
-## Why D, why here
+D stays in this role. The UI stays C#/Perspex and the backend stays Ruby;
+there are no plans to rewrite either in D or to add a native launcher stub.
 
-MinePractice is already split along process boundaries: a C# UI
-(Perspex, net48/Mono) talking JSON-lines (protocol v2, see
-[PROTOCOL.md](PROTOCOL.md)) to a Ruby backend (`mp serve`). That seam is
-exactly where a native language can be added without disturbing what works:
+## How it fits in
 
-- D compiles to a single native binary with a real standard library
-  (JSON, zip, sockets, parallelism, digests), so a helper needs no runtime
-  installed on the player's machine.
-- Binary-format and protocol parsing (VarInts, NBT, region files) is where
-  D's slices, ranges, and `std.bitmanip` are pleasant.
-- LDC can target much older Windows and glibc versions than the currently
-  bundled Ruby (RubyInstaller 3.4 is an MSYS2/UCRT build; upstream no longer
-  targets Windows 7). A native helper — or eventually a native backend —
-  lowers the platform floor instead of raising it.
-- `betterC` gives a no-GC, C-like subset for tiny stubs.
-
-Non-goals: the UI stays Perspex/.NET. D's GUI story would mean abandoning
-Perspex, and P/Invoke-ing a D shared library into Mono adds per-platform
-native packaging for little gain. D enters as subprocesses, not as a library
-inside the UI.
-
-## Track 1: native helper for new features
-
-A separate D binary, `mp-helper`, speaking the same JSON-lines protocol as
-the backend (one JSON object per line on stdin/stdout, diagnostics on
-stderr, `ready` event first). The UI — or the Ruby backend — starts it the
-same way it starts `mp serve`. Candidate methods, in the order they are
-worth trying:
-
-### `server.ping` — Minecraft Server List Ping
-
-Show server status (MOTD, version, player count, favicon) for instances or
-a future server list. Pure protocol work: handshake + status request,
-VarInt framing, JSON response. Self-contained, touches nothing existing,
-and a good first D project in this codebase.
-
-```json
-{"id": 1, "method": "server.ping", "params": {"host": "mc.example.com", "port": 25565}}
-{"id": 1, "result": {"version": "1.21.4", "protocol": 769,
-  "players": {"online": 3, "max": 20}, "motd": "A Minecraft Server",
-  "latency_ms": 42}}
+```text
+UI (C#) ──JSON lines──▶ backend (Ruby, `mp serve`) ──one request──▶ mp-helper (D)
 ```
 
-Skeleton: `helpers/d/source/minepractice/serverping.d` (+ `varint.d`).
+- **The backend runs it, not the UI.** The UI keeps one peer and one
+  protocol, and the `mp` command line gets the same features (`mp servers`,
+  `mp ping`). The UI never knows the helper exists.
+- **One process per request.** `backend/lib/minepractice/helper.rb` starts
+  the helper, writes one request, closes its stdin and reads the answer; the
+  helper exits when its stdin closes. A crash or a hang loses that one
+  request (a hang is killed after the request's timeout plus 5 seconds), and
+  there is no long-lived process to restart. Starting it takes a few
+  milliseconds.
+- **Optional.** If the helper is missing, can't start or has another
+  version than the backend, the backend reports `helper_unavailable`. The
+  "More features" menu asks `features.list` first and shows Server status
+  greyed out, with the reason. Nothing else in the launcher uses the helper,
+  so playing is never affected.
+- **Same version as everything else.** `helpers/d/source/minepractice/version_.d`
+  holds the version; `packaging/version.sh` checks it against the backend's
+  and the UI's, and the backend only uses a helper whose `ready` event
+  reports its own version.
 
-### `world.info` — NBT and world inspection
+The helper's protocol (methods, errors) is in
+[helpers/d/README.md](../helpers/d/README.md). What the UI sees is in
+[PROTOCOL.md](PROTOCOL.md): `features.list`, `servers.list`, `server.ping`.
 
-Read `level.dat` (gzip-compressed NBT) for world name, game mode, seed,
-last played; later region/player files and world backup with compression.
-Binary parsing is the point; Ruby could do this too, but slowly and with
-more code.
+## Why D for this
 
-```json
-{"id": 2, "method": "world.info", "params": {"path": ".../saves/My World"}}
-{"id": 2, "result": {"name": "My World", "game_mode": "survival",
-  "seed": 123456789, "last_played": "2026-12-14T20:00:00Z"}}
-```
+- A single native binary with druntime and Phobos linked in statically:
+  players install no D runtime.
+- Phobos has what this needs (sockets, JSON, zlib, `std.bitmanip` for
+  big-endian data), so the helper has no third-party dependencies (no dub
+  packages).
+- Binary parsing with slices and explicit bounds is pleasant and fast.
+  Ruby could parse NBT too, but slower and with more code.
 
-Skeleton: `helpers/d/source/minepractice/nbt.d`.
+## Design notes
 
-### `verify.files` — parallel checksum verification
+- **Untrusted input.** Server answers come from the network and
+  `servers.dat` from a folder other programs write to. The NBT reader checks
+  every length against the data left and limits nesting; packets are limited
+  to 2 MiB; text is made valid UTF-8 before it goes into JSON. Release builds
+  keep bounds checks on (`requireBoundsCheck` in `dub.json`).
+- **Addresses like the game.** `host`, `host:port`, `[IPv6]:port`. On the
+  default port the game first looks up `_minecraft._tcp.<host>` (an SRV
+  record) and connects where it points; so does the helper. Phobos has no
+  SRV lookup, so it asks the system resolver: `res_query` on Linux,
+  `DnsQuery_W` on Windows. The DNS answer parser has its own tests.
+- **UTF-8 on the pipes, whatever the locale.** Ruby reads a child's pipes in
+  the locale's encoding (US-ASCII under `LANG=C`, which the AppImage can run
+  with, or a Windows code page), so `helper.rb` reads and writes them in
+  binary and decodes UTF-8 itself. Without that, a Chinese server name broke
+  the whole list.
+- **One deadline.** A ping has one timeout (5 s by default) for connecting
+  (to each of the host's addresses in turn) and reading the answer.
+- **Servers older than Minecraft 1.7** answer a different, older ping and
+  show as unreachable.
 
-SHA1-check assets/libraries before launch, in parallel across cores
-(`std.parallelism`), with `progress` events in the existing protocol shape.
-Replaces serial Ruby hashing on the launch path.
+## Building, packaging and platforms
 
-Skeleton: `helpers/d/source/minepractice/verify.d`.
+The compiler is [LDC](https://github.com/ldc-developers/ldc), pinned in
+`packaging/ldc.sh` with the checksums of its release archives.
 
-## Track 2: D reimplementation of the backend (long-term)
+- **Linux (AppImage):** built in the Ubuntu 22.04 packaging container,
+  like Mono and Ruby, so the AppImage's glibc floor stays 2.35. It links only
+  glibc. It goes to `usr/lib/minepractice/backend/helper/mp-helper`.
+- **Windows (MSI, experimental):** cross-compiled in the MSI container with
+  LDC's Windows libraries (`--arch=x86_64-windows-msvc`) and installed as
+  `backend\helper\mp-helper.exe`. It needs the Visual C++ 2015+ runtime
+  (`vcruntime140.dll`, which D's exception handling uses on Windows) next to
+  the UCRT that Windows 10/11 have. Most Windows PCs have it from other
+  programs; where it's missing, Server status is shown as unavailable and
+  says to install the Visual C++ Redistributable. The release workflow runs
+  the installed helper on a Windows runner. Older Windows versions aren't
+  tested.
+- **License:** druntime and Phobos are under the Boost Software License;
+  `LDC.txt` (LDC's license file) ships in both packages' `licenses` folder.
 
-The Ruby backend is stdlib-only logic. Mapping it to D is mostly mechanical:
+See [BUILDING.md](BUILDING.md) for installing LDC and dub for development.
 
-| Ruby backend today | D equivalent |
-|---|---|
-| `net/http` downloads | `std.net.curl` (needs libcurl bundled) or hand-rolled HTTPS |
-| `json` | `std.json` |
-| `zip` (natives jars) | `std.zip` |
-| `digest/sha1` | `std.digest.sha` |
-| `open3` / process groups | `std.process` |
-| version-JSON rules/libraries | plain structs + ranges |
-| minitest suite | `unittest` blocks + `dub test` |
+## Adding a method
 
-Payoffs: no bundled Ruby (AppImage and MSI shrink; the RubyInstaller
-Windows floor disappears), instant startup, one native binary per platform.
-The protocol boundary makes this incremental: the D binary can answer some
-`mp` methods while Ruby answers the rest, with outputs compared in tests,
-until Ruby can be dropped.
-
-Costs and risks: `std.net.curl` means shipping libcurl (or writing TLS,
-which nobody wants); OAuth flows (LittleSkin in 0.3, Microsoft later) have
-thin D ecosystem support and would be hand-rolled HTTP+JSON; the offline
-minitest suite would need porting to keep its coverage.
-
-This track is a direction, not a commitment. Track 1 is how we find out
-whether D feels good in this codebase before betting the backend on it.
-
-## Track 3: betterC bootstrapper stub
-
-A tiny no-GC native launcher: check the environment, locate the bundled
-runtime/Java, spawn the real app, forward the exit code. Replaces shell
-logic in AppRun and could become the Windows entry point the MSI installs.
-Small, self-contained, and the one place `betterC` (no GC, no druntime
-initialisation surprises) is clearly right.
-
-Skeleton: `helpers/d/bootstrapper/main.d`, built with `-betterC`.
-
-## Layout
-
-```
-helpers/d/
-  dub.json                  helper package (executable: mp-helper)
-  source/
-    app.d                   JSON-lines serve loop + method dispatch (skeleton)
-    minepractice/
-      varint.d              Minecraft VarInt encode/decode, with unittests
-      serverping.d          Server List Ping (skeleton)
-      nbt.d                 NBT reader (skeleton)
-      verify.d              parallel SHA1 verification (skeleton)
-  bootstrapper/
-    main.d                  betterC stub (skeleton, built separately)
-```
-
-Everything under `helpers/d/` is skeleton code with TODOs: it shows the
-intended shape and compiles in principle, but no method is finished and
-nothing calls it yet.
-
-## Build sketch (when a track graduates)
-
-- Compiler: LDC (better optimisation and cross-compilation than DMD).
-- Protocol: new methods are additive; protocol version stays 2 until a
-  breaking change forces a bump.
-- CI, packaging, and platform-floor rules: see "Platform compatibility
-  and packaging impact" above.
-
-## Optional enhancement, not a hard dependency
-
-The helper is designed as an optional enhancement: MinePractice must keep
-working exactly as today when `mp-helper` is missing, fails to start, or
-dies mid-request. Adding D can only add features, never take the launcher
-away from a system that runs it now.
-
-- **Feature detection, not assumption.** Whoever starts the helper (UI or
-  backend) treats a failed spawn, a missing `ready` event, or a timeout as
-  "helper unavailable" and disables the dependent UI (no server status, no
-  world info) instead of erroring.
-- **Graceful fallback per method.** `verify.files` falls back to the Ruby
-  implementation; `server.ping` and `world.info` simply hide. No method is
-  on the critical path of launching the game until it has proven itself —
-  and even then the fallback stays.
-- **Version skew is normal.** The helper reports its protocol and method
-  set in `ready`/`hello`; callers check before using a method, so an old
-  helper next to a new UI (or vice versa) degrades instead of breaking.
-- **Crash isolation.** A helper crash loses at most the in-flight request.
-  The caller may restart it once; repeated failure means "unavailable" for
-  the session, not a retry loop.
-
-## Platform compatibility and packaging impact
-
-Adding D does not narrow the supported systems, as long as the build
-baseline is controlled. The helper is a native binary with druntime/Phobos
-statically linked; players install no D runtime. The risk is never D
-itself — it is *where the binary was compiled*, the same lesson as the
-AppImage glibc floor.
-
-### AppImage (Linux)
-
-- Build the helper inside the existing Ubuntu 22.04 packaging container and
-  the glibc floor stays 2.35, unchanged. Track 1 needs no new system
-  libraries (sockets, NBT, SHA1 only; no libcurl).
-- The trap: compiling the helper on a newer CI runner (ubuntu-latest is
-  24.04, glibc 2.39) and dropping it into the AppImage would silently raise
-  the floor. Rule: every binary that ships in the AppImage is built in the
-  22.04 container, same as Mono and Ruby today.
-- linuxdeploy scans the helper's dependencies like everything else in the
-  AppDir. Size cost is roughly 1–3 MB.
-
-### Windows and the MSI
-
-- An LDC Windows binary depends on UCRT and system DLLs. druntime uses
-  Vista-era APIs (SRW locks, condition variables), so the floor is around
-  Vista / Windows 7 SP1; XP is out.
-- That does not raise today's floor: .NET Framework 4.8 already requires
-  Windows 7 SP1+, and the bundled Ruby (MSYS2/UCRT build) effectively
-  targets Windows 10+. If Track 2 ever replaces the Ruby backend, the
-  floor moves *down*, not up.
-- LDC's default subsystem version may be newer than needed; preserving
-  Windows 7 means setting it explicitly (e.g. `-L/SUBSYSTEM:WINDOWS,6.01`),
-  checking the import table, and testing on a real Windows 7 VM. That is a
-  verification task, not a principled blocker.
-- MSI changes are small: one more component in `MinePractice.wxs` placing
-  `mp-helper.exe` in the install directory, like the bundled Ruby today.
-  No VC++ redistributable (UCRT is an OS component on Windows 10+, and
-  KB2999226 covers older systems). `UpgradeCode` and the per-user install
-  logic are untouched.
-- The betterC bootstrapper links only libc/kernel32, so its floor can be
-  lower still.
-
-### Release flow
-
-- CI and `release.yml` gain LDC: pinned version, checksum-verified
-  download, cached in `.cache/packaging` — the same treatment Ruby's
-  source and linuxdeploy already get. `dub test` joins CI.
-- The Linux helper builds in the packaging container. The Windows helper
-  can be cross-compiled in the same container with LDC's bundled MinGW
-  libraries, keeping the current shape of one package job producing both
-  packages; building on `windows-latest` is the fallback.
-- Release cadence is unchanged: tag-triggered, helper is just one more
-  packaged artifact. (Workflow file changes are committed by Bill, as
-  usual; Muse prepares the patch.)
-
-## Suggested order
-
-1. `server.ping` end to end (helper binary + one UI surface showing status).
-2. `verify.files` on the launch path, measured against the Ruby version.
-3. `world.info` when instances grow world management.
-4. Bootstrapper when packaging next needs surgery.
-5. Backend reimplementation only if 1–3 feel good and the Ruby floor starts
-   to hurt (old-Windows support, package size, startup time).
-
-## Open questions
-
-- Does the UI start `mp-helper` directly, or does the Ruby backend proxy to
-  it? Direct is simpler; proxying keeps one child process and one protocol
-  peer for the UI.
-- libcurl: bundle it, link the system's (Linux) / Schannel via WinHTTP
-  (Windows), or avoid HTTP in the helper entirely (Track 1 needs none)?
-- How old a Windows do we actually want to support, and does LDC's runtime
-  get us there in practice? Needs a test on real Windows 7.
+1. Write it in a module under `helpers/d/source/minepractice/` with
+   `unittest` blocks, and add it to `dispatch` in `protocol.d`.
+2. Document it in `helpers/d/README.md`.
+3. Call it from a method in `backend/lib/minepractice/api.rb` through
+   `Helper#call`, document that in [PROTOCOL.md](PROTOCOL.md), and test it
+   with the fake helper in `backend/test/helper_test.rb` (and against the
+   real one in `RealHelperTest`).
+4. If a UI feature needs it, report its availability in `features.list`
+   and add the feature to the More features menu (`MoreFeaturesDialog.cs`).
