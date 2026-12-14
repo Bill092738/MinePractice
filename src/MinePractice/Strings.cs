@@ -35,6 +35,7 @@ namespace MinePractice
 
         // Common
         public abstract string Cancel { get; }
+        public abstract string Close { get; }
         public abstract string Unknown { get; }
 
         // Main window
@@ -58,6 +59,7 @@ namespace MinePractice
         public abstract string CouldNotCreateInstance(string error);
         public abstract string CouldNotDelete(string name, string error);
         public abstract string CouldNotOpenAdvancedOptions(string error);
+        public abstract string CouldNotOpenMoreFeatures(string error);
         public abstract string CouldNotSaveLanguage(string error);
 
         // Deleting
@@ -116,6 +118,27 @@ namespace MinePractice
         public abstract string Save { get; }
         public abstract string MemoryNotANumber { get; }
 
+        // More features
+        public abstract string MoreFeatures { get; }
+        public abstract string MoreFeaturesHint { get; }
+        public abstract string FeatureUnavailable(string reason);
+
+        // Server status
+        public abstract string ServerStatus { get; }
+        public abstract string ServerStatusDescription { get; }
+        public abstract string ServerStatusHint(string instance);
+        public abstract string ServerStatusHintNoInstance { get; }
+        public abstract string ServerAddress { get; }
+        public abstract string Check { get; }
+        public abstract string Refresh { get; }
+        public abstract string ReadingServerList { get; }
+        public abstract string NoServersInList(string instance);
+        public abstract string CouldNotReadServerList(string error);
+        public abstract string TypedHere { get; }
+        public abstract string Checking { get; }
+        public abstract string ServerOnline(long online, long max, string version, long latencyMs);
+        public abstract string ServerUnreachable(string detail);
+
         // Language
         public abstract string Language { get; }
         public abstract string LanguageHint { get; }
@@ -133,6 +156,7 @@ namespace MinePractice
         public override string Code => "en";
 
         public override string Cancel => "Cancel";
+        public override string Close => "Close";
         public override string Unknown => "unknown";
 
         public override string Instances => "Instances";
@@ -155,6 +179,7 @@ namespace MinePractice
         public override string CouldNotCreateInstance(string error) => $"Could not create the instance: {error}";
         public override string CouldNotDelete(string name, string error) => $"Could not delete {name}: {error}";
         public override string CouldNotOpenAdvancedOptions(string error) => $"Could not open the advanced options: {error}";
+        public override string CouldNotOpenMoreFeatures(string error) => $"Could not open More features: {error}";
         public override string CouldNotSaveLanguage(string error) => $"The language could not be saved, so it lasts until you close the launcher: {error}";
 
         public override string DeleteTitle(string name) => $"Delete {name}?";
@@ -210,6 +235,26 @@ namespace MinePractice
         public override string Save => "Save";
         public override string MemoryNotANumber => "Memory must be a whole number of MB, for example 4096.";
 
+        public override string MoreFeatures => "More features";
+        public override string MoreFeaturesHint => "Extras you don't need to play.";
+        public override string FeatureUnavailable(string reason) => $"Not available here: {reason}";
+
+        public override string ServerStatus => "Server status";
+        public override string ServerStatusDescription => "See which multiplayer servers are online, how many players they have, and their message of the day.";
+        public override string ServerStatusHint(string instance) => $"The servers in the multiplayer list of {instance}, and any address you check here. Addresses you type aren't saved: add them in the game to keep them.";
+        public override string ServerStatusHintNoInstance => "Type a server's address to check it. Addresses you type aren't saved.";
+        public override string ServerAddress => "Server address, for example mc.example.com or 192.168.1.5:25565";
+        public override string Check => "Check";
+        public override string Refresh => "Refresh";
+        public override string ReadingServerList => "Reading the multiplayer list…";
+        public override string NoServersInList(string instance) => $"The multiplayer list of {instance} is empty. Type an address above, or add servers in the game.";
+        public override string CouldNotReadServerList(string error) => $"Could not read the multiplayer list: {error}";
+        public override string TypedHere => "typed here";
+        public override string Checking => "Checking…";
+        public override string ServerOnline(long online, long max, string version, long latencyMs) =>
+            $"Online · {online}/{max} players · {version} · {latencyMs} ms";
+        public override string ServerUnreachable(string detail) => $"Can't be reached: {detail}";
+
         public override string Language => "Language";
         public override string LanguageHint => "Choose the language of the launcher.";
         public override string Ok => "OK";
@@ -232,6 +277,7 @@ namespace MinePractice
         public override string FontFamily => Ui.ChineseFont;
 
         public override string Cancel => "取消";
+        public override string Close => "关闭";
         public override string Unknown => "未知";
 
         public override string Instances => "实例";
@@ -254,6 +300,7 @@ namespace MinePractice
         public override string CouldNotCreateInstance(string error) => $"无法创建该实例：{error}";
         public override string CouldNotDelete(string name, string error) => $"无法删除 {name}：{error}";
         public override string CouldNotOpenAdvancedOptions(string error) => $"无法打开高级选项：{error}";
+        public override string CouldNotOpenMoreFeatures(string error) => $"无法打开更多功能：{error}";
         public override string CouldNotSaveLanguage(string error) => $"语言无法被保存，所以它只持续到您关闭启动器为止：{error}";
 
         public override string DeleteTitle(string name) => $"删除 {name}？";
@@ -317,6 +364,26 @@ namespace MinePractice
         public override string Save => "保存";
         public override string MemoryNotANumber => "内存必须是一个以 MB 为单位的整数，例如 4096。";
 
+        public override string MoreFeatures => "更多功能";
+        public override string MoreFeaturesHint => "为了玩，您不需要这些额外的东西。但是它们在这里为您。";
+        public override string FeatureUnavailable(string reason) => $"此功能在这里不是可用的：{reason}";
+
+        public override string ServerStatus => "服务器状态";
+        public override string ServerStatusDescription => "看见哪些多人游戏服务器是在线的，它们拥有多少玩家，以及它们的今日消息。";
+        public override string ServerStatusHint(string instance) => $"{instance} 的多人游戏列表中的服务器，以及您在这里检查的任何地址。您键入的地址不会被保存：在游戏中添加它们以保持它们。";
+        public override string ServerStatusHintNoInstance => "键入一个服务器的地址以检查它。您键入的地址不会被保存。";
+        public override string ServerAddress => "服务器地址，例如 mc.example.com 或 192.168.1.5:25565";
+        public override string Check => "检查";
+        public override string Refresh => "刷新";
+        public override string ReadingServerList => "正在读取多人游戏列表… 请坐和放宽。";
+        public override string NoServersInList(string instance) => $"{instance} 的多人游戏列表是空的。在上面键入一个地址，或者在游戏中添加服务器。";
+        public override string CouldNotReadServerList(string error) => $"我们无法读取多人游戏列表：{error}";
+        public override string TypedHere => "在这里被键入";
+        public override string Checking => "正在检查…";
+        public override string ServerOnline(long online, long max, string version, long latencyMs) =>
+            $"在线 · {max} 个玩家中的 {online} 个 · {version} · {latencyMs} 毫秒";
+        public override string ServerUnreachable(string detail) => $"无法被到达（详细信息：{detail}）";
+
         public override string Language => "语言";
         public override string LanguageHint => "选择启动器的语言。";
         public override string Ok => "确定";
@@ -331,6 +398,9 @@ namespace MinePractice
                 "bad_archive" => "一个被下载的存档无法被解包。",
                 "unsupported" => "这在您的平台上不被支持。",
                 "instance_running" => "该实例正在运行。请首先关闭游戏。",
+                "helper_unavailable" => "一个被需要的部件（mp-helper）不是可用的。",
+                "server_unreachable" => "我们无法到达该服务器。",
+                "bad_file" => "一个文件无法被读取。它可能是损坏的。",
                 BackendException.NotRunning => "后端没有在运行。",
                 _ => null,
             };
