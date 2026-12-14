@@ -61,6 +61,8 @@ Pushing the tag runs `.github/workflows/release.yml`, which repeats steps 3
 (backend tests only) to 6 and does step 8 for you, so the changelog section
 (step 1) must be in the tagged commit. It also install-tests the
 MSI on a Windows runner, and publishes the release only if everything passes.
+After publishing, it starts `pages.yml`, which rebuilds the
+[landing page](../site/README.md) with the new version's download links.
 Steps 1 to 5 by hand are still the way to catch problems before tagging.
 9. **Start the next round.** Add an empty "Unreleased" section to the
    changelog again.

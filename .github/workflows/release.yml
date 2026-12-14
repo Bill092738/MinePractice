@@ -140,6 +140,9 @@ jobs:
   publish:
     needs: [package, windows-install-test]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write # to start pages.yml
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -158,3 +161,10 @@ jobs:
               --notes-file notes.md \
               *.AppImage *.msi SHA256SUMS
           fi
+      # The landing page shows the latest release's links; rebuild it from
+      # main now that this release is out. Not required for the release.
+      - name: Update the landing page
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
