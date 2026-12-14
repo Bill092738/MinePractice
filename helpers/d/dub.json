@@ -1,0 +1,1 @@
+{"description":"Native D helper for MinePractice (exploration; see docs/D-HELPERS.md)","importPaths":["source"],"license":"MIT","name":"minepractice-helpers","sourcePaths":["source"],"targetName":"mp-helper","targetType":"executable"}
