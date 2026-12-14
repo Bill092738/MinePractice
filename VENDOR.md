@@ -95,7 +95,11 @@ shows every change.
    build machine; `-p:PerspexBackend=win32` builds for Windows on Linux.
    `EmbeddedWindowImpl.Handle` is marked `new`, as in change 5. The unedited
    ReactiveUI source that Win32 pulls in (through Perspex.Diagnostics) has its
-   two warnings silenced in `Perspex.ReactiveUI.csproj` instead.
+   two warnings silenced in `Perspex.ReactiveUI.csproj` instead. Likewise
+   `Perspex.HtmlRenderer.csproj` silences HtmlRenderer's 59 warnings, nearly
+   all CS0436: its PCL stand-ins for `System.IO.File`, `WebClient` and
+   `ThreadPool` shadow the real .NET Framework types, by design. Only the
+   sample app uses HtmlRenderer, so building the whole solution is now warning-free too.
    These backends compile, but haven't been run on Windows yet.
 
 7. **GTK windows close, and dialogs sit on their owner.** In

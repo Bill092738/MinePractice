@@ -5,6 +5,14 @@
     <AssemblyName>Perspex.HtmlRenderer</AssemblyName>
     <RootNamespace>Perspex.HtmlRenderer</RootNamespace>
     <DefineConstants>$(DefineConstants);PCL</DefineConstants>
+    <!-- HtmlRenderer was written for a portable (PCL) profile that had no
+         System.IO.File, WebClient, ThreadPool, ...; PclCompat.cs and
+         Compat/ThreadPool.cs supply stand-ins in the System namespaces. On
+         .NET Framework the real types exist too, so every use warns that the
+         stand-in shadows them (CS0436). That is the intended design, not a bug.
+         The rest are unused fields (CS0169, CS0649) and a hidden field
+         (CS0108) in unedited code. Only the sample app uses this library. -->
+    <NoWarn>$(NoWarn);CS0436;CS0108;CS0169;CS0649</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
