@@ -133,19 +133,89 @@ Everything under `helpers/d/` is skeleton code with TODOs: it shows the
 intended shape and compiles in principle, but no method is finished and
 nothing calls it yet.
 
-## Build and packaging sketch (when a track graduates)
+## Build sketch (when a track graduates)
 
 - Compiler: LDC (better optimisation and cross-compilation than DMD).
-  Pin the version in CI the way Ruby and .NET are pinned.
-- CI: a `helpers` job on ubuntu-22.04 (same runner as the UI job) running
-  `dub test` and `dub build`; Windows binary cross-compiled or built on
-  `windows-latest` if the helper ships in the MSI.
-- Packaging: the helper binary joins the AppDir / MSI payload next to the
-  backend; the UI finds it the same way it finds `mp`. AppImage glibc floor
-  is set by the build container, so building the helper in the existing
-  Ubuntu 22.04 container keeps the current floor.
 - Protocol: new methods are additive; protocol version stays 2 until a
   breaking change forces a bump.
+- CI, packaging, and platform-floor rules: see "Platform compatibility
+  and packaging impact" above.
+
+## Optional enhancement, not a hard dependency
+
+The helper is designed as an optional enhancement: MinePractice must keep
+working exactly as today when `mp-helper` is missing, fails to start, or
+dies mid-request. Adding D can only add features, never take the launcher
+away from a system that runs it now.
+
+- **Feature detection, not assumption.** Whoever starts the helper (UI or
+  backend) treats a failed spawn, a missing `ready` event, or a timeout as
+  "helper unavailable" and disables the dependent UI (no server status, no
+  world info) instead of erroring.
+- **Graceful fallback per method.** `verify.files` falls back to the Ruby
+  implementation; `server.ping` and `world.info` simply hide. No method is
+  on the critical path of launching the game until it has proven itself —
+  and even then the fallback stays.
+- **Version skew is normal.** The helper reports its protocol and method
+  set in `ready`/`hello`; callers check before using a method, so an old
+  helper next to a new UI (or vice versa) degrades instead of breaking.
+- **Crash isolation.** A helper crash loses at most the in-flight request.
+  The caller may restart it once; repeated failure means "unavailable" for
+  the session, not a retry loop.
+
+## Platform compatibility and packaging impact
+
+Adding D does not narrow the supported systems, as long as the build
+baseline is controlled. The helper is a native binary with druntime/Phobos
+statically linked; players install no D runtime. The risk is never D
+itself — it is *where the binary was compiled*, the same lesson as the
+AppImage glibc floor.
+
+### AppImage (Linux)
+
+- Build the helper inside the existing Ubuntu 22.04 packaging container and
+  the glibc floor stays 2.35, unchanged. Track 1 needs no new system
+  libraries (sockets, NBT, SHA1 only; no libcurl).
+- The trap: compiling the helper on a newer CI runner (ubuntu-latest is
+  24.04, glibc 2.39) and dropping it into the AppImage would silently raise
+  the floor. Rule: every binary that ships in the AppImage is built in the
+  22.04 container, same as Mono and Ruby today.
+- linuxdeploy scans the helper's dependencies like everything else in the
+  AppDir. Size cost is roughly 1–3 MB.
+
+### Windows and the MSI
+
+- An LDC Windows binary depends on UCRT and system DLLs. druntime uses
+  Vista-era APIs (SRW locks, condition variables), so the floor is around
+  Vista / Windows 7 SP1; XP is out.
+- That does not raise today's floor: .NET Framework 4.8 already requires
+  Windows 7 SP1+, and the bundled Ruby (MSYS2/UCRT build) effectively
+  targets Windows 10+. If Track 2 ever replaces the Ruby backend, the
+  floor moves *down*, not up.
+- LDC's default subsystem version may be newer than needed; preserving
+  Windows 7 means setting it explicitly (e.g. `-L/SUBSYSTEM:WINDOWS,6.01`),
+  checking the import table, and testing on a real Windows 7 VM. That is a
+  verification task, not a principled blocker.
+- MSI changes are small: one more component in `MinePractice.wxs` placing
+  `mp-helper.exe` in the install directory, like the bundled Ruby today.
+  No VC++ redistributable (UCRT is an OS component on Windows 10+, and
+  KB2999226 covers older systems). `UpgradeCode` and the per-user install
+  logic are untouched.
+- The betterC bootstrapper links only libc/kernel32, so its floor can be
+  lower still.
+
+### Release flow
+
+- CI and `release.yml` gain LDC: pinned version, checksum-verified
+  download, cached in `.cache/packaging` — the same treatment Ruby's
+  source and linuxdeploy already get. `dub test` joins CI.
+- The Linux helper builds in the packaging container. The Windows helper
+  can be cross-compiled in the same container with LDC's bundled MinGW
+  libraries, keeping the current shape of one package job producing both
+  packages; building on `windows-latest` is the fallback.
+- Release cadence is unchanged: tag-triggered, helper is just one more
+  packaged artifact. (Workflow file changes are committed by Bill, as
+  usual; Muse prepares the patch.)
 
 ## Suggested order
 
