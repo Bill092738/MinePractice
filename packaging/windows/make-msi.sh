@@ -10,12 +10,22 @@
 #   backend\bin\mp, backend\lib\                 the backend's code
 #   backend\ruby\                                RubyInstaller's portable Ruby
 #   backend\helper\mp-helper.exe                 mp-helper, cross-compiled here with LDC
+#   backend\helper\vcruntime140.dll              the Visual C++ runtime mp-helper needs, app-local
 set -euo pipefail
 source /src/packaging/ldc.sh
 
 RUBY_RELEASE=3.4.13-1
 RUBY_SHA256=228d698c2311dee6207017634faac64a07b7208cdc7a6a50972c4b19d9153a42
 RUBY_URL=https://github.com/oneclick/rubyinstaller2/releases/download/RubyInstaller-$RUBY_RELEASE/rubyinstaller-$RUBY_RELEASE-x64.7z
+
+# Microsoft's Visual C++ Redistributable, for the one DLL of it mp-helper
+# uses (D's exception handling on Windows needs vcruntime140.dll). The URL is
+# the versioned one https://aka.ms/vc14/vc_redist.x64.exe pointed to; the DLL
+# inside is checked too.
+VCREDIST_VERSION=14.52.37025
+VCREDIST_URL=https://download.visualstudio.microsoft.com/download/pr/c5d455ba-0384-409f-a5c4-c8faba4b0205/7ACA0477C32519E54D888102ECF02495C8C05F83D61858A73BF75958DDC29835/VC_redist.x64.exe
+VCREDIST_SHA256=7aca0477c32519e54d888102ecf02495c8c05f83d61858a73bf75958ddc29835
+VCRUNTIME_SHA256=79fff492268d30dd8a9b0d36ad40f9fb1128fe9c94f3b1fb5059f31a38584055
 
 stage=/tmp/stage
 step() { echo "==> $*"; }
@@ -41,6 +51,29 @@ rm -rf "$stage/backend/ruby/"{include,share}
 step "Building mp-helper with LDC $LDC_VERSION (for Windows)"
 ldc_install windows
 ldc_build_helper "$stage/backend/helper/mp-helper.exe" --arch=x86_64-windows-msvc
+
+step "Adding vcruntime140.dll $VCREDIST_VERSION"
+# Windows looks next to an exe first, so mp-helper works on PCs without the
+# Redistributable installed. (ucrtbase.dll, the other C runtime DLL it uses,
+# is part of Windows 10 and 11.)
+vcredist=/cache/VC_redist-$VCREDIST_VERSION.x64.exe
+if [[ ! -f "$vcredist" ]]; then
+  curl -fsSL "$VCREDIST_URL" -o "$vcredist.part"
+  mv "$vcredist.part" "$vcredist"
+fi
+echo "$VCREDIST_SHA256  $vcredist" | sha256sum -c --quiet
+# The installer is a WiX bundle: an exe followed by two cabinets, its UI and
+# its payload. The payload's last cabinet holds the x64 runtime's files,
+# named by their MSI file keys.
+offset=$(grep -obUaP 'MSCF\x00\x00\x00\x00' "$vcredist" | tail -1 | cut -d: -f1)
+rm -rf /tmp/vcredist && mkdir -p /tmp/vcredist
+tail -c +"$((offset + 1))" "$vcredist" > /tmp/vcredist/payload.cab
+7z x -y -o/tmp/vcredist/payload /tmp/vcredist/payload.cab >/dev/null
+for cab in /tmp/vcredist/payload/*; do
+  7z e -y -o/tmp/vcredist "$cab" vcruntime140.dll_amd64 >/dev/null 2>&1 || true
+done
+echo "$VCRUNTIME_SHA256  /tmp/vcredist/vcruntime140.dll_amd64" | sha256sum -c --quiet
+cp /tmp/vcredist/vcruntime140.dll_amd64 "$stage/backend/helper/vcruntime140.dll"
 
 step "Adding license texts"
 # See THIRD-PARTY-NOTICES.md. Ruby's own license texts come from its source

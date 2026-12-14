@@ -115,13 +115,15 @@ jobs:
           $exe = "$env:LOCALAPPDATA\Programs\MinePractice\MinePractice.exe"
           if (-not (Test-Path $exe)) { throw "installed exe not found: $exe" }
       # The bundled Ruby starts the installed mp-helper (Server status).
-      # Reported, but not required for a release: the helper is optional,
-      # and the runner has the Visual C++ runtime that some PCs lack.
+      # Reported, but not required for a release: the helper is optional.
+      # The runner has the Visual C++ runtime installed anyway, so this also
+      # checks that the MSI brings its own copy.
       - name: Check mp-helper (optional)
         continue-on-error: true
         shell: pwsh
         run: |
           $dir = "$env:LOCALAPPDATA\Programs\MinePractice"
+          if (-not (Test-Path "$dir\backend\helper\vcruntime140.dll")) { throw "vcruntime140.dll is not installed" }
           $answer = '{"id":1,"method":"features.list"}' | & "$dir\backend\ruby\bin\ruby.exe" "$dir\backend\bin\mp" serve
           $answer
           if (-not ($answer -match '"available":true')) { throw "mp-helper is not available" }

@@ -81,13 +81,16 @@ The compiler is [LDC](https://github.com/ldc-developers/ldc), pinned in
   glibc. It goes to `usr/lib/minepractice/backend/helper/mp-helper`.
 - **Windows (MSI, experimental):** cross-compiled in the MSI container with
   LDC's Windows libraries (`--arch=x86_64-windows-msvc`) and installed as
-  `backend\helper\mp-helper.exe`. It needs the Visual C++ 2015+ runtime
-  (`vcruntime140.dll`, which D's exception handling uses on Windows) next to
-  the UCRT that Windows 10/11 have. Most Windows PCs have it from other
-  programs; where it's missing, Server status is shown as unavailable and
-  says to install the Visual C++ Redistributable. The release workflow runs
-  the installed helper on a Windows runner. Older Windows versions aren't
-  tested.
+  `backend\helper\mp-helper.exe`. D's exception handling on Windows uses
+  the Visual C++ runtime, so the helper imports `vcruntime140.dll` as well
+  as `ucrtbase.dll`. `ucrtbase.dll` is part of Windows 10 and 11.
+  `vcruntime140.dll` isn't, so the MSI puts Microsoft's copy next to the
+  helper (app-local, which Windows looks at first). `make-msi.sh` takes it
+  from the pinned Visual C++ Redistributable installer and checks both
+  checksums. If it is missing anyway, the backend recognises
+  `STATUS_DLL_NOT_FOUND` and Server status says to install the
+  Redistributable. The release workflow runs the installed helper on a
+  Windows runner. Older Windows versions aren't tested.
 - **License:** druntime and Phobos are under the Boost Software License;
   `LDC.txt` (LDC's license file) ships in both packages' `licenses` folder.
 

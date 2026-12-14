@@ -30,9 +30,6 @@ milestone; patch versions bring fixes and smaller additions
 
 ### Known issues
 
-- On Windows, Server status needs the Microsoft Visual C++ Redistributable
-  (2015 or newer), which most PCs already have. Without it, More features
-  shows Server status as not available and says so.
 - Servers older than Minecraft 1.7 show as unreachable.
 
 ## [0.2.2] - 2026-12-14

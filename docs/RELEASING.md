@@ -99,7 +99,8 @@ and points Ruby at the system's CA certificates.
 [wixl](https://gitlab.gnome.org/GNOME/msitools) in a container
 (`packaging/windows/`). It contains the UI, the backend's code,
 [RubyInstaller](https://rubyinstaller.org)'s portable Ruby, and mp-helper,
-cross-compiled in the container with LDC's Windows libraries. The UI uses the
+cross-compiled in the container with LDC's Windows libraries, with the
+`vcruntime140.dll` it needs next to it. The UI uses the
 .NET Framework 4.8 that comes with Windows 10/11.
 
 The MSI installs for the current user only, into
@@ -116,6 +117,7 @@ Updated by hand, with the new checksum:
 | Ruby source (AppImage) | `RUBY_VERSION`, `RUBY_SHA256` in `packaging/linux/make-appimage.sh` |
 | LDC, for mp-helper (both packages and CI) | `LDC_VERSION`, `LDC_SHA256`, `LDC_WINDOWS_SHA256` in `packaging/ldc.sh` |
 | RubyInstaller (MSI) | `RUBY_RELEASE`, `RUBY_SHA256` in `packaging/windows/make-msi.sh` |
+| Visual C++ Redistributable, for `vcruntime140.dll` (MSI) | `VCREDIST_*`, `VCRUNTIME_SHA256` in `packaging/windows/make-msi.sh`; the versioned URL is where <https://aka.ms/vc14/vc_redist.x64.exe> redirects |
 | linuxdeploy | Its "continuous" build; the build log prints its SHA-256 |
 
 Downloads and the Ruby build are cached in `.cache/packaging/`; delete it to
