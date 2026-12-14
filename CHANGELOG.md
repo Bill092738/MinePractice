@@ -9,11 +9,6 @@ milestone; patch versions bring fixes and smaller additions
 
 ## [Unreleased]
 
-### Fixed
-
-- On Linux, the launcher could crash when the mouse left a dialog, for
-  example the language dialog, through its bottom edge.
-
 ## [0.2.2] - 2026-12-14
 
 ### Added
@@ -23,6 +18,11 @@ milestone; patch versions bring fixes and smaller additions
   stays the default. The Chinese is written in the style of Microsoft's
   machine translations, on purpose: 请坐和放宽. The game's log, the `mp`
   command line and the details of error messages stay in English.
+
+### Fixed
+
+- On Linux, the launcher could crash when the mouse left a dialog, for
+  example the language dialog, through its bottom edge.
 
 ### Known issues
 
