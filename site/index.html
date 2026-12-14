@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MinePractice: a Minecraft launcher you can just open and play</title>
+    <meta
+      name="description"
+      content="A Minecraft: Java Edition launcher for Linux and Windows. Download it, open it, pick a version, press Play. It brings its own Java." />
+    <link rel="icon" type="image/png" href="./icon.png" />
+    <script type="module" src="./src/main.ts"></script>
+  </head>
+  <body>
+    <cds-skip-to-content href="#main"></cds-skip-to-content>
+    <cds-header aria-label="MinePractice">
+      <cds-header-name href="#" prefix="">
+        <img class="header-icon" src="./icon.png" alt="" width="20" height="20" />
+        MinePractice
+      </cds-header-name>
+      <cds-header-nav menu-bar-label="MinePractice">
+        <cds-header-nav-item href="#features" data-i18n="nav.features">Features</cds-header-nav-item>
+        <cds-header-nav-item href="#download" data-i18n="nav.download">Download</cds-header-nav-item>
+        <cds-header-nav-item href="https://github.com/Bill092738/MinePractice">GitHub</cds-header-nav-item>
+      </cds-header-nav>
+      <div class="cds--header__global">
+        <!-- The same boxed 文 as in the launcher's corner. -->
+        <cds-header-global-action id="language" aria-label="English / 简体中文" tooltip-text="English / 简体中文" tooltip-alignment="right">
+          <svg slot="icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+            <rect x="1.5" y="1.5" width="17" height="17" fill="none" stroke-width="1" />
+            <text x="10" y="14.6" text-anchor="middle" font-size="12.5">文</text>
+          </svg>
+        </cds-header-global-action>
+      </div>
+    </cds-header>
+
+    <main id="main">
+      <section class="hero">
+        <div class="cds--css-grid">
+          <div class="cds--sm:col-span-4 cds--md:col-span-8 cds--lg:col-span-7 hero-text">
+            <p class="eyebrow" data-i18n="hero.eyebrow">Minecraft: Java Edition launcher · Linux and Windows</p>
+            <h1 data-i18n="hero.title">A Minecraft launcher you can just open and play.</h1>
+            <p class="lead" data-i18n="hero.lead">
+              Download it, open it, pick a version, press Play. MinePractice brings its own Java and fetches the
+              right one for older versions by itself, so there is nothing else to install.
+            </p>
+            <div class="hero-actions">
+              <cds-button id="download-primary" href="#download" size="lg">
+                <span data-i18n="hero.download">Download</span>
+                <svg slot="icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M13 7 12.3 6.3 8.5 10.1 8.5 1 7.5 1 7.5 10.1 3.7 6.3 3 7 8 12z"/><path d="M13,12v2H3v-2H2v2l0,0c0,0.6,0.4,1,1,1h10c0.6,0,1-0.4,1-1l0,0v-2H13z"/></svg>
+              </cds-button>
+              <cds-button kind="tertiary" href="{{release.page}}" size="lg">
+                <span data-i18n="hero.allDownloads">All downloads</span>
+              </cds-button>
+            </div>
+            <p class="release-line">
+              <span data-i18n="hero.version">Version</span> {{release.version}} · <time datetime="{{release.date}}">{{release.date}}</time> ·
+              <span data-i18n="hero.license">Free and open source (MIT)</span>
+            </p>
+          </div>
+          <div class="cds--sm:col-span-4 cds--md:col-span-8 cds--lg:col-span-9 hero-shot">
+            <img
+              src="./screenshot.png"
+              width="980"
+              height="600"
+              data-i18n-alt="hero.screenshot"
+              alt="The MinePractice window: instances on the left, player name and Play on the right." />
+          </div>
+        </div>
+      </section>
+
+      <section id="features" class="section">
+        <div class="cds--css-grid">
+          <div class="cds--sm:col-span-4 cds--md:col-span-8 cds--lg:col-span-16">
+            <h2 data-i18n="features.title">What it does</h2>
+          </div>
+          <cds-tile class="feature cds--sm:col-span-4 cds--md:col-span-4 cds--lg:col-span-4">
+            <h3 data-i18n="features.java.title">No Java setup</h3>
+            <p data-i18n="features.java.text">
+              Each version gets the Java it needs (8, 17, 21 or 25), downloaded into the launcher's own folder.
+              The Java on your computer, if any, doesn't matter.
+            </p>
+          </cds-tile>
+          <cds-tile class="feature cds--sm:col-span-4 cds--md:col-span-4 cds--lg:col-span-4">
+            <h3 data-i18n="features.versions.title">Every version</h3>
+            <p data-i18n="features.versions.text">
+              Every release, snapshot and old beta and alpha, straight from Mojang. The list still works without an
+              internet connection.
+            </p>
+          </cds-tile>
+          <cds-tile class="feature cds--sm:col-span-4 cds--md:col-span-4 cds--lg:col-span-4">
+            <h3 data-i18n="features.instances.title">Instances</h3>
+            <p data-i18n="features.instances.text">
+              Keep several versions side by side. They share your worlds, or get a game folder of their own for mods.
+            </p>
+          </cds-tile>
+          <cds-tile class="feature cds--sm:col-span-4 cds--md:col-span-4 cds--lg:col-span-4">
+            <h3 data-i18n="features.downloads.title">Reliable downloads</h3>
+            <p data-i18n="features.downloads.text">
+              Parallel downloads with checksum checks and resume, and an optional BMCLAPI mirror for faster
+              downloads in mainland China.
+            </p>
+          </cds-tile>
+          <cds-tile class="feature cds--sm:col-span-4 cds--md:col-span-4 cds--lg:col-span-4">
+            <h3 data-i18n="features.servers.title">Server status</h3>
+            <p data-i18n="features.servers.text">
+              See which of your multiplayer servers are online, with their players and message of the day, or check
+              any address.
+            </p>
+          </cds-tile>
+          <cds-tile class="feature cds--sm:col-span-4 cds--md:col-span-4 cds--lg:col-span-4">
+            <h3 data-i18n="features.languages.title">English and 简体中文</h3>
+            <p data-i18n="features.languages.text">
+              Switch with the 文 button in the corner. The launcher changes at once and remembers it.
+            </p>
+          </cds-tile>
+          <cds-tile class="feature cds--sm:col-span-4 cds--md:col-span-4 cds--lg:col-span-4">
+            <h3 data-i18n="features.offline.title">Offline play</h3>
+            <p data-i18n="features.offline.text">
+              Play under any name with an offline account. Installed versions start without an internet connection.
+            </p>
+          </cds-tile>
+          <cds-tile class="feature cds--sm:col-span-4 cds--md:col-span-4 cds--lg:col-span-4">
+            <h3 data-i18n="features.next.title">Coming next</h3>
+            <p data-i18n="features.next.text">
+              LittleSkin accounts with skins, then Fabric, Quilt, NeoForge and Forge, and Modrinth mods and modpacks.
+            </p>
+            <cds-link href="https://github.com/Bill092738/MinePractice/blob/main/docs/ROADMAP.md" data-i18n="features.next.link">See the roadmap</cds-link>
+          </cds-tile>
+        </div>
+      </section>
+
+      <section id="download" class="section section--layer">
+        <div class="cds--css-grid">
+          <div class="cds--sm:col-span-4 cds--md:col-span-8 cds--lg:col-span-16">
+            <h2 data-i18n="download.title">Download</h2>
+            <p class="section-lead" data-i18n="download.lead">
+              Nothing else needs to be installed: the packages bring their own runtimes, and the launcher downloads
+              Minecraft and the right Java when you play.
+            </p>
+          </div>
+
+          <cds-tile class="platform cds--sm:col-span-4 cds--md:col-span-4 cds--lg:col-span-8" data-platform="linux">
+            <h3>Linux <span class="platform-arch">x86-64</span></h3>
+            <p class="file-name"><code>{{release.appimage.name}}</code> · {{release.appimage.size}}</p>
+            <ol class="steps">
+              <li data-i18n="download.linux.step1">Download the AppImage.</li>
+              <li data-i18n="download.linux.step2">Mark it executable: right-click, Properties, "Allow executing", or chmod +x.</li>
+              <li data-i18n="download.linux.step3">Double-click it.</li>
+            </ol>
+            <cds-button href="{{release.appimage}}">
+              <span data-i18n="download.linux.button">Download for Linux</span>
+              <svg slot="icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M13 7 12.3 6.3 8.5 10.1 8.5 1 7.5 1 7.5 10.1 3.7 6.3 3 7 8 12z"/><path d="M13,12v2H3v-2H2v2l0,0c0,0.6,0.4,1,1,1h10c0.6,0,1-0.4,1-1l0,0v-2H13z"/></svg>
+            </cds-button>
+          </cds-tile>
+
+          <cds-tile class="platform cds--sm:col-span-4 cds--md:col-span-4 cds--lg:col-span-8" data-platform="windows">
+            <h3>
+              Windows 10/11 <span class="platform-arch">x64</span>
+              <cds-tag type="warm-gray" size="sm" data-i18n="download.experimental">Experimental</cds-tag>
+            </h3>
+            <p class="file-name"><code>{{release.msi.name}}</code> · {{release.msi.size}}</p>
+            <ol class="steps">
+              <li data-i18n="download.windows.step1">Download the installer and double-click it. It installs for your user only, without admin rights.</li>
+              <li data-i18n="download.windows.step2">If Windows says "Windows protected your PC", choose More info, then Run anyway: the installer isn't code-signed.</li>
+              <li data-i18n="download.windows.step3">Start MinePractice from the Start menu.</li>
+            </ol>
+            <cds-button href="{{release.msi}}">
+              <span data-i18n="download.windows.button">Download for Windows</span>
+              <svg slot="icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M13 7 12.3 6.3 8.5 10.1 8.5 1 7.5 1 7.5 10.1 3.7 6.3 3 7 8 12z"/><path d="M13,12v2H3v-2H2v2l0,0c0,0.6,0.4,1,1,1h10c0.6,0,1-0.4,1-1l0,0v-2H13z"/></svg>
+            </cds-button>
+          </cds-tile>
+
+          <div class="cds--sm:col-span-4 cds--md:col-span-8 cds--lg:col-span-16 download-notes">
+            <p>
+              <span data-i18n="download.checksums">Check your download against</span>
+              <cds-link href="{{release.checksums}}">SHA256SUMS</cds-link><span data-i18n="download.checksumsEnd">.</span>
+            </p>
+            <p>
+              <span data-i18n="download.older">Older versions and release notes are on the</span>
+              <cds-link href="https://github.com/Bill092738/MinePractice/releases" data-i18n="download.releases">releases page</cds-link><span data-i18n="download.olderEnd">.</span>
+            </p>
+            <p data-i18n="download.macos">There is no macOS version: the UI framework MinePractice uses has no macOS backend.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="cds--css-grid">
+        <div class="cds--sm:col-span-4 cds--md:col-span-8 cds--lg:col-span-16">
+          <p data-i18n="footer.disclaimer">
+            MinePractice is not an official Minecraft product and is not affiliated with Mojang or Microsoft.
+          </p>
+          <p class="footer-links">
+            <cds-link href="https://github.com/Bill092738/MinePractice">GitHub</cds-link>
+            <cds-link href="https://github.com/Bill092738/MinePractice/blob/main/CHANGELOG.md" data-i18n="footer.changelog">Changelog</cds-link>
+            <cds-link href="https://github.com/Bill092738/MinePractice/issues" data-i18n="footer.issues">Report a problem</cds-link>
+            <cds-link href="https://github.com/Bill092738/MinePractice/blob/main/LICENSE" data-i18n="footer.license">MIT License</cds-link>
+          </p>
+          <p class="footer-credit" data-i18n="footer.credit">Built with the Carbon Design System.</p>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

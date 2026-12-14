@@ -1,0 +1,23 @@
+{
+  "name": "minepractice-site",
+  "private": true,
+  "description": "MinePractice's landing page (GitHub Pages). See site/README.md.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "release-info": "node scripts/release-info.ts",
+    "dev": "npm run release-info && vite",
+    "build": "npm run release-info && tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@carbon/styles": "^1.121.0",
+    "@carbon/web-components": "^2.69.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "sass-embedded": "^1.109.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.3"
+  }
+}

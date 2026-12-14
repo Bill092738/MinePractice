@@ -1,0 +1,4 @@
+node_modules/
+dist/
+# written by scripts/release-info.ts on every build
+src/generated/

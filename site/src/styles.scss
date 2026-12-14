@@ -1,0 +1,288 @@
+// Carbon's global styles (reset, type, grid, the White theme) plus the
+// page's own layout. The components themselves bring their styles in their
+// shadow DOM; they pick up the theme through --cds-* custom properties.
+//
+// Two choices that make it look like the launcher rather than IBM:
+// - The launcher's accent (#1976d2) instead of Carbon's Blue 60.
+// - The system font (Segoe UI and Microsoft YaHei UI on Windows) instead of
+//   IBM Plex, which also means no font downloads. Carbon's components fall
+//   back to system-ui when Plex isn't there, so they match.
+
+@use "@carbon/styles/scss/config" with (
+  $css--font-face: false
+);
+@use "@carbon/styles/scss/reset";
+@use "@carbon/styles/scss/themes";
+@use "@carbon/styles/scss/theme";
+@use "@carbon/styles/scss/grid";
+@use "@carbon/styles/scss/type";
+@use "@carbon/styles/scss/spacing" as *;
+@use "@carbon/styles/scss/breakpoint" as *;
+
+$accent: #1976d2;
+$accent-hover: #1565c0;
+$accent-active: #0d47a1;
+
+:root {
+  @include theme.theme(themes.$white);
+
+  // The launcher's accent, wherever Carbon uses its interactive blue.
+  --cds-interactive: #{$accent};
+  --cds-focus: #{$accent};
+  --cds-border-interactive: #{$accent};
+  --cds-background-brand: #{$accent};
+  --cds-link-primary: #{$accent};
+  --cds-link-primary-hover: #{$accent-active};
+  --cds-button-primary: #{$accent};
+  --cds-button-primary-hover: #{$accent-hover};
+  --cds-button-primary-active: #{$accent-active};
+  --cds-button-tertiary: #{$accent};
+  --cds-button-tertiary-hover: #{$accent-hover};
+  --cds-button-tertiary-active: #{$accent-active};
+
+  --page-font: system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+:root:lang(zh-CN) {
+  --page-font: system-ui, "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", "Source Han Sans SC",
+    sans-serif;
+}
+
+body {
+  font-family: var(--page-font);
+  background: var(--cds-background);
+  color: var(--cds-text-primary);
+}
+
+// Components show nothing until they're defined, instead of their raw text.
+:not(:defined) {
+  visibility: hidden;
+}
+
+code {
+  @include type.type-style("code-01");
+}
+
+h1 {
+  @include type.type-style("fluid-display-01", $fluid: true);
+  font-weight: 300;
+  margin-block-end: $spacing-06;
+}
+
+h2 {
+  @include type.type-style("fluid-heading-05", $fluid: true);
+  font-weight: 300;
+  margin-block-end: $spacing-07;
+}
+
+h3 {
+  @include type.type-style("heading-03");
+  margin-block-end: $spacing-04;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: $spacing-03;
+}
+
+p {
+  @include type.type-style("body-02");
+}
+
+// Header
+
+.header-icon {
+  margin-inline-end: $spacing-03;
+  vertical-align: middle;
+  image-rendering: pixelated;
+}
+
+// The text takes the icon colour Carbon gives the svg; the box follows it.
+#language svg {
+  rect {
+    stroke: var(--cds-icon-secondary);
+  }
+  text {
+    font-family: "Microsoft YaHei UI", "Noto Sans CJK SC", "Source Han Sans SC", "PingFang SC", sans-serif;
+  }
+}
+
+#language:hover svg rect {
+  stroke: var(--cds-icon-primary);
+}
+
+// cds-link's shadow DOM starts with white space, which an inline host shows
+// as a space before the punctuation that follows a link.
+cds-link {
+  display: inline-flex;
+}
+
+main {
+  padding-block-start: $spacing-09; // under Carbon's fixed 48px header
+}
+
+// Hero
+
+.hero {
+  padding-block: $spacing-10 $spacing-11;
+  border-block-end: 1px solid var(--cds-border-subtle);
+
+  .cds--css-grid {
+    align-items: center;
+    row-gap: $spacing-09;
+  }
+}
+
+.eyebrow {
+  @include type.type-style("label-02");
+  color: var(--cds-text-secondary);
+  margin-block-end: $spacing-05;
+}
+
+.lead {
+  @include type.type-style("fluid-paragraph-01", $fluid: true);
+  color: var(--cds-text-secondary);
+  max-inline-size: 36rem;
+  margin-block-end: $spacing-08;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-05;
+  margin-block-end: $spacing-06;
+}
+
+.release-line {
+  @include type.type-style("helper-text-02");
+  color: var(--cds-text-secondary);
+}
+
+.hero-shot img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  border: 1px solid var(--cds-border-subtle);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+
+// Sections
+
+.section {
+  padding-block: $spacing-10 $spacing-11;
+}
+
+.section--layer {
+  background: var(--cds-layer);
+
+  cds-tile {
+    background: var(--cds-background);
+  }
+}
+
+.section-lead {
+  color: var(--cds-text-secondary);
+  max-inline-size: 48rem;
+  margin-block: -$spacing-04 $spacing-08;
+}
+
+.cds--css-grid {
+  row-gap: $spacing-05;
+}
+
+.feature {
+  min-block-size: 11rem;
+
+  p {
+    color: var(--cds-text-secondary);
+    margin-block-end: $spacing-05;
+  }
+}
+
+// Downloads
+
+.platform {
+  display: flex;
+  flex-direction: column;
+  padding: $spacing-07;
+
+  cds-button {
+    margin-block-start: auto;
+  }
+}
+
+// The visitor's own system gets the accent edge.
+.platform--yours {
+  box-shadow: inset 0 4px 0 0 var(--cds-interactive);
+}
+
+.platform-arch {
+  @include type.type-style("body-compact-01");
+  color: var(--cds-text-secondary);
+}
+
+.file-name {
+  @include type.type-style("body-compact-01");
+  color: var(--cds-text-secondary);
+  margin-block-end: $spacing-05;
+  overflow-wrap: anywhere;
+}
+
+.steps {
+  list-style: decimal;
+  padding-inline-start: $spacing-06;
+  margin-block-end: $spacing-07;
+
+  li {
+    @include type.type-style("body-01");
+    margin-block-end: $spacing-03;
+  }
+}
+
+.download-notes {
+  margin-block-start: $spacing-05;
+
+  p {
+    @include type.type-style("body-01");
+    color: var(--cds-text-secondary);
+    margin-block-end: $spacing-03;
+  }
+}
+
+// Footer
+
+.footer {
+  padding-block: $spacing-09;
+  background: var(--cds-background-inverse);
+  color: var(--cds-text-inverse);
+
+  p {
+    @include type.type-style("body-01");
+    margin-block-end: $spacing-05;
+  }
+
+  cds-link {
+    --cds-link-primary: var(--cds-link-inverse);
+    --cds-link-primary-hover: var(--cds-link-inverse-hover, var(--cds-link-inverse));
+  }
+}
+
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-06;
+}
+
+.footer-credit {
+  color: var(--cds-text-on-color-disabled);
+}
+
+@include breakpoint-down(md) {
+  // Carbon's small grid has no outer margin; text shouldn't touch the edge.
+  .cds--css-grid {
+    padding-inline: $spacing-05;
+  }
+
+  .hero {
+    padding-block: $spacing-08 $spacing-09;
+  }
+}
