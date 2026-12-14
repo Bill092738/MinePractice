@@ -141,6 +141,7 @@ Returns the settings, kept in `settings.json` in the data dir:
 | `memory_mb` | integer | `2048` | Maximum memory for the game, 512 to 65536 |
 | `jvm_args` | string | `""` | Extra Java arguments, split at spaces; quotes group words. Backslashes are kept, for Windows paths |
 | `download_source` | string | `"mojang"` | `"mojang"` or `"bmclapi"` |
+| `language` | string | `"en"` | The UI's language: `"en"` or `"zh-CN"`. Only the UI uses it; the backend's own messages stay in English |
 
 ### `settings.set`
 

@@ -17,8 +17,9 @@ namespace MinePractice
     /// <summary>
     /// The launcher's main window: instances on the left; player name, Play,
     /// progress and the game's log on the right. Rarely needed options live in
-    /// the Advanced options dialog.
-    /// The UI is built in code: XAML support was removed from the vendored Perspex.
+    /// the Advanced options dialog; the language button sits in the corner.
+    /// The UI is built in code (XAML support was removed from the vendored
+    /// Perspex), and rebuilt when the language changes.
     /// </summary>
     public sealed class MainWindow : Window
     {
@@ -27,19 +28,30 @@ namespace MinePractice
         private const string FirstInstanceName = "Minecraft";
 
         private readonly BackendClient? _backend;
-        private readonly TextBlock _status;
-        private readonly ListBox _instances;
-        private readonly Button _newInstance;
-        private readonly Button _deleteInstance;
-        private readonly Button _advanced;
-        private readonly TextBox _playerName;
-        private readonly Button _play;
-        private readonly ProgressBar _progress;
-        private readonly TextBlock _progressText;
-        private readonly TextBlock _log;
-        private readonly ScrollViewer _logScroller;
-
         private readonly Queue<string> _logLines = new Queue<string>();
+
+        // Controls; BuildContent makes a new set.
+        private TextBlock _status = null!;
+        private ListBox _instances = null!;
+        private Button _newInstance = null!;
+        private Button _deleteInstance = null!;
+        private Button _advanced = null!;
+        private Button _language = null!;
+        private TextBox _playerName = null!;
+        private Button _play = null!;
+        private ProgressBar _progress = null!;
+        private TextBlock _progressText = null!;
+        private TextBlock _log = null!;
+        private ScrollViewer _logScroller = null!;
+
+        // What the controls show, kept so a rebuild can show it again. Texts
+        // are kept as functions of the language, so they come back translated.
+        private List<InstanceInfo> _instanceList = new List<InstanceInfo>();
+        private string _playerNameText = "Player";
+        private double _progressValue;
+        private Func<Strings, string> _progressMessage = s => s.PickInstanceThenPlay;
+        private Func<Strings, string> _statusMessage = s => string.Empty;
+
         private bool _logChanged;
         private bool _loading;
         private string? _runningId;
@@ -52,36 +64,65 @@ namespace MinePractice
             // Perspex alpha2 sizes windows through ClientSize (its setter is private); Width/Height are ignored.
             SetValue(ClientSizeProperty, new Size(980, 600));
 
+            BuildContent();
+
+            // Redraw the log a few times a second rather than once per line: a
+            // starting game can print hundreds of lines at once.
+            DispatcherTimer.Run(FlushLog, TimeSpan.FromMilliseconds(200));
+
+            if (_backend == null)
+            {
+                var error = startupError;
+                SetStatus(s => error ?? s.BackendNotAvailable);
+            }
+            else
+            {
+                Initialize();
+            }
+
+            UpdateButtons();
+        }
+
+        private static Strings S => Strings.Current;
+
+        private InstanceInfo? Selected => _instances.SelectedItem as InstanceInfo;
+
+        private void BuildContent()
+        {
+            var s = S;
+            FontFamily = s.FontFamily;
+            var selectedId = _instances?.SelectedItem is InstanceInfo selected ? selected.Id : null;
+
             _instances = new ListBox
             {
                 Margin = new Thickness(0, 8),
                 DataTemplates = new DataTemplates { new DataTemplate<InstanceInfo>(InstanceRow) },
             };
 
-            _newInstance = Ui.Button("New instance");
-            _newInstance.Click += (s, e) => NewInstance();
-            _deleteInstance = Ui.Button("Delete");
-            _deleteInstance.Click += (s, e) => DeleteInstance();
+            _newInstance = Ui.Button(s.NewInstance);
+            _newInstance.Click += (sender, e) => NewInstance();
+            _deleteInstance = Ui.Button(s.Delete);
+            _deleteInstance.Click += (sender, e) => DeleteInstance();
 
-            _playerName = new TextBox { Text = "Player", Margin = new Thickness(0, 4, 0, 12) };
+            _playerName = new TextBox { Text = _playerNameText, Margin = new Thickness(0, 4, 0, 12) };
 
-            _play = Ui.Button("Play", "accent");
+            _play = Ui.Button(s.Play, "accent");
             _play.FontSize = 18;
             _play.Padding = new Thickness(0, 10);
             _play.HorizontalAlignment = HorizontalAlignment.Stretch;
-            _play.Click += (s, e) => Launch();
+            _play.Click += (sender, e) => Launch();
 
             _progress = new ProgressBar
             {
                 Minimum = 0,
                 Maximum = 1,
-                Value = 0,
+                Value = _progressValue,
                 Foreground = Ui.Green,
                 Margin = new Thickness(0, 12, 0, 4),
             };
-            _progressText = new TextBlock { Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Text = "Pick an instance, then press Play." };
+            _progressText = new TextBlock { Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Text = _progressMessage(s) };
 
-            _log = new TextBlock { Text = string.Empty, FontSize = 11, TextWrapping = TextWrapping.Wrap };
+            _log = new TextBlock { Text = string.Join("\n", _logLines), FontSize = 11, TextWrapping = TextWrapping.Wrap };
             _logScroller = new ScrollViewer
             {
                 Content = _log,
@@ -89,9 +130,12 @@ namespace MinePractice
                 Margin = new Thickness(0, 4, 0, 0),
             };
 
-            _status = new TextBlock { Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center };
-            _advanced = Ui.Button("Advanced options");
-            _advanced.Click += (s, e) => ShowAdvancedOptions();
+            _language = Ui.LanguageButton();
+            _language.Margin = new Thickness(0, 0, 8, 0);
+            _language.Click += (sender, e) => ChangeLanguage();
+            _status = new TextBlock { Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center, Text = _statusMessage(s) };
+            _advanced = Ui.Button(s.AdvancedOptions);
+            _advanced.Click += (sender, e) => ShowAdvancedOptions();
 
             var instancesPane = new Grid
             {
@@ -104,7 +148,7 @@ namespace MinePractice
                 },
                 Children = new Controls
                 {
-                    new TextBlock { Text = "Instances", Foreground = Ui.Muted },
+                    new TextBlock { Text = s.Instances, Foreground = Ui.Muted },
                     Ui.At(_instances, 1),
                     Ui.At(new StackPanel
                     {
@@ -131,12 +175,12 @@ namespace MinePractice
                 },
                 Children = new Controls
                 {
-                    new TextBlock { Text = "Player name", Foreground = Ui.Muted },
+                    new TextBlock { Text = s.PlayerName, Foreground = Ui.Muted },
                     Ui.At(_playerName, 1),
                     Ui.At(_play, 2),
                     Ui.At(_progress, 3),
                     Ui.At(_progressText, 4),
-                    Ui.At(new TextBlock { Text = "Game log", Foreground = Ui.Muted, Margin = new Thickness(0, 20, 0, 0) }, 5),
+                    Ui.At(new TextBlock { Text = s.GameLog, Foreground = Ui.Muted, Margin = new Thickness(0, 20, 0, 0) }, 5),
                     Ui.At(_logScroller, 6),
                 },
                 [Grid.RowProperty] = 1,
@@ -148,10 +192,11 @@ namespace MinePractice
                 Margin = new Thickness(16, 4, 16, 12),
                 ColumnDefinitions = new ColumnDefinitions
                 {
+                    new ColumnDefinition(GridLength.Auto),
                     new ColumnDefinition(1, GridUnitType.Star),
                     new ColumnDefinition(GridLength.Auto),
                 },
-                Children = new Controls { _status, Ui.At(_advanced, 0, 1) },
+                Children = new Controls { _language, Ui.At(_status, 0, 1), Ui.At(_advanced, 0, 2) },
                 [Grid.RowProperty] = 2,
                 [Grid.ColumnSpanProperty] = 2,
             };
@@ -176,38 +221,24 @@ namespace MinePractice
                 Children = new Controls { title, instancesPane, playPane, footer },
             };
 
-            // Redraw the log a few times a second rather than once per line: a
-            // starting game can print hundreds of lines at once.
-            DispatcherTimer.Run(FlushLog, TimeSpan.FromMilliseconds(200));
+            ShowInstances(selectedId);
 
             // Subscribing reports the current value at once, so the controls must exist by now.
             _instances.GetObservable(SelectingItemsControl.SelectedItemProperty).Subscribe(_ => OnInstanceSelected());
-
-            if (_backend == null)
-            {
-                _status.Text = startupError ?? "The backend is not available.";
-            }
-            else
-            {
-                Initialize();
-            }
-
-            UpdateButtons();
+            _logChanged = true;
         }
-
-        private InstanceInfo? Selected => _instances.SelectedItem as InstanceInfo;
 
         private static Control InstanceRow(InstanceInfo instance)
         {
-            var details = $"Minecraft {instance.Version} · "
-                + (instance.IsInstalled ? "ready to play" : "downloads when you first play it");
+            var s = S;
+            var details = $"Minecraft {instance.Version} · " + (instance.IsInstalled ? s.InstanceReady : s.InstanceNotDownloaded);
             if (instance.Folder == "own")
             {
-                details += " · own folder";
+                details += " · " + s.InstanceOwnFolder;
             }
             else if (instance.Folder == "custom")
             {
-                details += " · custom folder";
+                details += " · " + s.InstanceCustomFolder;
             }
 
             return new StackPanel
@@ -221,6 +252,24 @@ namespace MinePractice
             };
         }
 
+        private void SetStatus(Func<Strings, string> message)
+        {
+            _statusMessage = message;
+            _status.Text = message(S);
+        }
+
+        private void SetProgress(Func<Strings, string> message)
+        {
+            _progressMessage = message;
+            _progressText.Text = message(S);
+        }
+
+        private void SetProgressValue(double value)
+        {
+            _progressValue = value;
+            _progress.Value = value;
+        }
+
         private void UpdateButtons()
         {
             var ready = _backend != null && !_loading;
@@ -229,6 +278,7 @@ namespace MinePractice
             _newInstance.IsEnabled = ready;
             _deleteInstance.IsEnabled = ready && selected != null && selected.Id != _runningId;
             _advanced.IsEnabled = ready;
+            _language.IsEnabled = ready;
             _playerName.IsEnabled = _runningId == null;
         }
 
@@ -237,7 +287,7 @@ namespace MinePractice
             var selected = Selected;
             if (selected != null)
             {
-                _status.Text = $"{selected.Name} keeps its worlds in {selected.GameDir}";
+                SetStatus(s => s.KeepsWorldsIn(selected.Name, selected.GameDir));
             }
 
             UpdateButtons();
@@ -251,7 +301,8 @@ namespace MinePractice
             try
             {
                 var settings = await _backend!.RequestAsync("settings.get");
-                _playerName.Text = (string?)settings["player_name"] ?? "Player";
+                _playerNameText = (string?)settings["player_name"] ?? "Player";
+                _playerName.Text = _playerNameText;
 
                 if (await LoadInstances() == 0)
                 {
@@ -260,7 +311,7 @@ namespace MinePractice
             }
             catch (BackendException e)
             {
-                _status.Text = $"Could not talk to the backend: {e.Message}";
+                SetStatus(s => s.CouldNotTalkToBackend(s.Describe(e)));
             }
             finally
             {
@@ -277,16 +328,21 @@ namespace MinePractice
         {
             var keep = selectId ?? Selected?.Id;
             var result = await _backend!.RequestAsync("instances.list");
-            var list = result["instances"]!.Select(InstanceInfo.FromJson).ToList();
-            _instances.Items = list;
-            _instances.SelectedItem = list.FirstOrDefault(i => i.Id == keep) ?? list.FirstOrDefault();
-            if (list.Count == 0)
+            _instanceList = result["instances"]!.Select(InstanceInfo.FromJson).ToList();
+            ShowInstances(keep);
+            if (_instanceList.Count == 0)
             {
-                _status.Text = "No instances yet. Press New instance to make one.";
+                SetStatus(s => s.NoInstancesYet);
             }
 
             UpdateButtons();
-            return list.Count;
+            return _instanceList.Count;
+        }
+
+        private void ShowInstances(string? selectId)
+        {
+            _instances.Items = _instanceList;
+            _instances.SelectedItem = _instanceList.FirstOrDefault(i => i.Id == selectId) ?? _instanceList.FirstOrDefault();
         }
 
         // A first-time player gets an instance of the latest release, so Play just works.
@@ -301,7 +357,7 @@ namespace MinePractice
             }
             catch (BackendException e)
             {
-                _status.Text = $"Could not set up your first instance ({e.Message}). Press New instance to try again.";
+                SetStatus(s => s.CouldNotSetUpFirstInstance(s.Describe(e)));
             }
         }
 
@@ -317,7 +373,7 @@ namespace MinePractice
             }
             catch (BackendException e)
             {
-                _status.Text = $"Could not create the instance: {e.Message}";
+                SetStatus(s => s.CouldNotCreateInstance(s.Describe(e)));
             }
         }
 
@@ -329,25 +385,22 @@ namespace MinePractice
                 return;
             }
 
+            var s = S;
             string message;
             if (instance.HasOwnFolder)
             {
-                message = $"This also deletes its own game folder, with its worlds, mods and options, for good:\n{instance.GameDir}";
-                if (instance.Folder != "own")
-                {
-                    message = "This also deletes the folder it used to have of its own, with its worlds, mods and options, for good.";
-                }
+                message = instance.Folder == "own" ? s.DeleteOwnFolder(instance.GameDir) : s.DeleteFormerOwnFolder;
             }
             else if (instance.Folder == "custom")
             {
-                message = $"Its game folder is kept:\n{instance.GameDir}";
+                message = s.DeleteKeepsCustomFolder(instance.GameDir);
             }
             else
             {
-                message = "Your worlds stay in the shared game folder, where your other instances can still play them.";
+                message = s.DeleteKeepsSharedFolder;
             }
 
-            if (!await ConfirmDialog.Ask($"Delete {instance.Name}?", message, "Delete", "danger"))
+            if (!await ConfirmDialog.Ask(s.DeleteTitle(instance.Name), message, s.Delete, "danger"))
             {
                 return;
             }
@@ -359,7 +412,7 @@ namespace MinePractice
             }
             catch (BackendException e)
             {
-                _status.Text = $"Could not delete {instance.Name}: {e.Message}";
+                SetStatus(t => t.CouldNotDelete(instance.Name, t.Describe(e)));
             }
         }
 
@@ -374,7 +427,30 @@ namespace MinePractice
             }
             catch (BackendException e)
             {
-                _status.Text = $"Could not open the advanced options: {e.Message}";
+                SetStatus(s => s.CouldNotOpenAdvancedOptions(s.Describe(e)));
+            }
+        }
+
+        private async void ChangeLanguage()
+        {
+            var chosen = await LanguageDialog.Run();
+            if (chosen == null || chosen == S)
+            {
+                return;
+            }
+
+            _playerNameText = _playerName.Text ?? string.Empty;
+            Strings.Current = chosen;
+            BuildContent();
+            UpdateButtons();
+
+            try
+            {
+                await _backend!.RequestAsync("settings.set", new { language = chosen.Code });
+            }
+            catch (BackendException e)
+            {
+                SetStatus(s => s.CouldNotSaveLanguage(s.Describe(e)));
             }
         }
 
@@ -389,12 +465,13 @@ namespace MinePractice
             _runningId = instance.Id;
             UpdateButtons();
             ClearLog();
-            _progress.Value = 0;
-            _progressText.Text = $"Preparing {instance.Name}…";
+            SetProgressValue(0);
+            SetProgress(s => s.Preparing(instance.Name));
 
             try
             {
                 var playerName = (_playerName.Text ?? string.Empty).Trim();
+                _playerNameText = playerName;
                 await _backend.RequestAsync("settings.set", new { player_name = playerName });
 
                 var result = await _backend.RequestAsync(
@@ -403,17 +480,22 @@ namespace MinePractice
                     new Progress<BackendEvent>(e => OnLaunchEvent(instance, e)));
 
                 var exitCode = (int?)result["exit_code"];
-                _progressText.Text = exitCode == 0
-                    ? $"{instance.Name} closed."
-                    : $"Minecraft stopped with exit code {exitCode?.ToString() ?? "unknown"}. See the log below.";
+                if (exitCode == 0)
+                {
+                    SetProgress(s => s.GameClosed(instance.Name));
+                }
+                else
+                {
+                    SetProgress(s => s.GameStopped(exitCode?.ToString() ?? s.Unknown));
+                }
             }
             catch (BackendException e)
             {
-                _progressText.Text = $"Could not start {instance.Name}: {e.Message}";
+                SetProgress(s => s.CouldNotStart(instance.Name, s.Describe(e)));
             }
             finally
             {
-                _progress.Value = 0;
+                SetProgressValue(0);
                 _runningId = null;
                 await RefreshQuietly();
             }
@@ -427,8 +509,8 @@ namespace MinePractice
                     ShowProgress(e.Data);
                     break;
                 case "started":
-                    _progress.Value = 1;
-                    _progressText.Text = $"Minecraft {instance.Version} is running, please wait for its window to appear.";
+                    SetProgressValue(1);
+                    SetProgress(s => s.GameRunning(instance.Version));
                     RefreshQuietlyAndForget();
                     break;
                 case "log":
@@ -459,22 +541,28 @@ namespace MinePractice
             {
                 var bytesTotal = (double?)data["bytes_total"] ?? 0;
                 var bytesDone = (double?)data["bytes_done"] ?? 0;
-                _progress.Value = bytesTotal > 0 ? bytesDone / bytesTotal : 1;
-                _progressText.Text = bytesTotal > 0
-                    ? $"Downloading {data["files_done"]}/{data["files_total"]} files ({bytesDone / MB:0.0} of {bytesTotal / MB:0.0} MB)"
-                    : "Checking files…";
+                var filesDone = data["files_done"]?.ToString() ?? "0";
+                var filesTotal = data["files_total"]?.ToString() ?? "0";
+                SetProgressValue(bytesTotal > 0 ? bytesDone / bytesTotal : 1);
+                SetProgress(bytesTotal > 0
+                    ? (Func<Strings, string>)(s => s.Downloading(filesDone, filesTotal, bytesDone / MB, bytesTotal / MB))
+                    : s => s.CheckingFiles);
                 return;
             }
 
-            _progressText.Text = stage switch
+            Func<Strings, string>? message = stage switch
             {
-                "version" => "Checking the version…",
-                "java" => "Checking Java…",
-                "assets" => "Checking game assets…",
-                "natives" => "Preparing native libraries…",
-                "starting" => "Starting Minecraft…",
-                _ => _progressText.Text,
+                "version" => s => s.CheckingVersion,
+                "java" => s => s.CheckingJava,
+                "assets" => s => s.CheckingAssets,
+                "natives" => s => s.PreparingNatives,
+                "starting" => s => s.StartingMinecraft,
+                _ => null,
             };
+            if (message != null)
+            {
+                SetProgress(message);
+            }
         }
 
         private static string FormatLog(JObject entry)

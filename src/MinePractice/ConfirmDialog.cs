@@ -14,11 +14,13 @@ namespace MinePractice
         private ConfirmDialog(string title, string message, string confirm, string style)
         {
             Title = title;
+            FontFamily = Strings.Current.FontFamily;
             SetValue(ClientSizeProperty, new Size(460, 200));
+            SizeToContent = SizeToContent.Height;
 
             var yes = Ui.Button(confirm, style);
             yes.Click += (s, e) => Close(true);
-            var no = Ui.Button("Cancel");
+            var no = Ui.Button(Strings.Current.Cancel);
             no.Click += (s, e) => Close();
 
             Content = new Grid
@@ -39,6 +41,7 @@ namespace MinePractice
                         Orientation = Orientation.Horizontal,
                         HorizontalAlignment = HorizontalAlignment.Right,
                         Gap = 8,
+                        Margin = new Thickness(0, 12, 0, 0),
                         Children = new Controls { no, yes },
                     }, 2),
                 },

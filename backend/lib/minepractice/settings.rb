@@ -15,7 +15,11 @@ module MinePractice
       "memory_mb" => 2048,
       "jvm_args" => "",
       "download_source" => DownloadSource::MOJANG.name,
+      "language" => "en",
     }.freeze
+
+    # Languages the UI is translated into. Only the UI uses this setting.
+    LANGUAGES = %w[en zh-CN].freeze
 
     MEMORY_RANGE = (512..65_536)
 
@@ -105,6 +109,8 @@ module MinePractice
         rescue ArgumentError => e
           raise InvalidRequestError, "The extra Java arguments (jvm_args) can't be read: #{e.message}"
         end
+      when "language"
+        raise InvalidRequestError, "\"language\" must be one of #{LANGUAGES.join(', ')}" unless LANGUAGES.include?(value)
       when "download_source"
         unless DownloadSource::NAMES.include?(value)
           raise InvalidRequestError, "\"download_source\" must be one of #{DownloadSource::NAMES.join(', ')}"

@@ -3,9 +3,27 @@
 Notable changes to MinePractice, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/): while the version starts with 0,
-anything may still change between releases.
+anything may still change between releases. Minor versions finish a roadmap
+milestone; patch versions bring fixes and smaller additions
+([RELEASING.md](docs/RELEASING.md#versions)).
 
 ## [Unreleased]
+
+## [0.2.2] - 2026-12-14
+
+### Added
+
+- 简体中文. Press the small 文 in the bottom-left corner to choose English or
+  Simplified Chinese; the launcher switches at once and remembers it. English
+  stays the default. The Chinese is written in the style of Microsoft's
+  machine translations, on purpose: 请坐和放宽. The game's log, the `mp`
+  command line and the details of error messages stay in English.
+
+### Known issues
+
+- On Linux, Chinese needs a Chinese font on the system, such as Noto Sans CJK
+  (most Chinese desktops have one). The launcher doesn't bring its own.
+- Chinese input methods may not show the text being typed in the Linux build.
 
 ## [0.2.1] - 2026-12-13
 
@@ -88,6 +106,7 @@ The first release: pick a version, press Play.
 - Chinese input methods may not show the text being typed in the Linux build.
 - The packages aren't code-signed, so Windows SmartScreen warns about them.
 
-[Unreleased]: https://github.com/Bill092738/MinePractice/compare/0.2.1...HEAD
+[Unreleased]: https://github.com/Bill092738/MinePractice/compare/0.2.2...HEAD
+[0.2.2]: https://github.com/Bill092738/MinePractice/compare/0.2.1...0.2.2
 [0.2.1]: https://github.com/Bill092738/MinePractice/compare/0.1.0...0.2.1
 [0.1.0]: https://github.com/Bill092738/MinePractice/releases/tag/0.1.0
