@@ -3,25 +3,40 @@
 For working on MinePractice. Players don't need any of this: they use the
 packages on the Releases page.
 
-Only Linux is supported for development right now. Windows builds need
-Perspex's Windows backends ported first (roadmap milestone M6).
+Linux is the main development platform. Building on Windows is
+**experimental**: the steps below are untested on Windows. The Windows MSI is
+built on Linux.
 
 ## Requirements
 
 | Tool | Version | Used for |
 | --- | --- | --- |
-| .NET SDK | 8 or newer (tested with 10) | Building the UI and Perspex |
-| Mono | 6.12, with its 4.8 reference assemblies | Building against .NET Framework 4.8 and running the UI |
-| GTK 2 and GTK# 2 | GTK 2.24, GTK# 2.12 | Perspex's Linux backend |
-| Ruby | 3.4 | The backend |
+| .NET SDK | 8 or newer (tested with 8 and 10) | Building the UI and Perspex |
+| Mono (Linux only) | 6.8 or newer, with .NET Framework 4.x reference assemblies | Building against .NET Framework 4.8 and running the UI |
+| GTK 2 and GTK# 2 (Linux only) | GTK 2.24, GTK# 2.12 | Perspex's Linux backend |
+| Ruby | 3.4 (the backend itself runs on 3.2 or newer) | The backend |
 | Bundler, minitest, rake | any recent | Backend tests |
 | Docker | any recent | Only for building release packages (see [RELEASING.md](RELEASING.md)) |
 
 NuGet packages come from `vendor/nuget/`, so building needs no network.
 
-### Arch Linux / Artix
+`gem install --user-install` (used below) puts `bundle` and `rake` in your
+own gem folder. Add this line to `~/.bashrc` so they're on your `PATH`, on
+any distribution:
 
-This is the tested setup.
+```sh
+export PATH="$(ruby -e 'print Gem.user_dir')/bin:$PATH"
+```
+
+If `bundle install` says it can't write to the system's gem folder, keep the
+backend's gems in the project instead (`backend/vendor/bundle/`, ignored by
+git), once:
+
+```sh
+cd backend && bundle config set --local path vendor/bundle
+```
+
+### Arch Linux / Artix
 
 ```sh
 sudo pacman -S --needed mono dotnet-sdk gtk2 ruby
@@ -29,28 +44,89 @@ paru -S gtk-sharp-2                                  # from the AUR
 gem install --user-install bundler minitest rake
 ```
 
-`gem --user-install` puts commands in `~/.local/share/gem/ruby/3.4.0/bin`. Add
-it to your `PATH` so `bundle` and `rake` work:
+Then build as in [Build and run](#build-and-run).
+
+### Ubuntu
+
+Use Ubuntu **22.04**: Ubuntu 24.04 no longer has GTK# 2. This is the setup
+CI and the AppImage build use. Debian is untested.
 
 ```sh
-echo 'export PATH="$HOME/.local/share/gem/ruby/3.4.0/bin:$PATH"' >> ~/.bashrc
+sudo apt-get install --no-install-recommends dotnet-sdk-8.0 mono-devel libgtk2.0-cil-dev
 ```
 
-### Other distributions
-
-Install the same tools from the table above. Only Arch and Artix are tested.
-If Mono lives somewhere other than `/usr`, pass `-p:MonoPrefix=/your/prefix` to
-`dotnet build`.
-
-Debian and Ubuntu (22.04; GTK# 2 is gone from 24.04) keep each GTK# assembly
-in its own folder under `/usr/lib/cli/`. The build expects them together, as
-on Arch, so link them once (this is what CI does):
+Ubuntu keeps each GTK# assembly in its own folder under `/usr/lib/cli/`. The
+build expects them together, as on Arch, so link them once:
 
 ```sh
-sudo apt-get install --no-install-recommends mono-devel libgtk2.0-cil-dev
 sudo mkdir -p /usr/lib/mono/gtk-sharp-2.0
 sudo ln -sf /usr/lib/cli/*-sharp-2.0/*.dll /usr/lib/mono/gtk-sharp-2.0/
 ```
+
+Ubuntu 22.04's Ruby is 3.0, which is too old. Install Ruby 3.4 with a Ruby
+version manager such as [rbenv](https://github.com/rbenv/rbenv) (with
+ruby-build) or [mise](https://mise.jdx.dev). Then
+`gem install --user-install bundler minitest rake`.
+
+### Fedora
+
+Tested on Fedora 45.
+
+```sh
+sudo dnf install mono-devel gtk-sharp2-devel dotnet-sdk-10.0 ruby rubygem-json
+gem install --user-install bundler minitest rake
+```
+
+Fedora splits `json` out of Ruby, hence `rubygem-json`.
+
+Fedora's Mono has no 4.8 reference assemblies, only up to 4.7.1, and those
+lack the facades Perspex needs. Build against Mono's own 4.5 assemblies
+instead, which Mono uses for every 4.x target:
+
+```sh
+dotnet build -p:FrameworkPathOverride=/usr/lib/mono/4.5 src/MinePractice/MinePractice.csproj
+```
+
+This works for the Linux (GTK) build only. The Windows build
+(`-p:PerspexBackend=win32`), and so `packaging/build-msi.sh`, fail on Fedora:
+the facade versions there don't match the ones the Windows build ships (see
+`build/windows-facades.targets`). Build the MSI on Ubuntu 22.04 or Arch.
+
+### Other distributions
+
+Install the tools from the table above. If Mono lives somewhere other than
+`/usr`, pass `-p:MonoPrefix=/your/prefix` to `dotnet build`. If Mono has no
+`lib/mono/4.8-api`, use `-p:FrameworkPathOverride=<prefix>/lib/mono/4.5`, as
+on Fedora.
+
+### Windows (experimental, untested)
+
+No Mono or GTK is needed: on Windows the UI builds with Perspex's Win32 and
+Direct2D backend and runs on the .NET Framework 4.8 that comes with Windows
+10/11.
+
+1. Install the [.NET SDK](https://dotnet.microsoft.com/download) (8 or newer)
+   and the **.NET Framework 4.8 Developer Pack** (its reference assemblies).
+   The SDK can't download them by itself here, because `nuget.config` only
+   allows the packages in `vendor/nuget/`.
+2. Install Ruby 3.4 from [RubyInstaller](https://rubyinstaller.org) (no
+   Devkit needed), then `gem install bundler minitest rake`.
+3. Build and run, in PowerShell:
+
+   ```powershell
+   dotnet build src\MinePractice\MinePractice.csproj
+   src\MinePractice\bin\Debug\net48\MinePractice.exe
+   ```
+
+   The UI finds `backend\bin\mp` in the source tree and runs it with `ruby`,
+   which must be on `PATH` (or set `MINEPRACTICE_RUBY`).
+
+Things that don't work on Windows yet:
+
+- The packaging scripts. They need bash and Docker; build the AppImage and
+  the MSI on Linux.
+- The backend tests may not all pass. Some use symlinks and POSIX process
+  groups.
 
 ## Build and run
 
@@ -67,7 +143,7 @@ prefix.
 
 | Task | Command |
 | --- | --- |
-| Build everything | `dotnet build MinePractice.slnx` |
+| Build everything | `dotnet build MinePractice.slnx` (the app plus the Perspex projects it doesn't use, such as HtmlRenderer for the sample) |
 | Run the UI | `mono src/MinePractice/bin/Debug/net48/MinePractice.exe` |
 | Backend tests | `cd backend && bundle exec rake test` |
 | Use the backend directly | `backend/bin/mp versions`, `backend/bin/mp help` |
