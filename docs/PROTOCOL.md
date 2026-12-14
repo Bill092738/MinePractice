@@ -7,7 +7,9 @@ diagnostics to stderr, never to stdout. It exits when its stdin is closed.
 Protocol version: **2**. It is reported in the `ready` event and changes only
 when a change would break the other side. Version 2 (launcher 0.2) added
 instances and settings; `game.launch` now takes an instance instead of a
-version.
+version. Launcher 0.2.3 added `features.list`, `servers.list` and
+`server.ping`, and the error codes they use; a UI that doesn't know them
+isn't affected.
 
 ## Messages
 
@@ -66,7 +68,10 @@ and sends events the whole time it runs.
 | `bad_archive` | A downloaded archive (a natives jar) couldn't be unpacked. |
 | `unsupported` | Not possible on this platform, e.g. Mojang has no Java runtime for it. |
 | `instance_running` | The instance's game is running, so it can't be deleted or started again. |
-| `internal_error` | A bug in the backend. Details are on its stderr. |
+| `helper_unavailable` | mp-helper, which this needs, is missing, couldn't start or has another version. The message says which. |
+| `server_unreachable` | A Minecraft server couldn't be found or connected to, or didn't answer in time. |
+| `bad_file` | A file of the game (such as `servers.dat`) couldn't be read or is damaged. |
+| `internal_error` | A bug in the backend (or in mp-helper). Details are on its stderr. |
 
 The UI adds one code of its own, `backend_not_running`: the backend couldn't
 be started or has exited.
@@ -210,3 +215,49 @@ it keeps running if the launcher closes. One instance can't run twice at once
 
 Returns `{"exit_code": 0, "signal": null, "log_file": "..."}`. `exit_code` is
 `null` if the game was killed by a signal.
+
+### `features.list`
+
+Returns the features of the UI's "More features" menu that may not work
+everywhere, and whether they work here:
+
+```json
+{"features": [{"id": "server_status", "available": false,
+               "reason": "mp-helper was not found"}]}
+```
+
+`server_status` needs mp-helper, the native helper the backend runs for
+`servers.list` and `server.ping` (see [D-HELPERS.md](D-HELPERS.md)). `reason`
+is null when the feature is available. A UI should treat a feature that isn't
+listed as available.
+
+### `servers.list`
+
+Params: `instance` (id or name). Returns the servers in the multiplayer list
+of the instance's game folder (the game's `servers.dat`), in the game's order:
+
+```json
+{"instance": "1.21.4", "file": "/home/you/.local/share/minepractice/game/servers.dat",
+ "servers": [{"name": "My server", "address": "mc.example.com"}]}
+```
+
+`servers` is empty if the game hasn't saved a server there yet. Fails with
+`helper_unavailable` or `bad_file`.
+
+### `server.ping`
+
+Params: `address` as a player types it (`mc.example.com`,
+`192.168.1.5:25565`, `[::1]:25565`), and `timeout_ms` (optional, 100 to
+60000, default 5000). Asks the server for its status, as the game's
+Multiplayer screen does, following its SRV record as the game does. Returns:
+
+```json
+{"address": "mc.example.com", "host": "mc.example.com", "port": 25565,
+ "version": "1.21.4", "protocol": 769, "players": {"online": 3, "max": 20},
+ "motd": "A Minecraft Server", "latency_ms": 42}
+```
+
+`host` and `port` are what was connected to. `version` and `motd` are plain
+text without formatting codes; `motd` can have two lines. Fails with
+`server_unreachable`, `bad_response`, `invalid_request` (not an address) or
+`helper_unavailable`. Servers older than Minecraft 1.7 can't be asked.

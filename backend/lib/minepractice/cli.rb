@@ -23,6 +23,8 @@ module MinePractice
         launch INSTANCE [--name NAME] [--memory MB]  Install if needed, then play (offline account NAME)
         settings [--json]                            Show the settings
         settings set KEY VALUE                       Change a setting
+        servers INSTANCE [--json]                    List the servers in INSTANCE's multiplayer list, with their status
+        ping ADDRESS [--json]                        Show a server's status (MOTD, players, version)
         paths [--json]                               Show where the launcher keeps its data
         serve                                        Speak the JSON-lines protocol on stdin/stdout
         version                                      Print the backend version
@@ -48,6 +50,8 @@ module MinePractice
       when "launch" then launch(args)
       when "instances" then instances(args)
       when "settings" then settings(args)
+      when "servers" then servers(args)
+      when "ping" then ping(args)
       when "paths" then paths(args)
       when "serve" then serve
       when "version", "--version", "-v" then say(VERSION)
@@ -155,6 +159,42 @@ module MinePractice
 
       data.each { |key, value| @out.puts("#{key}: #{value}") }
       0
+    end
+
+    def servers(args)
+      json = false
+      OptionParser.new { |o| o.on("--json") { json = true } }.parse!(args)
+      id = args.shift or return usage_error("servers needs an instance, e.g. `mp servers 1.21.4`")
+      data = @api.call("servers.list", { "instance" => id })
+      return print_json(data) if json
+      return say("No servers in #{data[:file]} yet: add some in the game's Multiplayer screen.") if data[:servers].empty?
+
+      # Pinged all at once: each one can take seconds if the server is down.
+      rows = data[:servers].map { |s| Thread.new { [s, ping_line(s["address"])] } }.map(&:value)
+      rows.each { |s, line| @out.puts(format("%-24s %-28s %s", s["name"], s["address"], line)) }
+      0
+    end
+
+    def ping(args)
+      json = false
+      OptionParser.new { |o| o.on("--json") { json = true } }.parse!(args)
+      address = args.shift or return usage_error("ping needs a server address, e.g. `mp ping mc.example.com`")
+      return print_json(@api.call("server.ping", { "address" => address })) if json
+
+      status = @api.call("server.ping", { "address" => address })
+      @out.puts("#{status['host']}:#{status['port']}", status_line(status), *status["motd"].to_s.lines.map(&:chomp))
+      0
+    end
+
+    def ping_line(address)
+      status_line(@api.call("server.ping", { "address" => address }))
+    rescue Error => e
+      "unreachable: #{e.message}"
+    end
+
+    def status_line(status)
+      players = status["players"] || {}
+      "#{players['online']}/#{players['max']} players, #{status['version']}, #{status['latency_ms']} ms"
     end
 
     def paths(args)
