@@ -26,7 +26,8 @@ namespace Perspex.Cairo.Media
             Contract.Requires<NullReferenceException>(context != null);
 
             Layout = new Pango.Layout(context);
-            Layout.SetText(text);
+            // A TextBlock without text passes null; Pango wants "" (as Direct2D gets).
+            Layout.SetText(text ?? string.Empty);
             Layout.FontDescription = new Pango.FontDescription
             {
                 Family = fontFamily,
