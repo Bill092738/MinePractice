@@ -148,6 +148,16 @@ namespace Perspex.Input
                 source = Captured;
             }
 
+            // Nothing may be under the pointer: as it leaves a window, GTK
+            // reports one last motion at the window's edge (y equal to its
+            // height), which hit testing counts as outside, since Rect.Contains
+            // excludes the far edges. MouseDown, MouseUp and MouseWheel already
+            // skip that case.
+            if (source == null)
+            {
+                return;
+            }
+
             source.RaiseEvent(new PointerEventArgs
             {
                 Device = this,

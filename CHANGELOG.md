@@ -19,6 +19,11 @@ milestone; patch versions bring fixes and smaller additions
   machine translations, on purpose: 请坐和放宽. The game's log, the `mp`
   command line and the details of error messages stay in English.
 
+### Fixed
+
+- On Linux, the launcher could crash when the mouse left a dialog, for
+  example the language dialog, through its bottom edge.
+
 ### Known issues
 
 - On Linux, Chinese needs a Chinese font on the system, such as Noto Sans CJK
