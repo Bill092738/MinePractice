@@ -19,7 +19,8 @@ finishes one or two milestones below and goes all the way to the packages:
 | --- | --- | --- |
 | 0.1 | M0 + M1: pick a version and play, offline. First AppImage; MSI experimental | Released |
 | 0.2 | M2: instances and settings. MSI still experimental | Released |
-| 0.2.2 | Side quest: 简体中文 UI | Next |
+| 0.2.2 | Side quest: 简体中文 UI | Released |
+| 0.2.3 | Side quest: More features menu, with server status (mp-helper, in D) | Next |
 | 0.3 | M3: LittleSkin accounts. MSI tested on Windows | |
 | 0.4 | M4: Fabric and Quilt, then NeoForge and Forge | |
 | 0.5 | M5: Modrinth mods and modpacks | |
@@ -169,6 +170,9 @@ Anything here can be picked up between milestones:
 
 - [x] Simplified Chinese UI (in the style of "微软式中文"), switched with the 文
       button in the corner. All UI text lives in `src/MinePractice/Strings.cs`.
+- [x] More features menu, for extras kept off the main window. First entry:
+      server status (the instance's multiplayer list, or any address), done
+      by mp-helper, a native helper in D ([D-HELPERS.md](D-HELPERS.md)).
 
 Improvements to the vendored Perspex, done as they're needed:
 

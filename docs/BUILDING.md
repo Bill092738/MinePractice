@@ -16,6 +16,7 @@ built on Linux.
 | GTK 2 and GTK# 2 (Linux only) | GTK 2.24, GTK# 2.12 | Perspex's Linux backend |
 | Ruby | 3.4 (the backend itself runs on 3.2 or newer) | The backend |
 | Bundler, minitest, rake | any recent | Backend tests |
+| [LDC](https://github.com/ldc-developers/ldc) and dub | LDC 1.43 (the packages use the version pinned in `packaging/ldc.sh`) | mp-helper, the native helper for Server status ([D-HELPERS.md](D-HELPERS.md)). Optional: without it, the launcher works and shows Server status as unavailable |
 | Docker | any recent | Only for building release packages (see [RELEASING.md](RELEASING.md)) |
 
 NuGet packages come from `vendor/nuget/`, so building needs no network.
@@ -39,7 +40,7 @@ cd backend && bundle config set --local path vendor/bundle
 ### Arch Linux / Artix
 
 ```sh
-sudo pacman -S --needed mono dotnet-sdk gtk2 ruby
+sudo pacman -S --needed mono dotnet-sdk gtk2 ruby ldc dub
 paru -S gtk-sharp-2                                  # from the AUR
 gem install --user-install bundler minitest rake
 ```
@@ -68,6 +69,8 @@ version manager such as [rbenv](https://github.com/rbenv/rbenv) (with
 ruby-build) or [mise](https://mise.jdx.dev). Then
 `gem install --user-install bundler minitest rake`.
 
+Install LDC as described in [LDC without a package](#ldc-without-a-package).
+
 ### Fedora
 
 Tested on Fedora 45.
@@ -77,7 +80,8 @@ sudo dnf install mono-devel gtk-sharp2-devel dotnet-sdk-10.0 ruby rubygem-json
 gem install --user-install bundler minitest rake
 ```
 
-Fedora splits `json` out of Ruby, hence `rubygem-json`.
+Fedora splits `json` out of Ruby, hence `rubygem-json`. For LDC, see
+[LDC without a package](#ldc-without-a-package).
 
 Fedora's Mono has no 4.8 reference assemblies, only up to 4.7.1, and those
 lack the facades Perspex needs. Build against Mono's own 4.5 assemblies
@@ -99,6 +103,17 @@ Install the tools from the table above. If Mono lives somewhere other than
 `lib/mono/4.8-api`, use `-p:FrameworkPathOverride=<prefix>/lib/mono/4.5`, as
 on Fedora.
 
+### LDC without a package
+
+On any Linux distribution, `packaging/ldc.sh` can unpack the LDC release the
+packages are built with (checksum-checked, about 100 MB) into your home
+folder. It includes dub:
+
+```sh
+LDC_CACHE=~/.cache/ldc LDC_DIR=~/.local/ldc2-1.43.0 bash -c 'source packaging/ldc.sh && ldc_install'
+export PATH="$HOME/.local/ldc2-1.43.0/bin:$PATH"     # add this to ~/.bashrc
+```
+
 ### Windows (experimental, untested)
 
 No Mono or GTK is needed: on Windows the UI builds with Perspex's Win32 and
@@ -110,7 +125,10 @@ Direct2D backend and runs on the .NET Framework 4.8 that comes with Windows
    The SDK can't download them by itself here, because `nuget.config` only
    allows the packages in `vendor/nuget/`.
 2. Install Ruby 3.4 from [RubyInstaller](https://rubyinstaller.org) (no
-   Devkit needed), then `gem install bundler minitest rake`.
+   Devkit needed), then `gem install bundler minitest rake`. For Server
+   status, also install [LDC](https://github.com/ldc-developers/ldc/releases)
+   (it includes dub) and Visual Studio's C++ build tools, and run
+   `dub build` in `helpers\d`.
 3. Build and run, in PowerShell:
 
    ```powershell
@@ -132,12 +150,13 @@ Things that don't work on Windows yet:
 
 ```sh
 dotnet build MinePractice.slnx                        # or just src/MinePractice/MinePractice.csproj
+(cd helpers/d && dub build)                           # mp-helper, for Server status
 mono src/MinePractice/bin/Debug/net48/MinePractice.exe
 ```
 
 The UI finds the backend in the source tree (`backend/bin/mp`) and runs it with
-`ruby`. The backend's stderr shows up in the UI's terminal with a `[backend]`
-prefix.
+`ruby`. The backend finds mp-helper in `helpers/d/bin/`. The backend's stderr
+shows up in the UI's terminal with a `[backend]` prefix.
 
 ## Development
 
@@ -145,7 +164,9 @@ prefix.
 | --- | --- |
 | Build everything | `dotnet build MinePractice.slnx` (the app plus the Perspex projects it doesn't use, such as HtmlRenderer for the sample) |
 | Run the UI | `mono src/MinePractice/bin/Debug/net48/MinePractice.exe` |
-| Backend tests | `cd backend && bundle exec rake test` |
+| Backend tests | `cd backend && bundle exec rake test` (with mp-helper built, this also tests the real helper) |
+| Helper tests | `cd helpers/d && dub test` |
+| Build the helper | `cd helpers/d && dub build` (`bin/mp-helper`) |
 | Use the backend directly | `backend/bin/mp versions`, `backend/bin/mp help` |
 | Install and play without the UI | `backend/bin/mp instances create 1.21.4`, then `backend/bin/mp launch 1.21.4 --name Steve` |
 | Talk the protocol by hand | `echo '{"id":1,"method":"hello"}' \| backend/bin/mp serve` |
@@ -174,6 +195,7 @@ mono TestApplication.exe        # from this folder: it loads images by relative 
 | `MINEPRACTICE_HOME` | per OS, see the README | Where the launcher keeps its data |
 | `MINEPRACTICE_BACKEND` | found automatically | Backend to run: a packaged executable, or a script starting with `#!` (run with Ruby) |
 | `MINEPRACTICE_RUBY` | `ruby` | Ruby interpreter used for backend scripts |
+| `MINEPRACTICE_HELPER` | found automatically | mp-helper to use. Otherwise the backend looks in `backend/helper/` (the packages), then `helpers/d/bin/` (the source tree) |
 
 Without `MINEPRACTICE_BACKEND`, the UI looks for a packaged `backend/mp(.exe)`
 next to itself, then for `backend/bin/mp` in any folder above it.
@@ -185,3 +207,4 @@ next to itself, then for `backend/bin/mp` in any folder above it.
 | `DllNotFoundException: libglib-2.0-0.dll` | GTK# was copied into `bin/` without its `.dll.config`. The projects load it from Mono's GAC; check that `gtk-sharp-2` is installed. |
 | `Could not find the backend` in the window | Run the UI from inside the repository, or set `MINEPRACTICE_BACKEND`. |
 | `Could not start the backend` | `ruby` isn't on `PATH`; set `MINEPRACTICE_RUBY`. |
+| More features shows Server status as not available | mp-helper isn't built (`cd helpers/d && dub build`), or was built before a version change; the reason says which. |
