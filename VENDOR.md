@@ -111,6 +111,15 @@ shows every change.
    `ShowDialog` also makes the dialog transient for the active window and
    centres it there.
 
+8. **Moving the pointer out of a window doesn't crash.** In
+   `src/Perspex.Input/MouseDevice.cs`, `MouseMove` raised `PointerMoved` on
+   whatever hit testing found, without checking for nothing. As the pointer
+   leaves a window, GTK reports one last motion at the window's far edge (y
+   equal to its height). `Rect.Contains` excludes that edge, so nothing is hit,
+   and the `NullReferenceException` in the GTK callback ended the app. Seen
+   when leaving the language dialog through its bottom edge. `MouseMove` now
+   skips such events, as `MouseDown`, `MouseUp` and `MouseWheel` already did.
+
 ## `vendor/sharpdx/`: SharpDX
 
 The three DLLs Perspex's Direct2D backend needs, from SharpDX **2.6.3**

@@ -9,6 +9,11 @@ milestone; patch versions bring fixes and smaller additions
 
 ## [Unreleased]
 
+### Fixed
+
+- On Linux, the launcher could crash when the mouse left a dialog, for
+  example the language dialog, through its bottom edge.
+
 ## [0.2.2] - 2026-12-14
 
 ### Added
