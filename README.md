@@ -57,7 +57,7 @@ Planned features. Checked ones work today.
 
 ## Download
 
-Get the latest version from the [Releases](https://github.com/Bill092738/MinePractice/releases) page:
+Get the latest version from the [website](https://bill092738.github.io/MinePractice/) or the [Releases](https://github.com/Bill092738/MinePractice/releases) page:
 
 | Platform | Package | How to start |
 | --- | --- | --- |
@@ -131,6 +131,7 @@ See [BUILDING.md](docs/BUILDING.md) for the requirements, tests and configuratio
 │   ├── lib/minepractice/  # API, JSON-lines server, Mojang client, paths
 │   └── test/              # minitest suite (offline)
 ├── helpers/d/             # mp-helper, the native helper in D (server list and status)
+├── site/                  # the landing page on GitHub Pages (TypeScript, Carbon)
 ├── src/MinePractice/      # C# UI: windows, backend client, models
 ├── docs/                  # Roadmap, protocol, build instructions
 ├── build/                 # Shared MSBuild settings (net48 on Mono)
@@ -157,6 +158,7 @@ See [BUILDING.md](docs/BUILDING.md) for the requirements, tests and configuratio
 | [docs/BUILDING.md](docs/BUILDING.md) | Building, running and testing from source |
 | [docs/PROTOCOL.md](docs/PROTOCOL.md) | The protocol between UI and backend |
 | [docs/D-HELPERS.md](docs/D-HELPERS.md) | mp-helper, the native helper in D |
+| [site/README.md](site/README.md) | The landing page and how it is deployed |
 | [backend/README.md](backend/README.md) | The backend and its command line |
 | [VENDOR.md](VENDOR.md) | Third-party code, its licenses and our changes to it |
 
