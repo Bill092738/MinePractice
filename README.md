@@ -120,7 +120,8 @@ dotnet build src/MinePractice/MinePractice.csproj
 mono src/MinePractice/bin/Debug/net48/MinePractice.exe
 ```
 
-See [BUILDING.md](docs/BUILDING.md) for the requirements, tests and configuration.
+See [BUILDING.md](docs/BUILDING.md) for the requirements, tests and configuration,
+and [CONTRIBUTING.md](CONTRIBUTING.md) for where each kind of change goes.
 
 ## Project structure
 
@@ -151,6 +152,7 @@ See [BUILDING.md](docs/BUILDING.md) for the requirements, tests and configuratio
 
 | Document | Contents |
 | --- | --- |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | How to contribute: where each kind of change goes (Ruby backend, D helper, C# UI, protocol) |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each release |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Releases, milestones and progress |
 | [docs/RELEASING.md](docs/RELEASING.md) | How releases and packages are made |
