@@ -114,6 +114,14 @@ jobs:
           if ($p.ExitCode -ne 0) { Get-Content install.log -Tail 50; exit 1 }
           $exe = "$env:LOCALAPPDATA\Programs\MinePractice\MinePractice.exe"
           if (-not (Test-Path $exe)) { throw "installed exe not found: $exe" }
+      # The Java runtime for current Minecraft is installed and runs.
+      - name: Check the bundled Java
+        shell: pwsh
+        run: |
+          $java = "$env:LOCALAPPDATA\Programs\MinePractice\backend\java\bin\java.exe"
+          if (-not (Test-Path $java)) { throw "bundled Java not installed: $java" }
+          & $java -version
+          if ($LASTEXITCODE -ne 0) { throw "the bundled Java doesn't run" }
       # The bundled Ruby starts the installed mp-helper (Server status).
       # Reported, but not required for a release: the helper is optional.
       # The runner has the Visual C++ runtime installed anyway, so this also

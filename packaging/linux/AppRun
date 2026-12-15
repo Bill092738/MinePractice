@@ -17,5 +17,8 @@ if [ -z "${SSL_CERT_FILE-}" ]; then
   done
 fi
 
+# The Java runtime for current Minecraft (see bundled_java.rb).
+export MINEPRACTICE_BUNDLED_JAVA="$here/usr/share/minepractice/java"
+
 # Mono finds its assemblies and config relative to its own path (usr/lib/mono, usr/etc/mono).
 exec "$here/usr/bin/mono" "$here/usr/lib/minepractice/MinePractice.exe" "$@"

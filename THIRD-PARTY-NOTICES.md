@@ -6,8 +6,9 @@ package includes these texts in its `licenses` folder: `licenses\` next to
 `MinePractice.exe` on Windows, and `usr/share/doc/minepractice/licenses/`
 inside the AppImage on Linux.
 
-Minecraft itself, and the Java runtime it runs on, are not part of these
-packages. The launcher downloads them from Mojang when you play.
+Minecraft itself is not part of these packages, and neither are Java 8, 17
+and 21, which older versions need: the launcher downloads them from Mojang when
+you play.
 
 ## In both packages
 
@@ -19,6 +20,7 @@ packages. The launcher downloads them from Mojang when you play.
 | [Splat](https://github.com/reactiveui/splat) | 1.6.2 | MIT | `Splat.txt` |
 | [Newtonsoft.Json](https://www.newtonsoft.com/json) | 13.0.3 | MIT | `Newtonsoft.Json.txt` |
 | [Ruby](https://www.ruby-lang.org) (runs the backend) | 3.4.13 | Ruby License or BSD-2-Clause | `Ruby/` |
+| [Eclipse Temurin](https://adoptium.net) JRE (the Java runtime for current Minecraft; OpenJDK, built by Adoptium) | 25.0.5.1+2 | GPL 2.0 with the Classpath Exception, and the licenses of the libraries OpenJDK includes | `Temurin/` (its `NOTICE` and `legal/` folder) |
 | D runtime and standard library (druntime and Phobos, with the zlib inside Phobos), as built by [LDC](https://github.com/ldc-developers/ldc), compiled into `mp-helper` | LDC 1.43.0 | Boost Software License 1.0 (zlib: zlib License) | `LDC.txt` |
 
 ## Windows package only
@@ -48,3 +50,11 @@ Debian copyright file, which names its license and authors, is included as
 is available from Ubuntu: `apt-get source <package>`, or
 <https://packages.ubuntu.com> (release "jammy"). The LGPL libraries are
 ordinary shared libraries in `usr/lib` inside the AppImage and can be replaced.
+
+## Source code of the Java runtime
+
+Temurin is OpenJDK under the GPL 2.0 with the Classpath Exception. Its source
+code, for the version in the packages, is at
+<https://github.com/adoptium/jdk25u/tree/jdk-25.0.5.1+2>, and the build scripts
+at <https://github.com/adoptium/temurin-build>. The packages contain it as
+released by Adoptium, unchanged.

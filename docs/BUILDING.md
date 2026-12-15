@@ -195,6 +195,7 @@ mono TestApplication.exe        # from this folder: it loads images by relative 
 | `MINEPRACTICE_HOME` | per OS, see the README | Where the launcher keeps its data |
 | `MINEPRACTICE_BACKEND` | found automatically | Backend to run: a packaged executable, or a script starting with `#!` (run with Ruby) |
 | `MINEPRACTICE_RUBY` | `ruby` | Ruby interpreter used for backend scripts |
+| `MINEPRACTICE_BUNDLED_JAVA` | `backend/java` (the MSI); the AppImage sets it | A Java home (with a `release` file) to use as the bundled Java. From the source tree there is none, and every Java is downloaded from Mojang |
 | `MINEPRACTICE_HELPER` | found automatically | mp-helper to use. Otherwise the backend looks in `backend/helper/` (the packages), then `helpers/d/bin/` (the source tree) |
 
 Without `MINEPRACTICE_BACKEND`, the UI looks for a packaged `backend/mp(.exe)`

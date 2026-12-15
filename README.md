@@ -23,10 +23,10 @@ The name is *mine* (Minecraft, and "my own") + *practice*. It is also a
 learning project: the UI runs on an early version of the framework that later
 became Avalonia, which lives in this repository and gets fixed as needed.
 
-> **Status: early development.** Version 0.2 can download and start any
-> vanilla Minecraft version with an offline account, fetching the right Java
-> by itself, and keeps several instances side by side. LittleSkin accounts
-> are next (0.3). See the [changelog](CHANGELOG.md) and the
+> **Status: early development.** Version 0.3 can download and start any
+> vanilla Minecraft version with an offline account, keeps several instances
+> side by side, and brings Java 25 for current Minecraft (older versions get
+> their Java downloaded by the launcher). LittleSkin accounts are next (0.4). See the [changelog](CHANGELOG.md) and the
 > [roadmap](docs/ROADMAP.md).
 
 ## Contents
@@ -108,7 +108,7 @@ For server status the backend runs mp-helper, a small native program in D
 | Backend | Ruby 3.4, standard library only |
 | Helper | D, built with [LDC](https://github.com/ldc-developers/ldc); standard library only. Server status |
 | Protocol | JSON lines, documented in [PROTOCOL.md](docs/PROTOCOL.md) |
-| Java | A bundled Java 25 runtime, plus Java 8/17/21 downloaded on demand (planned) |
+| Java | A bundled Java 25 runtime ([Eclipse Temurin](https://adoptium.net)), plus Java 8/17/21 from Mojang, downloaded on demand |
 | Packaging | AppImage (built on Ubuntu 22.04) and a per-user MSI, each with a bundled Ruby; see [RELEASING.md](docs/RELEASING.md) |
 
 ## Building from source

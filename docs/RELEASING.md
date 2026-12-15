@@ -87,6 +87,7 @@ Inside the AppImage:
 | GTK 2 and GTK# | Ubuntu's packages; GTK#'s glue libraries are remapped from absolute paths to plain names |
 | Ruby 3.4 | Built from source in the container, with `--enable-load-relative` so it can live anywhere |
 | mp-helper | Built in the container with LDC, so it needs no newer glibc than the rest |
+| Java 25 | Eclipse Temurin's JRE, unchanged, in `usr/share/minepractice/java` (outside `usr/lib`, so linuxdeploy leaves it alone); AppRun sets `MINEPRACTICE_BUNDLED_JAVA` to it |
 | Other native libraries | Collected by [linuxdeploy](https://github.com/linuxdeploy/linuxdeploy), minus its excludelist (glibc, libGL, ...) |
 | License texts | `usr/share/doc/minepractice/`, including every bundled Ubuntu package's copyright file |
 
@@ -102,7 +103,8 @@ and points Ruby at the system's CA certificates.
 (`packaging/windows/`). It contains the UI, the backend's code,
 [RubyInstaller](https://rubyinstaller.org)'s portable Ruby, and mp-helper,
 cross-compiled in the container with LDC's Windows libraries, with the
-`vcruntime140.dll` it needs next to it. The UI uses the
+`vcruntime140.dll` it needs next to it, and Eclipse Temurin's JRE in
+`backend\java`. The UI uses the
 .NET Framework 4.8 that comes with Windows 10/11.
 
 The MSI installs for the current user only, into
@@ -117,6 +119,7 @@ Updated by hand, with the new checksum:
 | What | Where it's pinned |
 | --- | --- |
 | Ruby source (AppImage) | `RUBY_VERSION`, `RUBY_SHA256` in `packaging/linux/make-appimage.sh` |
+| Eclipse Temurin JRE (both packages) | `TEMURIN_*` in `packaging/temurin.sh`; its major version must be the one current Minecraft asks for |
 | LDC, for mp-helper (both packages and CI) | `LDC_VERSION`, `LDC_SHA256`, `LDC_WINDOWS_SHA256` in `packaging/ldc.sh` |
 | RubyInstaller (MSI) | `RUBY_RELEASE`, `RUBY_SHA256` in `packaging/windows/make-msi.sh` |
 | Visual C++ Redistributable, for `vcruntime140.dll` (MSI) | `VCREDIST_*`, `VCRUNTIME_SHA256` in `packaging/windows/make-msi.sh`; the versioned URL is where <https://aka.ms/vc14/vc_redist.x64.exe> redirects |

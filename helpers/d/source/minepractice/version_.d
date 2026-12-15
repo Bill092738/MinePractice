@@ -3,4 +3,4 @@
 // only uses a helper whose version matches its own.
 module minepractice.version_;
 
-enum VERSION = "0.2.3";
+enum VERSION = "0.3.0";
