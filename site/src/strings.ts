@@ -25,7 +25,7 @@ export const chinese: Record<string, string> = {
   "features.title": "功能",
   "features.java.title": "不用配置 Java",
   "features.java.text":
-    "每个版本都会用上它需要的 Java（8、17、21 或 25），下载到启动器自己的文件夹里。电脑上装没装 Java 都没关系。",
+    "当前的 Minecraft 需要的 Java 25 随启动器一起提供。老版本需要的 Java 8、17 或 21 会在你第一次玩的时候自动下载。电脑上装没装 Java 都没关系。",
   "features.versions.title": "所有版本",
   "features.versions.text": "所有正式版、快照和远古 Beta、Alpha，直接来自 Mojang。没有网络时，版本列表也能显示。",
   "features.instances.title": "实例",
