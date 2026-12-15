@@ -133,6 +133,11 @@ Progress, in this order:
 
 Returns `{"id": "1.21.4", "java": "/path/to/runtimes/java-runtime-delta/bin/java"}`.
 
+If the version needs the major version of the Java that comes with the
+launcher (Java 25, for current Minecraft), that one is used: it is copied to
+`runtimes/bundled-<version>` in the data dir the first time, and nothing is
+downloaded for Java. Other versions get Mojang's runtime, as above.
+
 Downloads use the `download_source` setting. With `"bmclapi"`, each file is
 tried on the BMCLAPI mirror first and on Mojang's servers after that.
 
@@ -165,7 +170,7 @@ Returns `{"instances": [...]}`, most recently played first. Each instance:
 | `version` | string | Minecraft version id |
 | `folder` | string | `"shared"` (default): the shared game folder. `"own"`: `instances/<id>/game`. `"custom"`: `custom_folder` |
 | `custom_folder` | string or null | Full path |
-| `java_path` | string or null | A Java executable to use. Null: the one Mojang picks for the version, downloaded by the launcher |
+| `java_path` | string or null | A Java executable to use. Null: the Java the version asks for, the bundled one or Mojang's (see `version.install`) |
 | `game_dir` | string | The game folder it plays in, worked out from the above |
 | `installed` | boolean | Whether its version is installed |
 | `has_own_folder` | boolean | Whether `instances/<id>/game` exists, so deleting the instance deletes worlds |

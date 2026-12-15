@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "set"
+require_relative "bundled_java"
 require_relative "download_source"
 require_relative "downloader"
 require_relative "errors"
@@ -46,13 +47,14 @@ module MinePractice
     }.freeze
 
     def initialize(http: Http.new, env: ENV, platform: Platform.current, downloader: Downloader.new,
-                   game_runner: GameProcess, helper: nil)
+                   game_runner: GameProcess, helper: nil, bundled_java: :locate)
       @http = http
       @env = env
       @platform = platform
       @downloader = downloader
       @game_runner = game_runner
       @helper = helper || Helper.new(env: env)
+      @bundled_java = bundled_java == :locate ? BundledJava.locate(env) : bundled_java
       @lock = Mutex.new
       @running = Set.new
     end
@@ -212,7 +214,7 @@ module MinePractice
 
     def install(version_id, context, **options)
       Installer.new(layout: layout, http: http, platform: @platform,
-                    downloader: @downloader.with_source(settings.download_source))
+                    downloader: @downloader.with_source(settings.download_source), bundled_java: @bundled_java)
                .install(version_id, **options, progress: ->(**data) { context.progress(**data) })
     end
 

@@ -68,6 +68,7 @@ lib/minepractice/
   rules.rb                    the "rules" in version files (OS, architecture, features)
   asset_index.rb              game assets, including the old "virtual" layout
   java_runtime.rb             Mojang's Java runtimes, installed per version
+  bundled_java.rb             the Java 25 that comes with the packages, copied into the data dir
   downloader.rb               parallel downloads with checksums, retries and resume
   zip_reader.rb               minimal ZIP reader for native-library jars
   launch_command.rb           the Java command line that starts the game

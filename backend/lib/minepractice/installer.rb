@@ -4,6 +4,7 @@ require "fileutils"
 require "json"
 require "time"
 require_relative "asset_index"
+require_relative "bundled_java"
 require_relative "downloader"
 require_relative "errors"
 require_relative "http"
@@ -15,7 +16,8 @@ require_relative "zip_reader"
 
 module MinePractice
   # Makes a version ready to launch: its version file, client jar, libraries,
-  # natives, assets, log configuration and Java runtime. Running it again only
+  # natives, assets, log configuration and Java runtime (the bundled one when
+  # it's the version's Java, else Mojang's). Running it again only
   # fetches what's missing. Once a version is installed it can be launched
   # offline: the version file and Java runtime are reused when Mojang can't be
   # reached.
@@ -23,24 +25,29 @@ module MinePractice
     # Everything LaunchCommand needs about an installed version.
     Installed = Data.define(:details, :libraries, :asset_index, :java_path, :layout)
 
-    def initialize(layout:, http: Http.new, platform: Platform.current, downloader: Downloader.new)
+    # +bundled_java+: the BundledJava that comes with the launcher, or nil.
+    def initialize(layout:, http: Http.new, platform: Platform.current, downloader: Downloader.new,
+                   bundled_java: nil)
       @layout = layout
       @http = http
       @platform = platform
       @downloader = downloader
+      @bundled_java = bundled_java
     end
 
     # +progress+ is called with keyword arguments: always +stage+ ("version",
     # "java", "assets", "downloading", "natives", "done"), plus file and byte
     # counts while downloading. +game_dir+ is where very old versions get
     # their resources/ copied. With +java_path+, that Java is used and no
-    # Java runtime is downloaded.
+    # Java runtime is downloaded; so is the bundled Java, if it has the major
+    # version the version file asks for.
     def install(version_id, game_dir: @layout.game_dir, java_path: nil, progress: ->(**) {})
       progress.call(stage: "version")
       details = version_details(version_id)
 
       progress.call(stage: "java")
       java = JavaRuntime.new(layout: @layout, http: @http, platform: @platform)
+      java_path ||= bundled_java_path(details)
       runtime = java_path ? nil : java_plan(java, details.java[:component])
 
       progress.call(stage: "assets")
@@ -81,6 +88,16 @@ module MinePractice
 
       @downloader.fetch_all([Download.new(url: entry.url, path: path, sha1: entry.sha1)])
       VersionDetails.new(JSON.parse(File.read(path)))
+    end
+
+    # The bundled Java, copied into the data dir, if this version wants its
+    # major version; nil otherwise.
+    def bundled_java_path(details)
+      return nil unless @bundled_java && @bundled_java.major == details.java[:major]
+
+      @bundled_java.install(@layout, @platform)
+    rescue SystemCallError => e
+      raise Error, "could not set up the bundled Java (#{@bundled_java.description}): #{e.message}"
     end
 
     def java_plan(java, component)
