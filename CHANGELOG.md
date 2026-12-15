@@ -9,6 +9,26 @@ milestone; patch versions bring fixes and smaller additions
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-14
+
+Java comes in the box: current Minecraft starts the first time you press
+Play, without the launcher downloading a Java first.
+
+### Added
+
+- The packages bring Java 25 ([Eclipse Temurin](https://adoptium.net)), the
+  Java current Minecraft needs. Older versions still get Java 8, 17 or 21,
+  downloaded the first time you play them, and an instance can still use a
+  Java of your own (Advanced options).
+
+### Changed
+
+- The packages are bigger, because of Java: about 120 MB for the AppImage and
+  80 MB for the Windows installer. The first time current Minecraft starts,
+  the launcher copies its Java into its data folder (about 190 MB), so the game
+  keeps running when you close the launcher, and an update can replace the
+  launcher while you play.
+
 ## [0.2.3] - 2026-12-14
 
 ### Added
@@ -134,7 +154,8 @@ The first release: pick a version, press Play.
 - Chinese input methods may not show the text being typed in the Linux build.
 - The packages aren't code-signed, so Windows SmartScreen warns about them.
 
-[Unreleased]: https://github.com/Bill092738/MinePractice/compare/0.2.3...HEAD
+[Unreleased]: https://github.com/Bill092738/MinePractice/compare/0.3.0...HEAD
+[0.3.0]: https://github.com/Bill092738/MinePractice/compare/0.2.3...0.3.0
 [0.2.3]: https://github.com/Bill092738/MinePractice/compare/0.2.2...0.2.3
 [0.2.2]: https://github.com/Bill092738/MinePractice/compare/0.2.1...0.2.2
 [0.2.1]: https://github.com/Bill092738/MinePractice/compare/0.1.0...0.2.1
