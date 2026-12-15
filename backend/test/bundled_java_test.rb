@@ -95,8 +95,14 @@ class BundledJavaTest < Minitest::Test
     end
   end
 
+  # Linux's dynamic loader runs any program; a copy of it inside the old
+  # runtime stands in for a game still running on the old Java. (A copy of
+  # sleep doesn't work everywhere: some distributions' coreutils is one
+  # binary that picks the tool by its name, and exits for "java".)
+  LOADER = "/lib64/ld-linux-x86-64.so.2"
+
   def test_an_older_copy_in_use_is_kept
-    skip "needs /proc" unless File.directory?("/proc/self")
+    skip "needs /proc and #{LOADER}" unless File.directory?("/proc/self") && File.exist?(LOADER)
 
     Dir.mktmpdir do |dir|
       layout = MinePractice::Paths::Layout.new(root: File.join(dir, "data"))
@@ -104,9 +110,8 @@ class BundledJavaTest < Minitest::Test
         { "MINEPRACTICE_BUNDLED_JAVA" => FakeJavaHome.make(File.join(dir, "old"), version: "25.0.1", semantic: "25.0.1+8") }
       )
       old_java = old.install(layout, LINUX)
-      # A copy of /bin/sleep stands in for a game still running on the old Java.
-      FileUtils.cp("/bin/sleep", old_java)
-      pid = Process.spawn(old_java, "30")
+      FileUtils.cp(LOADER, old_java)
+      pid = Process.spawn(old_java, Gem.ruby, "-e", "sleep 30")
       begin
         sleep 0.1 until File.exist?("/proc/#{pid}/exe") && File.readlink("/proc/#{pid}/exe").start_with?(File.dirname(old_java))
         new = MinePractice::BundledJava.locate({ "MINEPRACTICE_BUNDLED_JAVA" => FakeJavaHome.make(File.join(dir, "new")) })
