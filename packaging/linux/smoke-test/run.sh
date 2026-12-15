@@ -31,6 +31,11 @@ features=$(echo '{"id":1,"method":"features.list"}' | LD_LIBRARY_PATH="$app/usr/
 grep -q '"available":true' <<<"$features" || fail "mp-helper is not available: $features"
 echo "mp-helper is available"
 
+# The bundled Java runs here. (The game this test plays, 1.8.9, uses Java 8;
+# current versions, which use the bundled one, can't start on this screen.)
+"$app/usr/share/minepractice/java/bin/java" -version 2>&1 | grep -q Temurin || fail "the bundled Java doesn't run"
+echo "bundled Java: $("$app/usr/share/minepractice/java/bin/java" -version 2>&1 | sed -n 2p)"
+
 "$app/AppRun" > /out/launcher.log 2>&1 &
 timeout 60 xdotool search --sync --onlyvisible --name '^MinePractice$' >/dev/null || fail "launcher window never appeared"
 sleep 10  # let the instances load

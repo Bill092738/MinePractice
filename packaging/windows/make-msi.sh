@@ -11,8 +11,10 @@
 #   backend\ruby\                                RubyInstaller's portable Ruby
 #   backend\helper\mp-helper.exe                 mp-helper, cross-compiled here with LDC
 #   backend\helper\vcruntime140.dll              the Visual C++ runtime mp-helper needs, app-local
+#   backend\java\                                Temurin, the Java runtime for current Minecraft
 set -euo pipefail
 source /src/packaging/ldc.sh
+source /src/packaging/temurin.sh
 
 RUBY_RELEASE=3.4.13-1
 RUBY_SHA256=228d698c2311dee6207017634faac64a07b7208cdc7a6a50972c4b19d9153a42
@@ -47,6 +49,9 @@ cp -r /src/backend/bin /src/backend/lib "$stage/backend/"
 7z x -y -o/tmp/ruby "$ruby_archive" >/dev/null
 mv /tmp/ruby/rubyinstaller-$RUBY_RELEASE-x64 "$stage/backend/ruby"
 rm -rf "$stage/backend/ruby/"{include,share}
+
+step "Adding Temurin ${TEMURIN_RELEASE#jdk-}"
+temurin_unpack windows "$stage/backend/java"
 
 step "Building mp-helper with LDC $LDC_VERSION (for Windows)"
 ldc_install windows
@@ -87,6 +92,8 @@ cp /src/vendor/perspex/licence.md "$licenses/Perspex.txt"
 cp /src/vendor/perspex/src/Perspex.ReactiveUI/src/COPYING "$licenses/ReactiveUI.txt"
 cp /src/vendor/sharpdx/LICENSE "$licenses/SharpDX.txt"
 cp "$ldc_dir/LICENSE" "$licenses/LDC.txt"
+mkdir -p "$licenses/Temurin"
+cp -r "$stage/backend/java/legal" "$stage/backend/java/NOTICE" "$licenses/Temurin/"
 ruby_tarball=/cache/ruby-${RUBY_RELEASE%-*}.tar.gz
 if [[ ! -f "$ruby_tarball" ]]; then
   echo "missing $ruby_tarball: run packaging/build-appimage.sh once first" >&2; exit 1

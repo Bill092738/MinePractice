@@ -9,8 +9,10 @@
 #   usr/lib/mono/                .NET class libraries and the GTK# assemblies
 #   usr/lib/*.so*                GTK 2, GTK#'s glue libraries and everything they need
 #   usr/lib/minepractice/        MinePractice.exe, Perspex, and backend/ (code, bundled Ruby, helper/mp-helper)
+#   usr/share/minepractice/java/ Temurin, the Java runtime for current Minecraft (AppRun points the backend at it)
 set -euo pipefail
 source /src/packaging/ldc.sh
+source /src/packaging/temurin.sh
 
 RUBY_VERSION=3.4.13
 RUBY_SHA256=d0d3bf3dd8c224a3c3b7ecd816a0f1b2cbcf4f87b5afcbdbe91d3fef177f351a
@@ -70,6 +72,13 @@ rm -rf "$app/usr/lib/minepractice/backend/ruby/"{include,share} \
        "$app/usr/lib/minepractice/backend/ruby/lib/"{pkgconfig,libruby-static.a}
 mkdir -p "$app/usr/lib/minepractice/backend/helper"
 cp /tmp/mp-helper/mp-helper "$app/usr/lib/minepractice/backend/helper/"
+
+# The Java runtime for current Minecraft. Not in usr/lib, where linuxdeploy
+# would try to bundle its libraries' dependencies and rewrite their paths:
+# it brings what it needs, and the game runs it with the system's libraries
+# (from a copy in the data dir; see bundled_java.rb).
+step "Adding Temurin ${TEMURIN_RELEASE#jdk-}"
+temurin_unpack linux "$app/usr/share/minepractice/java"
 
 # Mono: the runtime, the class libraries, the GTK# assemblies and the config
 # files. Ubuntu's Mono loads framework assemblies (System, System.Core, ...)
@@ -142,6 +151,8 @@ cp /src/THIRD-PARTY-NOTICES.md "$app/usr/share/doc/minepractice/"
 cp /src/packaging/licenses/*.txt "$licenses/"
 cp /src/vendor/perspex/licence.md "$licenses/Perspex.txt"
 cp "$ldc_dir/LICENSE" "$licenses/LDC.txt"
+mkdir -p "$licenses/Temurin"
+cp -rL "$app/usr/share/minepractice/java/legal" "$app/usr/share/minepractice/java/NOTICE" "$licenses/Temurin/"
 tar -xzf "$ruby_tarball" -C "$licenses/Ruby" --strip-components=1 \
   "ruby-$RUBY_VERSION/COPYING" "ruby-$RUBY_VERSION/BSDL" "ruby-$RUBY_VERSION/LEGAL"
 packages=$(
