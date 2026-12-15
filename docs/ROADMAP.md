@@ -20,11 +20,15 @@ finishes one or two milestones below and goes all the way to the packages:
 | 0.1 | M0 + M1: pick a version and play, offline. First AppImage; MSI experimental | Released |
 | 0.2 | M2: instances and settings. MSI still experimental | Released |
 | 0.2.2 | Side quest: 简体中文 UI | Released |
-| 0.2.3 | Side quest: More features menu, with server status (mp-helper, in D) | Next |
-| 0.3 | M3: LittleSkin accounts. MSI tested on Windows | |
-| 0.4 | M4: Fabric and Quilt, then NeoForge and Forge | |
-| 0.5 | M5: Modrinth mods and modpacks | |
-| later | M6 leftovers (bundled Java, CI), M7: Microsoft accounts | |
+| 0.2.3 | Side quest: More features menu, with server status (mp-helper, in D) | Released |
+| 0.3 | M6: Java 25 comes with the launcher, so current Minecraft needs no Java download | Next |
+| 0.4 | M3: LittleSkin accounts. MSI tested on Windows | |
+| 0.5 | M4: Fabric and Quilt, then NeoForge and Forge | |
+| 0.6 | M5: Modrinth mods and modpacks | |
+| later | M7: Microsoft accounts | |
+
+M6 was moved up to 0.3, before M3: the launcher's own page and README say it
+brings its own Java, and until 0.3 it downloaded even Java 25 on first play.
 
 Between milestones, patch releases (0.2.2, ...) ship fixes and side quests;
 see [RELEASING.md](RELEASING.md#versions). The order can change between
@@ -97,6 +101,34 @@ options dialog.
 **Done when:** two instances of different versions can be created, launched
 and deleted from the UI. ✔ (Checked on Linux in the smoke-test container.)
 
+## M6: Packaging ✅
+
+Done out of order, as 0.3: everything a first-time player needs is in the
+package.
+
+- [x] Bundle a Java 25 runtime (a JRE, not a full JDK) from Eclipse Temurin,
+      which may be redistributed, so current Minecraft starts on first launch
+      without downloading Java. Java 8, 17 and 21 still download on demand
+      (M1). The game runs a copy in the data dir, so it keeps running when the
+      launcher (and the AppImage's files) go away.
+- [x] Backend shipped with a bundled Ruby: built from source for the
+      AppImage, RubyInstaller's portable build for the MSI. (Tebako, which
+      makes a single binary but must build Ruby on each OS, stays an option.)
+- [x] Linux: AppImage containing Mono, GTK2, the UI and the backend, built on
+      Ubuntu 22.04 and smoke-tested in a clean Fedora (`packaging/test-appimage.sh`).
+- [x] Windows: port Perspex's Win32 and Direct2D backends to the SDK build.
+- [x] Windows: per-user MSI built with `wixl`. Installs without admin rights;
+      data in `%APPDATA%\.minepractice`. Experimental until tested on Windows
+      (M3).
+- [x] Third-party notices: `THIRD-PARTY-NOTICES.md` and the license texts of
+      everything bundled ship in both packages, Temurin's included.
+- [x] GitHub Actions: build, test and publish both packages on every tag
+      (`release.yml`, since 0.2).
+
+**Done when:** someone with nothing installed (no Java, Ruby, Mono or .NET
+SDK) can install and play current Minecraft without the launcher downloading
+a Java first.
+
 ## M3: LittleSkin and other skin servers
 
 Accounts with skins, without needing Microsoft or Mojang.
@@ -109,6 +141,8 @@ Accounts with skins, without needing Microsoft or Mojang.
       license before shipping.
 - [ ] LittleSkin as a built-in preset, plus any server by URL.
 - [ ] UI: account list, add/remove accounts, choose one per launch.
+- [ ] Windows: test the MSI and the Win32/Direct2D UI on Windows by hand, and
+      drop "experimental" (moved here from M6).
 
 **Done when:** a LittleSkin account can sign in and its skin shows in game.
 
@@ -127,29 +161,6 @@ Accounts with skins, without needing Microsoft or Mojang.
 - [ ] (Optional) CurseForge: needs an API key.
 
 **Done when:** a Modrinth modpack can be imported and launched.
-
-## M6: Packaging
-
-- [ ] Bundle a Java 25 runtime (a JRE, not a full JDK) from Eclipse Temurin,
-      which may be redistributed, so current Minecraft starts on first launch
-      without downloading Java. Java 8, 17 and 21 still download on demand
-      (M1).
-- [x] Backend shipped with a bundled Ruby: built from source for the
-      AppImage, RubyInstaller's portable build for the MSI. (Tebako, which
-      makes a single binary but must build Ruby on each OS, stays an option.)
-- [x] Linux: AppImage containing Mono, GTK2, the UI and the backend, built on
-      Ubuntu 22.04 and smoke-tested in a clean Fedora (`packaging/test-appimage.sh`).
-- [x] Windows: port Perspex's Win32 and Direct2D backends to the SDK build.
-- [ ] Windows: test them on Windows.
-- [x] Windows: per-user MSI built with `wixl`. Installs without admin rights;
-      data in `%APPDATA%\.minepractice`. Experimental until tested on Windows.
-- [x] Third-party notices: `THIRD-PARTY-NOTICES.md` and the license texts of
-      everything bundled ship in both packages. (Add Temurin's when Java is
-      bundled.)
-- [ ] GitHub Actions: build both packages on every tag.
-
-**Done when:** someone with nothing installed (no Java, Ruby, Mono or .NET
-SDK) can install and play.
 
 ## M7: Microsoft accounts
 
