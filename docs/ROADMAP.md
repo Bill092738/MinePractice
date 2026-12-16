@@ -22,7 +22,7 @@ finishes one or two milestones below and goes all the way to the packages:
 | 0.2.2 | Side quest: 简体中文 UI | Released |
 | 0.2.3 | Side quest: More features menu, with server status (mp-helper, in D) | Released |
 | 0.3 | M6: Java 25 comes with the launcher, so current Minecraft needs no Java download | Released |
-| 0.4 | M3: Optional Third party accounts. | Working |
+| 0.4 | M3: Optional Third party accounts. Signing in to LittleSkin with a password works; through the browser waits for LittleSkin's approval | Pending |
 | 0.5 | M4: Fabric and Quilt, then NeoForge and Forge | Working |
 | 0.6 | M5: Modrinth mods and modpacks | |
 | later | M7: Microsoft accounts | |
@@ -133,14 +133,24 @@ a Java first.
 
 Accounts with skins, without needing Microsoft or Mojang.
 
-- [ ] Yggdrasil login (the protocol LittleSkin and similar skin servers
+- [x] Yggdrasil login (the protocol LittleSkin and similar skin servers
       speak): sign in, pick a profile, refresh and sign out. The password is
       used once to sign in and never stored.
-- [ ] authlib-injector: download it (with a checksum check) and add it as a
-      Java agent at launch, so the game uses the skin server. Check its
-      license before shipping.
-- [ ] LittleSkin as a built-in preset, plus any server by URL.
-- [ ] UI: account list, add/remove accounts, choose one per launch.
+- [x] Signing in through the browser (Yggdrasil Connect, OAuth device
+      code), where the server offers it.
+- [ ] **Pending:** signing in to LittleSkin through the browser. The OAuth
+      app is registered (client id 1811, in `Yggdrasil::CLIENT_IDS`), but
+      LittleSkin still has to put it on its device code flow whitelist, which
+      is asked for by email, and later take it out of test mode. Until then
+      the launcher offers the password only there; the browser button turns on
+      by itself once LittleSkin allows it. Then test it for real.
+- [x] authlib-injector: download it (with a checksum check) and add it as a
+      Java agent at launch, so the game uses the skin server. License: AGPL
+      3.0 with an exception for loading it as a Java agent; it is downloaded,
+      not shipped.
+- [x] LittleSkin as a built-in preset, plus any server by URL.
+- [x] UI: account list, add/remove accounts, choose the one Play uses (in
+      More features, with skin faces from mp-helper).
 - [ ] Windows: test the MSI and the Win32/Direct2D UI on Windows by hand, and
       drop "experimental" (moved here from M6).
 

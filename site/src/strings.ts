@@ -36,10 +36,11 @@ export const chinese: Record<string, string> = {
   "features.servers.text": "看看多人游戏列表里的服务器在不在线、有多少玩家、今日消息是什么，也可以输入任意地址查询。",
   "features.languages.title": "English 和简体中文",
   "features.languages.text": "按角落里的“文”切换。启动器立即换成新语言，并且会记住。",
-  "features.offline.title": "离线游玩",
-  "features.offline.text": "用离线账户，取什么名字都行。已安装的版本没有网络也能启动。",
+  "features.accounts.title": "LittleSkin 或离线游玩",
+  "features.accounts.text":
+    "用密码登录 LittleSkin 或其他皮肤站，带着自己的皮肤玩；也可以离线玩，取什么名字都行。已安装的版本没有网络也能启动。LittleSkin 的浏览器登录正在与 LittleSkin 协调中。",
   "features.next.title": "接下来",
-  "features.next.text": "带皮肤的 LittleSkin 账户，然后是 Fabric、Quilt、NeoForge 和 Forge，以及 Modrinth 的模组和整合包。",
+  "features.next.text": "Fabric、Quilt、NeoForge 和 Forge，然后是 Modrinth 的模组和整合包。",
   "features.next.link": "查看路线图",
 
   "download.title": "下载",

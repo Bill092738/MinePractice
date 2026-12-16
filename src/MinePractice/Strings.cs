@@ -139,6 +139,49 @@ namespace MinePractice
         public abstract string ServerOnline(long online, long max, string version, long latencyMs);
         public abstract string ServerUnreachable(string detail);
 
+        // Accounts
+        public abstract string Account { get; }
+        public abstract string Accounts { get; }
+        public abstract string AccountsDescription { get; }
+        public abstract string AccountsHint { get; }
+        public abstract string Offline { get; }
+        public abstract string OfflineDetail(string name);
+        public abstract string SignedInAs(string server, string username);
+        public abstract string SignedInThroughBrowser(string server);
+        public abstract string PlaysNow { get; }
+        public abstract string Use { get; }
+        public abstract string Remove { get; }
+        public abstract string RemoveTitle(string name);
+        public abstract string RemoveMessage(string name, string server);
+        public abstract string CouldNotChangeAccount(string error);
+        public abstract string CheckingAccount { get; }
+        public abstract string GettingAuthlibInjector { get; }
+
+        // Adding an account
+        public abstract string AddAccount { get; }
+        public abstract string AddAccountHint { get; }
+        public abstract string SkinServer { get; }
+        public abstract string LittleSkinRecommended { get; }
+        public abstract string OtherSkinServer { get; }
+        public abstract string OtherSkinServerHint { get; }
+        public abstract string EmailOrPlayerName { get; }
+        public abstract string Password { get; }
+        public abstract string PasswordHint { get; }
+        public abstract string PickPlayer { get; }
+        public abstract string SignIn { get; }
+        public abstract string SignInInBrowser { get; }
+        public abstract string SigningIn { get; }
+        public abstract string Register { get; }
+        public abstract string CheckingSkinServer { get; }
+        public abstract string SkinServerFound(string name);
+        public abstract string BrowserSignInUnavailable { get; }
+        public abstract string EnterSkinServer { get; }
+        public abstract string EnterEmailAndPassword { get; }
+        public abstract string BrowserCodeHint { get; }
+        public abstract string OpenSignInPage { get; }
+        public abstract string OrOpenThisPage { get; }
+        public abstract string WaitingForBrowser(int minutes, int seconds);
+
         // Language
         public abstract string Language { get; }
         public abstract string LanguageHint { get; }
@@ -254,6 +297,47 @@ namespace MinePractice
         public override string ServerOnline(long online, long max, string version, long latencyMs) =>
             $"Online · {online}/{max} players · {version} · {latencyMs} ms";
         public override string ServerUnreachable(string detail) => $"Can't be reached: {detail}";
+
+        public override string Account => "Account";
+        public override string Accounts => "Accounts";
+        public override string AccountsDescription => "Sign in to LittleSkin or another skin server, to play with your skin and join servers that use it.";
+        public override string AccountsHint => "Choose the account Play uses. Offline works in singleplayer and on servers in offline mode. A skin-server account shows your skin, and lets you join servers that sign players in with that skin server.";
+        public override string Offline => "Offline";
+        public override string OfflineDetail(string name) => $"Plays as {name}, the player name on the main window. No skin.";
+        public override string SignedInAs(string server, string username) => $"{server} · {username}";
+        public override string SignedInThroughBrowser(string server) => $"{server} · signed in through the browser";
+        public override string PlaysNow => "Plays";
+        public override string Use => "Use";
+        public override string Remove => "Remove";
+        public override string RemoveTitle(string name) => $"Remove {name}?";
+        public override string RemoveMessage(string name, string server) => $"MinePractice signs {name} out of {server} and forgets it. Your account on {server} and your skin stay as they are, and you can sign in again at any time.";
+        public override string CouldNotChangeAccount(string error) => $"Could not change the accounts: {error}";
+        public override string CheckingAccount => "Checking your account…";
+        public override string GettingAuthlibInjector => "Getting authlib-injector, which skin servers need. This happens once…";
+
+        public override string AddAccount => "Add an account";
+        public override string AddAccountHint => "Sign in with your skin server account. No account yet? Press Register.";
+        public override string SkinServer => "Skin server";
+        public override string LittleSkinRecommended => "LittleSkin (recommended)";
+        public override string OtherSkinServer => "Another skin server (Yggdrasil), at this address:";
+        public override string OtherSkinServerHint => "For example skins.example.com. It must use HTTPS.";
+        public override string EmailOrPlayerName => "Email or player name";
+        public override string Password => "Password";
+        public override string PasswordHint => "Your password only goes to the skin server, to sign in. MinePractice never saves it.";
+        public override string PickPlayer => "This account has several players. Pick the one to play as, then press Sign in again.";
+        public override string SignIn => "Sign in";
+        public override string SignInInBrowser => "Sign in in the browser";
+        public override string SigningIn => "Signing in…";
+        public override string Register => "Register";
+        public override string CheckingSkinServer => "Checking the skin server…";
+        public override string SkinServerFound(string name) => $"{name} is ready. You can also sign in in the browser.";
+        public override string BrowserSignInUnavailable => "This skin server doesn't let MinePractice sign in through the browser yet. Sign in with your password.";
+        public override string EnterSkinServer => "Type the skin server's address first.";
+        public override string EnterEmailAndPassword => "Type your email or player name, and your password.";
+        public override string BrowserCodeHint => "Open the sign-in page, sign in there, enter this code and pick your player. Then come back here.";
+        public override string OpenSignInPage => "Open the sign-in page";
+        public override string OrOpenThisPage => "Or open this page yourself:";
+        public override string WaitingForBrowser(int minutes, int seconds) => $"Waiting for you to sign in. The code works for {minutes}:{seconds:00} more.";
 
         public override string Language => "Language";
         public override string LanguageHint => "Choose the language of the launcher.";
@@ -384,6 +468,47 @@ namespace MinePractice
             $"在线 · {max} 个玩家中的 {online} 个 · {version} · {latencyMs} 毫秒";
         public override string ServerUnreachable(string detail) => $"无法被到达（详细信息：{detail}）";
 
+        public override string Account => "账户";
+        public override string Accounts => "账户";
+        public override string AccountsDescription => "登录到 LittleSkin 或另一个皮肤服务器，以带着您的皮肤玩，并加入使用它的服务器。";
+        public override string AccountsHint => "选择启动游戏所使用的账户。离线在单人游戏中和处于离线模式的服务器上工作。皮肤服务器账户显示您的皮肤，并让您加入用该皮肤服务器为玩家登录的服务器。";
+        public override string Offline => "离线";
+        public override string OfflineDetail(string name) => $"作为 {name} 玩，也就是主窗口上的玩家名。没有皮肤。";
+        public override string SignedInAs(string server, string username) => $"{server} · {username}";
+        public override string SignedInThroughBrowser(string server) => $"{server} · 通过浏览器被登录";
+        public override string PlaysNow => "正在被用于游戏";
+        public override string Use => "使用";
+        public override string Remove => "移除";
+        public override string RemoveTitle(string name) => $"移除 {name}？";
+        public override string RemoveMessage(string name, string server) => $"MinePractice 将把 {name} 从 {server} 登出并忘记它。您在 {server} 上的账户和您的皮肤保持原样，并且您可以在任何时候再次登录。";
+        public override string CouldNotChangeAccount(string error) => $"我们无法更改账户：{error}";
+        public override string CheckingAccount => "正在检查您的账户…";
+        public override string GettingAuthlibInjector => "正在获取 authlib-injector，皮肤服务器需要它。这只发生一次… 请坐和放宽。";
+
+        public override string AddAccount => "添加一个账户";
+        public override string AddAccountHint => "用您的皮肤服务器账户登录。还没有账户？按压“注册”。";
+        public override string SkinServer => "皮肤服务器";
+        public override string LittleSkinRecommended => "LittleSkin（推荐的）";
+        public override string OtherSkinServer => "另一个皮肤服务器（Yggdrasil），在这个地址：";
+        public override string OtherSkinServerHint => "例如 skins.example.com。它必须使用 HTTPS。";
+        public override string EmailOrPlayerName => "电子邮件或玩家名";
+        public override string Password => "密码";
+        public override string PasswordHint => "您的密码只去往皮肤服务器，以登录。MinePractice 从不保存它。";
+        public override string PickPlayer => "这个账户拥有多个玩家。挑选要作为其玩的那一个，然后再次按压“登录”。";
+        public override string SignIn => "登录";
+        public override string SignInInBrowser => "在浏览器中登录";
+        public override string SigningIn => "正在登录… 请坐和放宽。";
+        public override string Register => "注册";
+        public override string CheckingSkinServer => "正在检查皮肤服务器…";
+        public override string SkinServerFound(string name) => $"{name} 已准备好。您也可以在浏览器中登录。";
+        public override string BrowserSignInUnavailable => "这个皮肤服务器还不让 MinePractice 通过浏览器登录。请用您的密码登录。";
+        public override string EnterSkinServer => "请首先键入皮肤服务器的地址。";
+        public override string EnterEmailAndPassword => "请键入您的电子邮件或玩家名，以及您的密码。";
+        public override string BrowserCodeHint => "打开登录页面，在那里登录，输入这个代码并挑选您的玩家。然后回到这里。";
+        public override string OpenSignInPage => "打开登录页面";
+        public override string OrOpenThisPage => "或者您自己打开这个页面：";
+        public override string WaitingForBrowser(int minutes, int seconds) => $"正在等待您登录。该代码还将工作 {minutes}:{seconds:00}。";
+
         public override string Language => "语言";
         public override string LanguageHint => "选择启动器的语言。";
         public override string Ok => "确定";
@@ -401,6 +526,9 @@ namespace MinePractice
                 "helper_unavailable" => "一个被需要的部件（mp-helper）不是可用的。",
                 "server_unreachable" => "我们无法到达该服务器。",
                 "bad_file" => "一个文件无法被读取。它可能是损坏的。",
+                "auth_failed" => "皮肤服务器拒绝了登录。",
+                "account_expired" => "您的登录已经过期。请在“更多功能”中的“账户”里再次登录。",
+                "cancelled" => "登录被取消了。",
                 BackendException.NotRunning => "后端没有在运行。",
                 _ => null,
             };

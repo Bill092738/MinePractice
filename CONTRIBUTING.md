@@ -44,7 +44,7 @@ UI (C#, Perspex) ──JSON lines──▶ backend (Ruby, `mp serve`) ──one 
 | Layer | Language | What belongs there |
 | --- | --- | --- |
 | **Backend** (`backend/`) | Ruby 3.4, standard library only | Everything the launcher *does*: Mojang's data, downloads, installing, Java, instances, settings, starting the game. Every feature the UI shows is a backend method first, and usually a `mp` command too |
-| **Helper** (`helpers/d/`) | D (LDC), Phobos only | Optional extras that suit a compiled language: binary file formats, raw network protocols, heavy number crunching. Today: the server list and Server List Ping |
+| **Helper** (`helpers/d/`) | D (LDC), Phobos only | Optional extras that suit a compiled language: binary file formats, raw network protocols, heavy number crunching. Today: the server list, Server List Ping and the faces of skins |
 | **UI** (`src/MinePractice/`) | C# on .NET Framework 4.8 / Mono | Showing things and asking the backend. No launcher logic |
 | **Protocol** (`docs/PROTOCOL.md`, `helpers/d/README.md`) | JSON lines | The contract between the three |
 

@@ -5,7 +5,8 @@ small native program in `helpers/d/`. It does work that suits a compiled
 language with a good standard library: binary file formats and raw network
 protocols. Today that is **server status**: reading the game's multiplayer
 server list (`servers.dat`, NBT) and asking servers for their status (Server
-List Ping), with SRV records.
+List Ping), with SRV records; and the **faces of skins** shown next to
+skin-server accounts (PNG in, PNG out).
 
 D stays in this role. The UI stays C#/Perspex and the backend stays Ruby;
 there are no plans to rewrite either in D or to add a native launcher stub.
@@ -28,8 +29,9 @@ UI (C#) ──JSON lines──▶ backend (Ruby, `mp serve`) ──one request�
 - **Optional.** If the helper is missing, can't start or has another
   version than the backend, the backend reports `helper_unavailable`. The
   "More features" menu asks `features.list` first and shows Server status
-  greyed out, with the reason. Nothing else in the launcher uses the helper,
-  so playing is never affected.
+  greyed out, with the reason. Accounts work without it: each account then
+  shows a lettered tile instead of its face. Nothing else in the launcher
+  uses the helper, so playing is never affected.
 - **Same version as everything else.** `helpers/d/source/minepractice/version_.d`
   holds the version; `packaging/version.sh` checks it against the backend's
   and the UI's, and the backend only uses a helper whose `ready` event
@@ -37,7 +39,8 @@ UI (C#) ──JSON lines──▶ backend (Ruby, `mp serve`) ──one request�
 
 The helper's protocol (methods, errors) is in
 [helpers/d/README.md](../helpers/d/README.md). What the UI sees is in
-[PROTOCOL.md](PROTOCOL.md): `features.list`, `servers.list`, `server.ping`.
+[PROTOCOL.md](PROTOCOL.md): `features.list`, `servers.list`, `server.ping`,
+`accounts.avatar`.
 
 ## Why D for this
 
@@ -70,6 +73,12 @@ The helper's protocol (methods, errors) is in
   (to each of the host's addresses in turn) and reading the answer.
 - **Servers older than Minecraft 1.7** answer a different, older ping and
   show as unreachable.
+- **Skins are untrusted too.** They come from skin servers on the internet.
+  The PNG reader (`png.d`, written for the helper: Phobos has none) handles
+  every kind of PNG, checks every chunk length and CRC, limits images to
+  2048 pixels a side, and stops inflating once it has the bytes the image
+  needs, so a "zip bomb" can't use up memory. The helper writes no files:
+  it returns the face as base64, and the backend saves it.
 
 ## Building, packaging and platforms
 

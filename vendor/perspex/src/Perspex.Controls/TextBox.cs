@@ -40,6 +40,11 @@ namespace Perspex.Controls
         public static readonly PerspexProperty<TextWrapping> TextWrappingProperty =
             TextBlock.TextWrappingProperty.AddOwner<TextBox>();
 
+        // MinePractice: a character shown instead of each character of the
+        // text, for passwords; '\0' shows the text (VENDOR.md, change 10).
+        public static readonly PerspexProperty<char> PasswordCharProperty =
+            PerspexProperty.Register<TextBox, char>("PasswordChar");
+
         private TextPresenter _presenter;
 
         static TextBox()
@@ -170,8 +175,20 @@ namespace Perspex.Controls
             }
         }
 
+        public char PasswordChar
+        {
+            get { return GetValue(PasswordCharProperty); }
+            set { SetValue(PasswordCharProperty, value); }
+        }
+
         private async void Copy()
         {
+            // MinePractice: a password isn't copied (VENDOR.md, change 10).
+            if (PasswordChar != '\0')
+            {
+                return;
+            }
+
             await ((IClipboard)Locator.Current.GetService(typeof(IClipboard)))
                 .SetTextAsync(GetSelection());
         }
@@ -363,7 +380,13 @@ namespace Perspex.Controls
             var text = Text ?? string.Empty;
             var caretIndex = CaretIndex;
 
-            if ((modifiers & ModifierKeys.Control) != 0)
+            if ((modifiers & ModifierKeys.Control) != 0 && PasswordChar != '\0')
+            {
+                // MinePractice: words in a password stay hidden; jump to
+                // its start or end instead (VENDOR.md, change 10).
+                count = count > 0 ? text.Length - caretIndex : -caretIndex;
+            }
+            else if ((modifiers & ModifierKeys.Control) != 0)
             {
                 if (count > 0)
                 {

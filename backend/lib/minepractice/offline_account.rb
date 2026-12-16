@@ -33,5 +33,22 @@ module MinePractice
     def access_token = "0"
 
     def user_type = "legacy"
+
+    def jvm_arguments = []
+  end
+
+  # A skin-server account as the game is started with it: authlib-injector
+  # as a Java agent, pointed at the server, with the server's metadata
+  # passed along so the game doesn't fetch it again.
+  SkinServerAccount = Data.define(:name, :uuid, :access_token, :jvm_arguments) do
+    def self.for(account, jar)
+      server = account.yggdrasil_server
+      new(name: account.profile_name, uuid: account.profile_id, access_token: account.access_token,
+          jvm_arguments: ["-javaagent:#{jar}=#{server.api_root}",
+                          "-Dauthlibinjector.yggdrasil.prefetched=#{server.prefetched}"])
+    end
+
+    # What authlib-injector's launcher specification asks for.
+    def user_type = "mojang"
   end
 end

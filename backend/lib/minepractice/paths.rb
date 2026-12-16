@@ -60,6 +60,14 @@ module MinePractice
       # An instance's own game folder, when it doesn't share game_dir.
       def instance_game_dir(id) = File.join(instance_dir(id), "game")
       def settings_file = File.join(root, "settings.json")
+      # Skin-server accounts, with their tokens.
+      def accounts_file = File.join(root, "accounts.json")
+      # Each account's skin, and the picture of its face made from it.
+      def skins = File.join(root, "skins")
+      def skin_file(account_id) = File.join(skins, "#{account_id}.png")
+      def face_file(account_id) = File.join(skins, "#{account_id}-face.png")
+      # authlib-injector, which points the game at a skin server.
+      def authlib_injector = File.join(root, "authlib-injector")
       def logs = File.join(root, "logs")
       # What the game of one instance printed in its last run.
       def game_log(instance_id) = File.join(logs, "#{instance_id}.log")

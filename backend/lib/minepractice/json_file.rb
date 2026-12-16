@@ -19,10 +19,18 @@ module MinePractice
       nil
     end
 
-    def write(path, data)
+    # Writes +data+ as JSON. With +private+, only the file's owner may read it
+    # (on systems with Unix permissions), for files that hold tokens.
+    def write(path, data, private: false)
+      write_file(path, JSON.pretty_generate(data), private: private)
+    end
+
+    # Writes +content+ to +path+ the same way, all at once: also used for the
+    # pictures the launcher saves.
+    def write_file(path, content, private: false)
       FileUtils.mkdir_p(File.dirname(path))
       tmp = "#{path}.#{Process.pid}.#{Thread.current.object_id}.tmp"
-      File.write(tmp, JSON.pretty_generate(data))
+      File.open(tmp, "wb", private ? 0o600 : 0o666) { |f| f.write(content) }
       File.rename(tmp, path)
     ensure
       FileUtils.rm_f(tmp) if tmp && File.exist?(tmp)

@@ -11,10 +11,10 @@ module MinePractice
     def code = "download_failed"
   end
 
-  # One file to fetch. +sha1+ and +size+ are optional, but every file from
-  # Mojang has both, and they are checked when present.
-  Download = Data.define(:url, :path, :sha1, :size) do
-    def initialize(url:, path:, sha1: nil, size: nil)
+  # One file to fetch. +sha1+, +sha256+ and +size+ are optional, but every
+  # file from Mojang has a SHA-1 and a size, and they are checked when present.
+  Download = Data.define(:url, :path, :sha1, :size, :sha256) do
+    def initialize(url:, path:, sha1: nil, size: nil, sha256: nil)
       super
     end
   end
@@ -139,13 +139,15 @@ module MinePractice
         File.delete(part)
         raise DownloadError, "expected #{download.size} bytes, got #{actual}"
       end
-      return unless download.sha1
+      { download.sha1 => Digest::SHA1, download.sha256 => Digest::SHA256 }.each do |expected, digest|
+        next unless expected
 
-      actual = Digest::SHA1.file(part).hexdigest
-      return if actual == download.sha1
+        actual = digest.file(part).hexdigest
+        next if actual == expected
 
-      File.delete(part)
-      raise DownloadError, "checksum mismatch (expected #{download.sha1}, got #{actual})"
+        File.delete(part)
+        raise DownloadError, "checksum mismatch (expected #{expected}, got #{actual})"
+      end
     end
 
     # Shared counters, updated from the worker threads.

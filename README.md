@@ -23,10 +23,11 @@ The name is *mine* (Minecraft, and "my own") + *practice*. It is also a
 learning project: the UI runs on an early version of the framework that later
 became Avalonia, which lives in this repository and gets fixed as needed.
 
-> **Status: early development.** Version 0.3 can download and start any
-> vanilla Minecraft version with an offline account, keeps several instances
-> side by side, and brings Java 25 for current Minecraft (older versions get
-> their Java downloaded by the launcher). LittleSkin accounts are next (0.4). See the [changelog](CHANGELOG.md) and the
+> **Status: early development.** Version 0.4 can download and start any
+> vanilla Minecraft version, offline or with a LittleSkin account, keeps
+> several instances side by side, and brings Java 25 for current Minecraft
+> (older versions get their Java downloaded by the launcher). Mod loaders are
+> next (0.5). See the [changelog](CHANGELOG.md) and the
 > [roadmap](docs/ROADMAP.md).
 
 ## Contents
@@ -48,7 +49,7 @@ Planned features. Checked ones work today.
 - [x] **Version list.** Every Minecraft release, snapshot and old beta/alpha, straight from Mojang.
 - [x] **No Java setup.** Java 25 is built in for current Minecraft. Older versions need Java 8, 17 or 21, and the launcher downloads the right one the first time you play them.
 - [x] **English and 简体中文.** Switch with the 文 button in the corner.
-- [ ] **Offline and LittleSkin accounts.** Play offline under any name, or sign in to [LittleSkin](https://littleskin.cn) (or another Yggdrasil-compatible skin server) for skins. Microsoft accounts come later.
+- [x] **Offline and LittleSkin accounts.** Play offline under any name, or sign in to [LittleSkin](https://littleskin.cn) (or another Yggdrasil-compatible skin server) for your skin, with [authlib-injector](https://github.com/yushijinhun/authlib-injector) downloaded the first time. In **More features**. Microsoft accounts come later.
 - [x] **Instances.** Each instance has its own version. They share your worlds, or get a game folder of their own for mods.
 - [x] **Server status.** See which of your multiplayer servers are online, with their players and message of the day, or check any address. In **More features**.
 - [x] **Reliable downloads.** Parallel downloads with checksum checks and resume, and an optional [BMCLAPI](https://bmclapidoc.bangbang93.com) mirror for faster downloads in mainland China.
@@ -99,14 +100,15 @@ somewhere else: see **Advanced options** in the launcher.
 
 The UI only displays things. The backend does the work, and it's also a
 command-line tool (`mp versions`, ...). The UI starts it as a child process.
-For server status the backend runs mp-helper, a small native program in D
-([D-HELPERS.md](docs/D-HELPERS.md)); without it, everything else still works.
+For server status and the faces of skins the backend runs mp-helper, a small
+native program in D ([D-HELPERS.md](docs/D-HELPERS.md)); without it,
+everything else still works.
 
 | Layer | Technology |
 | --- | --- |
 | UI | C# on .NET Framework 4.8 (Mono on Linux), [Perspex 0.1.0-alpha2](VENDOR.md) (vendored and patched) |
 | Backend | Ruby 3.4, standard library only |
-| Helper | D, built with [LDC](https://github.com/ldc-developers/ldc); standard library only. Server status |
+| Helper | D, built with [LDC](https://github.com/ldc-developers/ldc); standard library only. Server status, skin faces |
 | Protocol | JSON lines, documented in [PROTOCOL.md](docs/PROTOCOL.md) |
 | Java | A bundled Java 25 runtime ([Eclipse Temurin](https://adoptium.net)), plus Java 8/17/21 from Mojang, downloaded on demand |
 | Packaging | AppImage (built on Ubuntu 22.04) and a per-user MSI, each with a bundled Ruby; see [RELEASING.md](docs/RELEASING.md) |
@@ -131,7 +133,7 @@ and [CONTRIBUTING.md](CONTRIBUTING.md) for where each kind of change goes.
 │   ├── bin/mp             # Entry point
 │   ├── lib/minepractice/  # API, JSON-lines server, Mojang client, paths
 │   └── test/              # minitest suite (offline)
-├── helpers/d/             # mp-helper, the native helper in D (server list and status)
+├── helpers/d/             # mp-helper, the native helper in D (server list and status, skin faces)
 ├── site/                  # the landing page on GitHub Pages (TypeScript, Carbon)
 ├── src/MinePractice/      # C# UI: windows, backend client, models
 ├── docs/                  # Roadmap, protocol, build instructions
@@ -146,6 +148,7 @@ and [CONTRIBUTING.md](CONTRIBUTING.md) for where each kind of change goes.
 - **No macOS.** Perspex 0.1.0-alpha2 has no macOS backend.
 - **Windows is experimental.** The MSI is built on Linux and hasn't been tested on Windows yet.
 - **Chinese input** may not show the text being typed (preedit) in the GTK backend.
+- **LittleSkin: password only for now.** Signing in through the browser is built in, but waits for LittleSkin's approval.
 - **No Microsoft accounts yet.** They need an Azure app and Mojang's approval, so they come after offline and LittleSkin accounts.
 
 ## Documentation

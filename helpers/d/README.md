@@ -1,8 +1,8 @@
 # mp-helper
 
 A small native program, written in D, that the backend runs for server
-status: reading the game's multiplayer list (`servers.dat`) and pinging
-servers. Why and how it fits in: [docs/D-HELPERS.md](../../docs/D-HELPERS.md).
+status (reading the game's multiplayer list, `servers.dat`, and pinging
+servers) and for the faces of skins shown next to accounts. Why and how it fits in: [docs/D-HELPERS.md](../../docs/D-HELPERS.md).
 
 ## Building and testing
 
@@ -33,6 +33,8 @@ source/minepractice/
   srv.d                            SRV lookups (res_query / DnsQuery_W) and a DNS answer parser
   serverlist.d                     servers.dat
   nbt.d                            NBT reader
+  skin.d                           the face of a skin, with its hat layer
+  png.d                            PNG reader (every kind of PNG) and writer (RGBA)
   text.d                           modified UTF-8, chat components, § codes
   varint.d                         Minecraft VarInts
   errors.d                         error codes
@@ -85,6 +87,23 @@ and `motd` are plain text: chat components are flattened and § formatting
 codes removed; `motd` can have two lines. `protocol` is whatever the server
 says, which is often just the number it was asked with.
 
+### `skin.head`
+
+Params: `path` of a skin (a PNG file), `size` (optional, 8 to 512, default
+64). Returns the skin's face with its hat layer on top, as a `size`×`size`
+PNG, base64-encoded:
+
+```json
+{"png": "iVBORw0KGgo...", "width": 64, "height": 64}
+```
+
+Skins are 64×64, or 64×32 for skins from before Minecraft 1.8, or a multiple
+of either for HD skins (up to 1024 wide). Each skin pixel becomes a sharp
+square: there is no smoothing. As in the game, the face is always opaque, and
+the hat layer of a 64×32 skin is only drawn if part of it is see-through.
+Fails with `bad_file` if the file isn't a valid PNG or isn't shaped like a
+skin. The helper doesn't write any file: the backend saves the picture.
+
 ### Errors
 
 `{"id": ..., "error": {"code": ..., "message": ...}}`, with these codes:
@@ -96,5 +115,5 @@ says, which is often just the number it was asked with.
 | `unknown_method` | No such method |
 | `server_unreachable` | The server's name couldn't be found, it couldn't be connected to, or it closed the connection or timed out before answering |
 | `bad_response` | The server answered with something that isn't a status |
-| `bad_file` | A file couldn't be read or isn't valid NBT |
+| `bad_file` | A file couldn't be read, or isn't valid NBT or a valid skin |
 | `internal_error` | A bug in the helper; details on stderr |

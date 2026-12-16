@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require_relative "accounts_test"
 
 class CLITest < Minitest::Test
   def run_cli(*argv)
@@ -41,6 +42,51 @@ class CLITest < Minitest::Test
 
   def test_version
     assert_equal [0, "#{MinePractice::VERSION}\n", ""], run_cli("version")
+  end
+end
+
+class AccountsCliTest < Minitest::Test
+  def setup
+    profiles = [FakeSkinServer::STEVE, FakeSkinServer::ALEX]
+    @api = MinePractice::Api.new(http: FakeHttp.new(FakeSkinServer.responses(profiles: profiles)),
+                                 env: { "MINEPRACTICE_HOME" => temp_data_dir })
+  end
+
+  def run_cli(*argv, input: "")
+    out = StringIO.new
+    err = StringIO.new
+    status = MinePractice::CLI.new(api: @api, out: out, err: err, input: StringIO.new(input)).run(argv)
+    [status, out.string, err.string]
+  end
+
+  def test_add_use_and_remove
+    assert_match(/No accounts: playing offline/, run_cli("accounts")[1])
+
+    status, _, err = run_cli("accounts", "add", FakeSkinServer::API, "--user", "steve@example.com", input: "secret\n")
+    assert_equal 1, status
+    assert_match(/several players.*\n  Steve\n  Alex/m, err)
+
+    status, out, = run_cli("accounts", "add", FakeSkinServer::API, "--user", "steve@example.com", "--profile", "Alex",
+                           input: "secret\n")
+    assert_equal 0, status
+    assert_equal "Signed in as Alex on Example Skins; it plays from now on\n", out
+    assert_match(/^\* \h{16}\s+Alex\s+Example Skins$/, run_cli("accounts")[1])
+
+    assert_equal [0, "Playing offline\n", ""], run_cli("accounts", "use", "offline")
+    assert_equal [0, "Playing as Alex (Example Skins)\n", ""], run_cli("accounts", "use", "Alex")
+    assert_equal [0, "Signed out and removed Alex (Example Skins)\n", ""], run_cli("accounts", "remove", "Alex")
+  end
+
+  def test_a_wrong_password
+    status, _, err = run_cli("accounts", "add", FakeSkinServer::API, "--user", "steve@example.com", "--profile", "Alex",
+                             input: "nope\n")
+
+    assert_equal 1, status
+    assert_equal "mp: Wrong password.\n", err
+  end
+
+  def test_add_needs_a_user
+    assert_equal 2, run_cli("accounts", "add").first
   end
 end
 

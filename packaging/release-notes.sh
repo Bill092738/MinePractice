@@ -39,7 +39,7 @@ else
 fi
 
 cat <<EOF
-> **Early development.** MinePractice plays vanilla Minecraft with an offline account. See the [roadmap]($repo/blob/main/docs/ROADMAP.md) for what's next.
+> **Early development.** MinePractice plays vanilla Minecraft, offline or with a skin-server account such as LittleSkin. See the [roadmap]($repo/blob/main/docs/ROADMAP.md) for what's next.
 
 ## Download
 

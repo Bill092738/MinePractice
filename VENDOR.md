@@ -132,6 +132,17 @@ shows every change.
    address in Server status after the box had been cleared. `TextBox` now
    moves the caret and the selection back inside the text whenever it changes.
 
+10. **Text boxes can hide passwords.** Alpha2's `TextBox` had no
+    `PasswordChar`, so a password typed into the account dialog would have
+    been readable on screen. `src/Perspex.Controls/TextBox.cs` gains a
+    `PasswordChar` property (`'\0'`, the default, shows the text), passed to
+    `TextPresenter` by the default theme (`TextBoxStyle.cs`).
+    `src/Perspex.Controls/Presenters/TextPresenter.cs` lays out that
+    character once for each character of the text, so the caret, the
+    selection and clicks still land where they should. While it is set,
+    Ctrl+C copies nothing, and Ctrl+Left/Right jump to the start or end
+    rather than showing where the words are.
+
 ## `vendor/sharpdx/`: SharpDX
 
 The three DLLs Perspex's Direct2D backend needs, from SharpDX **2.6.3**

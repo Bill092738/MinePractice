@@ -18,6 +18,9 @@ bin/mp instances                     # list instances
 bin/mp settings set download_source bmclapi   # download from the BMCLAPI mirror
 bin/mp servers 1.21.4                # the servers in an instance's multiplayer list, with their status
 bin/mp ping mc.example.com           # one server's status
+bin/mp accounts add --user you@example.com   # sign in to LittleSkin (asks for the password)
+bin/mp accounts                      # skin-server accounts; * marks the one that plays
+bin/mp accounts use offline          # play offline again
 bin/mp paths                         # where the launcher keeps its data
 bin/mp serve                         # protocol mode (what the UI uses)
 ```
@@ -31,7 +34,8 @@ echo '{"id":1,"method":"versions.list","params":{"type":"release"}}' | bin/mp se
 Set `MINEPRACTICE_HOME` to keep data somewhere other than the default.
 
 `servers` and `ping` need mp-helper, the native helper in `../helpers/d`
-(build it with `dub build` there). See [../docs/D-HELPERS.md](../docs/D-HELPERS.md).
+(build it with `dub build` there), and so do the faces of accounts' skins.
+See [../docs/D-HELPERS.md](../docs/D-HELPERS.md).
 
 ## Developing
 
@@ -73,11 +77,15 @@ lib/minepractice/
   zip_reader.rb               minimal ZIP reader for native-library jars
   launch_command.rb           the Java command line that starts the game
   game_process.rb             runs the game, follows and parses its log
-  helper.rb                   runs mp-helper (server list and status), one request per run
-  offline_account.rb          offline players and their UUIDs
+  helper.rb                   runs mp-helper (server list and status, skin faces), one request per run
+  offline_account.rb          offline players and their UUIDs, and skin-server accounts as the game starts with them
+  yggdrasil.rb                skin servers: finding their API, signing in with a password or the browser
+  accounts.rb                 accounts.json: skin-server accounts, their tokens, the one that plays
+  authlib_injector.rb         downloads and checks authlib-injector, the Java agent for skin servers
+  browser.rb                  opens web pages in the player's browser
   platform.rb                 OS and CPU, in Mojang's terms
   maven.rb                    Maven coordinates to paths
-  http.rb                     small HTTP client (timeouts, redirects, JSON, downloads)
+  http.rb                     small HTTP client (timeouts, redirects, JSON, downloads, any request with fetch)
   paths.rb                    where data lives on each OS, and the folder layout
   errors.rb                   errors with stable codes for the protocol
 test/                         minitest suite

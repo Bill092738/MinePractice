@@ -6,6 +6,7 @@ require "json"
 require "minitest/autorun"
 require "stringio"
 require "tmpdir"
+require "zlib"
 require_relative "../lib/minepractice"
 
 FIXTURES = File.expand_path("fixtures", __dir__)
@@ -25,14 +26,45 @@ MACOS_ARM = MinePractice::Platform.new(os: "osx", arch: "arm64", os_version: "23
 # Stands in for MinePractice::Http so tests never touch the network. Responses
 # are keyed by URL: a Hash/Array is served as JSON, a String as a file body, an
 # Exception is raised. Thread-safe, so the downloader's workers can share it.
+#
+# #fetch (any method and status) also takes keys like "POST <url>", a
+# FakeHttp::Reply for other statuses and headers, and a Proc, called with
+# the request's JSON or form body, that returns any of these.
 class FakeHttp
+  Reply = Struct.new(:status, :body, :headers) do
+    def initialize(status, body = "", headers = {}) = super
+  end
+
   def initialize(responses = {})
     @responses = responses
     @requested = []
+    @sent = []
     @lock = Mutex.new
   end
 
   def requested = @lock.synchronize { @requested.dup }
+
+  # [method, url, body, headers] of every #fetch, in order.
+  def sent = @lock.synchronize { @sent.dup }
+
+  def fetch(url, method: :get, json: nil, form: nil, headers: {}, max_bytes: nil)
+    body = json || form
+    key = method == :get ? url : "#{method.to_s.upcase} #{url}"
+    @lock.synchronize { @sent << [method, url, body, headers] }
+    response = respond(key)
+    response = response.call(body) if response.is_a?(Proc)
+    raise response if response.is_a?(Exception)
+
+    reply = case response
+            when Reply then response
+            when String then Reply.new(200, response)
+            else Reply.new(200, JSON.generate(response))
+            end
+    text = reply.body.is_a?(String) ? reply.body : JSON.generate(reply.body)
+    raise MinePractice::BadResponseError, "too large" if max_bytes && text.bytesize > max_bytes
+
+    MinePractice::Http::Response.new(status: reply.status, headers: reply.headers, body: text)
+  end
 
   def get_json(url)
     response = respond(url)
@@ -69,6 +101,21 @@ end
 
 def make_downloader(http)
   MinePractice::Downloader.new(threads: 4, retries: 1, http_factory: -> { http })
+end
+
+# Writes PNG images, for skins. The block gives each pixel's [r, g, b, a].
+module TestPng
+  module_function
+
+  def rgba(width, height)
+    rows = (0...height).map { |y| "\x00".b + (0...width).map { |x| yield(x, y).pack("C4") }.join }
+    "\x89PNG\r\n\x1A\n".b + chunk("IHDR", [width, height, 8, 6, 0, 0, 0].pack("NNCCCCC")) +
+      chunk("IDAT", Zlib::Deflate.deflate(rows.join)) + chunk("IEND", "")
+  end
+
+  def chunk(type, data)
+    [data.bytesize].pack("N") + type.b + data.b + [Zlib.crc32(type + data)].pack("N")
+  end
 end
 
 # A data dir that's removed when the tests finish.

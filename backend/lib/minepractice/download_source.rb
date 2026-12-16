@@ -7,7 +7,7 @@ module MinePractice
   # mirror (https://bmclapidoc.bangbang93.com), which is much faster in
   # mainland China. The mirror serves the same files under the same paths, so
   # a source only rewrites URLs. Every file is still checked against Mojang's
-  # SHA-1, so a mirror can't hand out a wrong file.
+  # SHA-1 (or authlib-injector's SHA-256), so a mirror can't hand out a wrong file.
   class DownloadSource
     BMCLAPI_ROOT = "https://bmclapi2.bangbang93.com"
 
@@ -19,6 +19,7 @@ module MinePractice
       "https://launcher.mojang.com" => BMCLAPI_ROOT,
       "https://libraries.minecraft.net" => "#{BMCLAPI_ROOT}/maven",
       "https://resources.download.minecraft.net" => "#{BMCLAPI_ROOT}/assets",
+      "https://authlib-injector.yushi.moe" => "#{BMCLAPI_ROOT}/mirrors/authlib-injector",
     }.freeze
 
     attr_reader :name

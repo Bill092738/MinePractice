@@ -8,7 +8,9 @@ inside the AppImage on Linux.
 
 Minecraft itself is not part of these packages, and neither are Java 8, 17
 and 21, which older versions need: the launcher downloads them from Mojang when
-you play.
+you play. Nor is [authlib-injector](https://github.com/yushijinhun/authlib-injector)
+(AGPL 3.0 or later, with an exception for loading it as a Java agent), which
+the launcher downloads the first time a skin-server account plays.
 
 ## In both packages
 

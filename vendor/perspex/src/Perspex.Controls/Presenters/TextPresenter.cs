@@ -21,6 +21,9 @@ namespace Perspex.Controls.Presenters
         public static readonly PerspexProperty<int> SelectionEndProperty =
             TextBox.SelectionEndProperty.AddOwner<TextPresenter>();
 
+        public static readonly PerspexProperty<char> PasswordCharProperty =
+            TextBox.PasswordCharProperty.AddOwner<TextPresenter>();
+
         private readonly DispatcherTimer _caretTimer;
 
         private bool _caretBlink;
@@ -39,6 +42,9 @@ namespace Perspex.Controls.Presenters
             Observable.Merge(
                 GetObservable(SelectionStartProperty),
                 GetObservable(SelectionEndProperty))
+                .Subscribe(_ => InvalidateFormattedText());
+
+            GetObservable(PasswordCharProperty)
                 .Subscribe(_ => InvalidateFormattedText());
 
             GetObservable(CaretIndexProperty)
@@ -61,6 +67,12 @@ namespace Perspex.Controls.Presenters
         {
             get { return GetValue(SelectionEndProperty); }
             set { SetValue(SelectionEndProperty, value); }
+        }
+
+        public char PasswordChar
+        {
+            get { return GetValue(PasswordCharProperty); }
+            set { SetValue(PasswordCharProperty, value); }
         }
 
         public int GetCaretIndex(Point point)
@@ -139,7 +151,27 @@ namespace Perspex.Controls.Presenters
 
         protected override FormattedText CreateFormattedText(Size constraint)
         {
-            var result = base.CreateFormattedText(constraint);
+            // MinePractice: with a PasswordChar, lay out one of it for each
+            // character of the text, so caret and selection positions still
+            // match the text (VENDOR.md, change 10).
+            var passwordChar = PasswordChar;
+            FormattedText result;
+            if (passwordChar != '\0')
+            {
+                result = new FormattedText(
+                    new string(passwordChar, (Text ?? string.Empty).Length),
+                    FontFamily,
+                    FontSize,
+                    FontStyle,
+                    TextAlignment,
+                    FontWeight);
+                result.Constraint = constraint;
+            }
+            else
+            {
+                result = base.CreateFormattedText(constraint);
+            }
+
             var selectionStart = SelectionStart;
             var selectionEnd = SelectionEnd;
             var start = Math.Min(selectionStart, selectionEnd);
