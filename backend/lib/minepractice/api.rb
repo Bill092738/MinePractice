@@ -307,10 +307,20 @@ module MinePractice
                                      expires_in: code["expires_in"])
         tokens = wait_for_browser(connect, code, login)
         profile = connect.profile(tokens["id_token"])
-        account = new_account(server, "browser", nil, profile,
-                              access_token: tokens["access_token"], refresh_token: tokens["refresh_token"],
-                              expires_at: tokens["expires_at"], client_id: connect.client_id,
-                              issuer: connect.issuer, token_endpoint: connect.token_endpoint)
+        account = if connect.minecraft_token?
+                    minecraft = Yggdrasil::Client.new(@http, server.api_root).oauth_token(tokens["access_token"], profile["id"])
+                    unless minecraft["accessToken"].is_a?(String) && minecraft["clientToken"].is_a?(String)
+                      raise BadResponseError, "#{server.name} sent no Minecraft token"
+                    end
+
+                    new_account(server, "browser", nil, profile_of(minecraft["selectedProfile"]) || profile,
+                                access_token: minecraft["accessToken"], client_token: minecraft["clientToken"])
+                  else
+                    new_account(server, "browser", nil, profile,
+                                access_token: tokens["access_token"], refresh_token: tokens["refresh_token"],
+                                expires_at: tokens["expires_at"], client_id: connect.client_id,
+                                issuer: connect.issuer, token_endpoint: connect.token_endpoint)
+                  end
         { account: add_account(account) }
       ensure
         @lock.synchronize { @logins.delete(login) }
@@ -343,7 +353,7 @@ module MinePractice
     # like accounts.list.
     def accounts_remove(params, context)
       account = @lock.synchronize { accounts.remove(string_param(params, "id")) }
-      if account.method == "password" && account.client_token
+      if account.client_token
         Yggdrasil::Client.new(@http, account.server).invalidate(account.access_token, account.client_token)
       end
       dirs = layout
@@ -496,7 +506,9 @@ module MinePractice
     end
 
     def fresh(account)
-      updated = account.method == "browser" ? fresh_browser_sign_in(account) : fresh_password_sign_in(account)
+      # A Yggdrasil token (from a password, or LittleSkin's browser sign-in)
+      # has a client token; an OAuth token that plays itself doesn't.
+      updated = account.client_token ? fresh_yggdrasil_sign_in(account) : fresh_oauth_sign_in(account)
       metadata = begin
         response = @http.fetch(account.server)
         response.success? && response.json.is_a?(Hash) ? response.json : nil
@@ -513,7 +525,7 @@ module MinePractice
       updated
     end
 
-    def fresh_password_sign_in(account)
+    def fresh_yggdrasil_sign_in(account)
       client = Yggdrasil::Client.new(@http, account.server)
       return account if client.valid?(account.access_token, account.client_token)
 
@@ -528,7 +540,7 @@ module MinePractice
       account # offline: the saved sign-in still works in singleplayer
     end
 
-    def fresh_browser_sign_in(account)
+    def fresh_oauth_sign_in(account)
       return account if account.expires_at.is_a?(Integer) && account.expires_at > Time.now.to_i + TOKEN_MARGIN_SECONDS
       raise expired(account) unless account.refresh_token && account.client_id && account.token_endpoint
 

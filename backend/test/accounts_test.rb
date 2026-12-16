@@ -47,11 +47,14 @@ module FakeSkinServer
     ["{}", JSON.generate(payload), "sig"].map { |part| [part].pack("m0").tr("+/", "-_").delete("=") }.join(".")
   end
 
-  def connect_responses(shared_client_id: "mp-client", token: nil)
+  # +minecraft_token+: the server makes Minecraft tokens from OAuth tokens, as LittleSkin does.
+  def connect_responses(shared_client_id: "mp-client", token: nil, minecraft_token: false)
+    scopes = %w[openid offline_access Yggdrasil.PlayerProfiles.Select Yggdrasil.Server.Join]
+    scopes << "Yggdrasil.MinecraftToken.Create" if minecraft_token
     {
       OPENID => { "issuer" => ISSUER, "device_authorization_endpoint" => "#{ISSUER}/device",
                   "token_endpoint" => "#{ISSUER}/token", "shared_client_id" => shared_client_id,
-                  "scopes_supported" => %w[openid offline_access Yggdrasil.PlayerProfiles.Select Yggdrasil.Server.Join] }.compact,
+                  "scopes_supported" => scopes }.compact,
       "POST #{ISSUER}/device" => { "device_code" => "dev-1", "user_code" => "ABCD-1234",
                                    "verification_uri" => "#{ISSUER}/link", "expires_in" => 30, "interval" => 1 },
       "POST #{ISSUER}/token" => token,
@@ -251,6 +254,26 @@ class AccountsApiTest < Minitest::Test
     assert_equal "browser", account[:method]
     saved = JSON.parse(File.read(File.join(@dir, "accounts.json")))["accounts"].first
     assert_equal %w[oauth-1 refresh-1 mp-client], saved.values_at("access_token", "refresh_token", "client_id")
+  end
+
+  def test_browser_sign_in_with_a_minecraft_token
+    token = { "access_token" => "oauth-1", "expires_in" => 259_200, "id_token" => FakeSkinServer.id_token(FakeSkinServer::STEVE) }
+    minecraft = { "accessToken" => "mc-1", "clientToken" => "ct-1", "selectedProfile" => FakeSkinServer::STEVE }
+    responses = FakeSkinServer.responses(connect: true)
+                              .merge(FakeSkinServer.connect_responses(token: token, minecraft_token: true))
+                              .merge("POST #{FakeSkinServer::API}/authserver/oauth" => minecraft)
+    a = api(responses)
+    account = a.call("accounts.login_browser", { "server" => FakeSkinServer::API })[:account]
+
+    _, _, device = @http.sent.find { |_, url, _| url.end_with?("/device") }
+    assert_equal "openid Yggdrasil.PlayerProfiles.Select Yggdrasil.Server.Join Yggdrasil.MinecraftToken.Create", device[:scope]
+    _, _, body, headers = @http.sent.find { |_, url, _| url.end_with?("/authserver/oauth") }
+    assert_equal({ uuid: FakeSkinServer::STEVE["id"] }, body)
+    assert_equal({ "Authorization" => "Bearer oauth-1" }, headers)
+
+    assert_equal "browser", account[:method]
+    saved = JSON.parse(File.read(File.join(@dir, "accounts.json")))["accounts"].first
+    assert_equal ["mc-1", "ct-1", nil], saved.values_at("access_token", "client_token", "refresh_token")
   end
 
   def test_browser_sign_in_refused_or_expired

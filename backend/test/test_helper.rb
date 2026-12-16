@@ -44,14 +44,13 @@ class FakeHttp
 
   def requested = @lock.synchronize { @requested.dup }
 
-  # [method, url, body] of every #fetch, in order.
+  # [method, url, body, headers] of every #fetch, in order.
   def sent = @lock.synchronize { @sent.dup }
 
   def fetch(url, method: :get, json: nil, form: nil, headers: {}, max_bytes: nil)
-    _ = headers
     body = json || form
     key = method == :get ? url : "#{method.to_s.upcase} #{url}"
-    @lock.synchronize { @sent << [method, url, body] }
+    @lock.synchronize { @sent << [method, url, body, headers] }
     response = respond(key)
     response = response.call(body) if response.is_a?(Proc)
     raise response if response.is_a?(Exception)

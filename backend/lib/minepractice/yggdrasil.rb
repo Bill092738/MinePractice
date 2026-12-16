@@ -29,6 +29,11 @@ module MinePractice
   # Servers that support Yggdrasil Connect also let players sign in through
   # the browser (OAuth 2.0 device authorization with OpenID Connect):
   # https://github.com/yushijinhun/authlib-injector/issues/268
+  # LittleSkin implements it with one difference from the draft: the OAuth
+  # token is exchanged for an ordinary Yggdrasil token ("Minecraft token",
+  # scope Yggdrasil.MinecraftToken.Create), which is then refreshed like one
+  # from a password sign-in:
+  # https://manual.littlesk.in/advanced/oauth2/device-authorization-grant
   module Yggdrasil
     LITTLESKIN = "https://littleskin.cn/api/yggdrasil"
     PRESETS = { "littleskin" => LITTLESKIN }.freeze
@@ -37,6 +42,10 @@ module MinePractice
     # server's OpenID issuer. A server can also offer one client id to every
     # launcher (shared_client_id in its OpenID configuration); without
     # either, signing in through the browser isn't offered there.
+    #
+    # LittleSkin ("https://open.littleskin.cn") only lets apps on its device
+    # code flow whitelist use it. The client id isn't a secret (the device
+    # flow uses none); the app's client secret must never be put here.
     CLIENT_IDS = {}.freeze
 
     # authlib-injector's API Location Indication: any page of a skin server
@@ -140,17 +149,26 @@ module MinePractice
       # "availableProfiles" and maybe "selectedProfile". Raises AuthError for
       # a wrong password.
       def authenticate(username, password, client_token)
-        post("authserver/authenticate", agent: { name: "Minecraft", version: 1 }, username: username,
-                                        password: password, clientToken: client_token, requestUser: true)
+        post("authserver/authenticate", { agent: { name: "Minecraft", version: 1 }, username: username,
+                                          password: password, clientToken: client_token, requestUser: true })
       end
 
       # A new access token for the old one. With +profile+ ({"id", "name"}),
       # binds a token that has no profile yet to that one. Raises AuthError if
       # the token can't be refreshed.
+      #
+      # (Also refreshes the tokens #oauth_token makes.)
       def refresh(access_token, client_token, profile: nil)
         body = { accessToken: access_token, clientToken: client_token, requestUser: true }
         body[:selectedProfile] = profile if profile
         post("authserver/refresh", body)
+      end
+
+      # An ordinary Yggdrasil token for +uuid+, made from an OAuth access
+      # token with the scope Yggdrasil.MinecraftToken.Create (LittleSkin's
+      # authserver/oauth). Answers like #authenticate.
+      def oauth_token(oauth_access_token, uuid)
+        post("authserver/oauth", { uuid: uuid }, headers: { "Authorization" => "Bearer #{oauth_access_token}" })
       end
 
       def valid?(access_token, client_token)
@@ -199,8 +217,8 @@ module MinePractice
 
       def url(path) = "#{@api_root}/#{path}"
 
-      def post(path, body)
-        response = @http.fetch(url(path), method: :post, json: body)
+      def post(path, body, headers: {})
+        response = @http.fetch(url(path), method: :post, json: body, headers: headers)
         data = response.json
         return data if response.success? && data.is_a?(Hash)
         raise BadResponseError, "#{url(path)} did not return valid JSON" if response.success?
@@ -219,8 +237,13 @@ module MinePractice
     # page, signs in there, enters the code and picks a player. Meanwhile the
     # launcher asks the token endpoint whether that has happened.
     class Connect
-      SCOPE = "openid offline_access Yggdrasil.PlayerProfiles.Select Yggdrasil.Server.Join"
       REQUIRED_SCOPES = %w[openid Yggdrasil.PlayerProfiles.Select Yggdrasil.Server.Join].freeze
+      MINECRAFT_TOKEN_SCOPE = "Yggdrasil.MinecraftToken.Create"
+      # Asked for when the server makes Minecraft tokens (LittleSkin): the
+      # game then uses one of those, so no refresh token is needed.
+      MINECRAFT_TOKEN_SCOPES = [*REQUIRED_SCOPES, MINECRAFT_TOKEN_SCOPE].join(" ")
+      # Otherwise the OAuth access token itself plays, and is refreshed.
+      DRAFT_SCOPES = ["openid", "offline_access", *REQUIRED_SCOPES.drop(1)].join(" ")
       DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"
 
       attr_reader :issuer, :client_id, :token_endpoint
@@ -249,22 +272,28 @@ module MinePractice
                                   "the browser yet; sign in with your password instead"
         end
 
-        new(http, issuer: issuer, client_id: client_id, device_endpoint: device, token_endpoint: token)
+        new(http, issuer: issuer, client_id: client_id, device_endpoint: device, token_endpoint: token,
+                  minecraft_token: scopes.include?(MINECRAFT_TOKEN_SCOPE))
       end
 
-      def initialize(http, issuer:, client_id:, device_endpoint:, token_endpoint:)
+      def initialize(http, issuer:, client_id:, device_endpoint:, token_endpoint:, minecraft_token: false)
         @http = http
         @issuer = issuer
         @client_id = client_id
         @device_endpoint = device_endpoint
         @token_endpoint = token_endpoint
+        @minecraft_token = minecraft_token
       end
+
+      # Whether the OAuth token is exchanged for a Minecraft token (Client#oauth_token).
+      def minecraft_token? = @minecraft_token
 
       # Asks for a code to show. Returns "device_code", "user_code",
       # "verification_uri", "verification_uri_complete" (may be nil),
       # "expires_in" and "interval" (seconds).
       def start
-        response = @http.fetch(@device_endpoint, method: :post, form: { client_id: @client_id, scope: SCOPE })
+        scope = @minecraft_token ? MINECRAFT_TOKEN_SCOPES : DRAFT_SCOPES
+        response = @http.fetch(@device_endpoint, method: :post, form: { client_id: @client_id, scope: scope })
         data = response.json
         raise_oauth_error(response, data) unless response.success?
         unless data.is_a?(Hash) && %w[device_code user_code verification_uri].all? { |k| data[k].is_a?(String) }

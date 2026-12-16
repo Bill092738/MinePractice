@@ -348,7 +348,10 @@ supports [Yggdrasil Connect](https://github.com/yushijinhun/authlib-injector/iss
 `verification_uri_complete` (or `verification_uri`), for example with
 `browser.open`. The request then waits until the player has signed in there
 and returns `{"account": {...}}`, or fails with `auth_failed` (refused, or
-the code expired after `expires_in` seconds) or `cancelled`.
+the code expired after `expires_in` seconds) or `cancelled`. Where the server
+makes Minecraft tokens from OAuth tokens (LittleSkin's
+`Yggdrasil.MinecraftToken.Create`), the account then plays with one of those,
+which is refreshed like a password sign-in's.
 
 ### `accounts.cancel_login`
 

@@ -137,9 +137,9 @@ Accounts with skins, without needing Microsoft or Mojang.
       speak): sign in, pick a profile, refresh and sign out. The password is
       used once to sign in and never stored.
 - [x] Signing in through the browser (Yggdrasil Connect, OAuth device
-      code), where the server offers it. LittleSkin needs MinePractice to be
-      registered as an OAuth app first (`Yggdrasil::CLIENT_IDS`); until then
-      it offers the password only.
+      code), where the server offers it. On LittleSkin, MinePractice needs an
+      OAuth app on the device code flow whitelist, whose client id goes in
+      `Yggdrasil::CLIENT_IDS`; until then it offers the password only.
 - [x] authlib-injector: download it (with a checksum check) and add it as a
       Java agent at launch, so the game uses the skin server. License: AGPL
       3.0 with an exception for loading it as a Java agent; it is downloaded,
