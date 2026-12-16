@@ -21,9 +21,9 @@ finishes one or two milestones below and goes all the way to the packages:
 | 0.2 | M2: instances and settings. MSI still experimental | Released |
 | 0.2.2 | Side quest: 简体中文 UI | Released |
 | 0.2.3 | Side quest: More features menu, with server status (mp-helper, in D) | Released |
-| 0.3 | M6: Java 25 comes with the launcher, so current Minecraft needs no Java download | Next |
-| 0.4 | M3: LittleSkin accounts. MSI tested on Windows | |
-| 0.5 | M4: Fabric and Quilt, then NeoForge and Forge | |
+| 0.3 | M6: Java 25 comes with the launcher, so current Minecraft needs no Java download | Released |
+| 0.4 | M3: Optional Third party accounts. | Working |
+| 0.5 | M4: Fabric and Quilt, then NeoForge and Forge | Working |
 | 0.6 | M5: Modrinth mods and modpacks | |
 | later | M7: Microsoft accounts | |
 
