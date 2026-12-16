@@ -72,6 +72,9 @@ Steps 1 to 5 by hand are still the way to catch problems before tagging.
 Both packages carry everything they need: players install nothing else.
 Minecraft and its Java are downloaded by the launcher when needed.
 
+The containers' base images come from Docker Hub, or from Amazon's public copy
+of its official images when Docker Hub fails (`packaging/docker.sh`).
+
 ### Linux: AppImage
 
 `packaging/build-appimage.sh` builds the UI in Release mode, then assembles

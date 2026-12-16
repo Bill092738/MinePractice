@@ -8,6 +8,7 @@
 # .cache/packaging.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
+source "$root/packaging/docker.sh"
 version=$("$root/packaging/version.sh")
 echo "Building MinePractice $version MSI (experimental)"
 
@@ -16,7 +17,7 @@ rm -rf "$build"
 dotnet build -c Release -p:PerspexBackend=win32 -p:OutputPath="$build/" \
   "$root/src/MinePractice/MinePractice.csproj" -nologo -v q
 
-docker build -q -t minepractice-msi-builder "$root/packaging/windows" >/dev/null
+docker_build minepractice-msi-builder "$root/packaging/windows"
 
 mkdir -p "$root/dist"
 docker run --rm \

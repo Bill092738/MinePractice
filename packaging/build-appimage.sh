@@ -7,12 +7,13 @@
 # linuxdeploy) are cached in .cache/packaging.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
+source "$root/packaging/docker.sh"
 version=$("$root/packaging/version.sh")
 echo "Building MinePractice $version AppImage"
 
 dotnet build -c Release "$root/src/MinePractice/MinePractice.csproj" -nologo -v q
 
-docker build -q -t minepractice-appimage-builder "$root/packaging/linux" >/dev/null
+docker_build minepractice-appimage-builder "$root/packaging/linux"
 
 mkdir -p "$root/dist" "$root/.cache/packaging"
 docker run --rm \
