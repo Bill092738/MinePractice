@@ -3,7 +3,9 @@
 # Ubuntu 22.04 on purpose: an AppImage only runs on systems whose glibc is at
 # least as new as the one it was built against, so building on an older,
 # still-supported distro makes the AppImage run on more systems.
-FROM ubuntu:22.04
+# packaging/docker.sh picks the registry.
+ARG REGISTRY=docker.io/library
+FROM $REGISTRY/ubuntu:22.04
 
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \

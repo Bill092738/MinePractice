@@ -13,9 +13,10 @@ set -euo pipefail
 if [[ "${1-}" != --in-container ]]; then
   here=$(cd "$(dirname "$0")" && pwd)
   root=$(cd "$here/../.." && pwd)
+  source "$root/packaging/docker.sh"
   work=$(mktemp -d)
   trap 'rm -rf "$work"' EXIT
-  docker build -q -t minepractice-msi-builder "$root/packaging/windows" >/dev/null
+  docker_build minepractice-msi-builder "$root/packaging/windows"
   docker run --rm -u "$(id -u):$(id -g)" -v "$root:/src" -v "$work:/work" minepractice-msi-builder \
     bash /src/packaging/icons/make-icons.sh --in-container
   # The Windows icon. Windows picks a picture by its size and the screen's colours.

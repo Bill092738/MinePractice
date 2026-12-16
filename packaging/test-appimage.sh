@@ -10,13 +10,14 @@
 # are never touched. Screenshots and logs end up in dist/smoke-test/.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
+source "$root/packaging/docker.sh"
 version=$("$root/packaging/version.sh")
 appimage="$root/dist/MinePractice-$version-x86_64.AppImage"
 data="${MINEPRACTICE_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/minepractice}"
 out="$root/dist/smoke-test"
 [[ -f "$appimage" ]] || { echo "no $appimage; run packaging/build-appimage.sh first" >&2; exit 1; }
 
-docker build -q -t minepractice-smoke-test "$root/packaging/linux/smoke-test" >/dev/null
+docker_build minepractice-smoke-test "$root/packaging/linux/smoke-test"
 rm -rf "$out"; mkdir -p "$out" "$data"
 
 scratch=$(mktemp -d)
