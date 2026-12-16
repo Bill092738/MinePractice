@@ -1,7 +1,8 @@
 # Proposal: right-to-left languages (Hebrew, Arabic, …)
 
-Status: proposal only. Nothing here is implemented, and no release is
-committed to it. It exists so the idea can be picked up later without
+Status: the landing page has experimental Hebrew and Arabic, not yet
+checked by native speakers (see `site/README.md`). The launcher UI part is a
+proposal only: nothing is implemented, and no release is committed to it. It exists so the idea can be picked up later without
 re-deriving the analysis. Written 2026-12-16, against 0.4.0.
 
 ## Idea

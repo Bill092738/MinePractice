@@ -26,13 +26,21 @@
         <cds-header-nav-item href="https://github.com/Bill092738/MinePractice">GitHub</cds-header-nav-item>
       </cds-header-nav>
       <div class="cds--header__global">
-        <!-- The same boxed 文 as in the launcher's corner. -->
-        <cds-header-global-action id="language" aria-label="English / 简体中文" tooltip-text="English / 简体中文" tooltip-alignment="right">
-          <svg slot="icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+        <!-- The same boxed 文 as in the launcher's corner, with a list: each
+             language under its own name, so it can be found from any other. -->
+        <div class="language">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
             <rect x="1.5" y="1.5" width="17" height="17" fill="none" stroke-width="1" />
             <text x="10" y="14.6" text-anchor="middle" font-size="12.5">文</text>
           </svg>
-        </cds-header-global-action>
+          <select id="language" aria-label="Language" autocomplete="off">
+            <option value="en" lang="en">English</option>
+            <option value="zh-CN" lang="zh-CN">简体中文</option>
+            <option value="he" lang="he">עברית</option>
+            <option value="ar" lang="ar">العربية</option>
+          </select>
+          <svg class="language-arrow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 11 3 6 3.7 5.3 8 9.6 12.3 5.3 13 6z"/></svg>
+        </div>
       </div>
     </cds-header>
 
@@ -56,7 +64,7 @@
               </cds-button>
             </div>
             <p class="release-line">
-              <span data-i18n="hero.version">Version</span> {{release.version}} · <time datetime="{{release.date}}">{{release.date}}</time> ·
+              <span data-i18n="hero.version">Version</span> <span dir="ltr">{{release.version}}</span> · <time datetime="{{release.date}}" dir="ltr">{{release.date}}</time> ·
               <span data-i18n="hero.license">Free and open source (MIT)</span>
             </p>
           </div>
@@ -146,7 +154,7 @@
 
           <cds-tile class="platform cds--sm:col-span-4 cds--md:col-span-4 cds--lg:col-span-8" data-platform="linux">
             <h3>Linux <span class="platform-arch">x86-64</span></h3>
-            <p class="file-name"><code>{{release.appimage.name}}</code> · {{release.appimage.size}}</p>
+            <p class="file-name"><code dir="ltr">{{release.appimage.name}}</code> · <span dir="ltr">{{release.appimage.size}}</span></p>
             <ol class="steps">
               <li data-i18n="download.linux.step1">Download the AppImage.</li>
               <li data-i18n="download.linux.step2">Mark it executable: right-click, Properties, "Allow executing", or chmod +x.</li>
@@ -163,7 +171,7 @@
               Windows 10/11 <span class="platform-arch">x64</span>
               <cds-tag type="warm-gray" size="sm" data-i18n="download.experimental">Experimental</cds-tag>
             </h3>
-            <p class="file-name"><code>{{release.msi.name}}</code> · {{release.msi.size}}</p>
+            <p class="file-name"><code dir="ltr">{{release.msi.name}}</code> · <span dir="ltr">{{release.msi.size}}</span></p>
             <ol class="steps">
               <li data-i18n="download.windows.step1">Download the installer and double-click it. It installs for your user only, without admin rights.</li>
               <li data-i18n="download.windows.step2">If Windows says "Windows protected your PC", choose More info, then Run anyway: the installer isn't code-signed.</li>
@@ -193,6 +201,7 @@
     <footer class="footer">
       <div class="cds--css-grid">
         <div class="cds--sm:col-span-4 cds--md:col-span-8 cds--lg:col-span-16">
+          <p id="translation-note" hidden></p>
           <p data-i18n="footer.disclaimer">
             MinePractice is not an official Minecraft product and is not affiliated with Mojang or Microsoft.
           </p>

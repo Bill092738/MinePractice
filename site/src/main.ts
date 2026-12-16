@@ -13,20 +13,18 @@ import "@carbon/web-components/es/components/ui-shell/header.js";
 import "@carbon/web-components/es/components/ui-shell/header-name.js";
 import "@carbon/web-components/es/components/ui-shell/header-nav.js";
 import "@carbon/web-components/es/components/ui-shell/header-nav-item.js";
-import "@carbon/web-components/es/components/ui-shell/header-global-action.js";
 
-import { chinese, english, type Language } from "./strings.ts";
+import { english, experimentalNote, languages, rightToLeft, translations, type Language } from "./strings.ts";
 
 const storageKey = "minepractice-language";
 
 // The English text as written in index.html, kept so switching back works.
 const original = new Map<Element, string>();
+const originalTitle = document.title;
 
 function text(language: Language, key: string): string {
-  if (language === "zh-CN") {
-    return chinese[key] ?? english[key] ?? key;
-  }
-  return english[key] ?? key;
+  const translated = language === "en" ? undefined : translations[language][key];
+  return translated ?? english[key] ?? key;
 }
 
 /** Linux or Windows, judged from the browser; null for anything else (macOS, phones). */
@@ -44,16 +42,22 @@ function detectPlatform(): "linux" | "windows" | null {
   return null;
 }
 
+/** The page's language for a tag such as "he-IL" or "zh-TW"; English if it has none. */
+function matchLanguage(tag: string): Language {
+  const primary = (t: string) => t.toLowerCase().split("-")[0];
+  return languages.find((language) => primary(language) === primary(tag)) ?? "en";
+}
+
 /** ?lang=, then the visitor's earlier choice, then the browser's language. */
 function initialLanguage(): Language {
   const asked = new URLSearchParams(location.search).get("lang");
   const saved = localStorage.getItem(storageKey);
-  const wanted = asked ?? saved ?? navigator.language;
-  return wanted.toLowerCase().startsWith("zh") ? "zh-CN" : "en";
+  return matchLanguage(asked ?? saved ?? navigator.language);
 }
 
 function applyLanguage(language: Language): void {
   document.documentElement.lang = language;
+  document.documentElement.dir = rightToLeft.includes(language) ? "rtl" : "ltr";
   for (const element of document.querySelectorAll("[data-i18n]")) {
     if (!original.has(element)) {
       original.set(element, element.textContent ?? "");
@@ -67,10 +71,12 @@ function applyLanguage(language: Language): void {
     }
     image.alt = language === "en" ? original.get(image)! : text(language, image.dataset.i18nAlt!);
   }
-  document.title =
-    language === "en"
-      ? "MinePractice: a Minecraft launcher you can just open and play"
-      : "MinePractice：打开就能玩的 Minecraft 启动器";
+  document.title = language === "en" ? originalTitle : text(language, "page.title");
+  const note = document.querySelector<HTMLElement>("#translation-note");
+  if (note) {
+    note.textContent = experimentalNote[language] ?? "";
+    note.hidden = !note.textContent;
+  }
   showPrimaryDownload(language);
 }
 
@@ -93,6 +99,7 @@ function showPrimaryDownload(language: Language): void {
 }
 
 // During development, say which keys index.html uses that strings.ts lacks.
+// Chinese stands for all translations: tsc checks that they have the same keys.
 function checkStrings(): void {
   if (!import.meta.env.DEV) {
     return;
@@ -101,18 +108,35 @@ function checkStrings(): void {
     ...[...document.querySelectorAll("[data-i18n]")].map((e) => e.getAttribute("data-i18n")!),
     ...[...document.querySelectorAll<HTMLElement>("[data-i18n-alt]")].map((e) => e.dataset.i18nAlt!),
   ];
-  const missing = keys.filter((key) => !(key in chinese));
+  const missing = keys.filter((key) => !(key in translations["zh-CN"]));
   if (missing.length > 0) {
-    console.warn("strings.ts has no Chinese for:", missing);
+    console.warn("strings.ts has no translation for:", missing);
   }
 }
 
-let language = initialLanguage();
-applyLanguage(language);
-checkStrings();
+function setUpLanguageList(): void {
+  const list = document.querySelector<HTMLSelectElement>("#language");
+  if (!list) {
+    return;
+  }
+  const show = (language: Language) => {
+    applyLanguage(language);
+    list.value = language;
+    list.setAttribute("aria-label", text(language, "nav.language"));
+  };
+  show(initialLanguage());
+  list.addEventListener("change", () => {
+    const language = matchLanguage(list.value);
+    localStorage.setItem(storageKey, language);
+    // A ?lang= in the address would undo the choice on the next reload.
+    const address = new URL(location.href);
+    if (address.searchParams.has("lang")) {
+      address.searchParams.set("lang", language);
+      history.replaceState(null, "", address);
+    }
+    show(language);
+  });
+}
 
-document.querySelector("#language")?.addEventListener("click", () => {
-  language = language === "en" ? "zh-CN" : "en";
-  localStorage.setItem(storageKey, language);
-  applyLanguage(language);
-});
+setUpLanguageList();
+checkStrings();

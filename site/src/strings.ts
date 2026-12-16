@@ -1,12 +1,23 @@
-// The page's Chinese text. English is in index.html itself, so the page
-// reads fine without JavaScript and search engines see it. Each key matches
-// a data-i18n (text) or data-i18n-alt (image description) attribute there.
-// A key that index.html uses but this file lacks is reported in the browser
-// console during development (checkStrings() in main.ts).
+// The page's text in its other languages. English is in index.html itself, so
+// the page reads fine without JavaScript and search engines see it. Each key
+// matches a data-i18n (text) or data-i18n-alt (image description) attribute
+// there. A key that index.html uses but this file lacks is reported in the
+// browser console during development (checkStrings() in main.ts).
+//
+// English is the source: translate from index.html, not from another
+// translation. Hebrew and Arabic keep to the plain meaning of the English.
+// Their terms follow Minecraft's own language files and Prism Launcher's
+// translations (launcher, instance, snapshot, mod), so players know them.
 
-export type Language = "en" | "zh-CN";
+export const languages = ["en", "zh-CN", "he", "ar"] as const;
+export type Language = (typeof languages)[number];
 
-export const chinese: Record<string, string> = {
+/** Languages written right to left. */
+export const rightToLeft: readonly Language[] = ["he", "ar"];
+
+const chinese = {
+  "page.title": "MinePractice：打开就能玩的 Minecraft 启动器",
+  "nav.language": "语言",
   "nav.features": "功能",
   "nav.download": "下载",
 
@@ -68,8 +79,179 @@ export const chinese: Record<string, string> = {
   "footer.credit": "使用 Carbon Design System 构建。",
 };
 
+// Every translation has the same keys as the Chinese; tsc checks it.
+type Strings = Record<keyof typeof chinese, string>;
+
+// In right-to-left text, Latin names with only punctuation between them would run
+// left to right as one piece. A right-to-left mark after the punctuation keeps
+// them in reading order.
+const rlm = "\u200f";
+
+// A command keeps its own direction (or "+x" turns into "x+") and stays on one line.
+const chmod = "\u2066chmod\u00a0+x\u2069";
+
+// The hyphen between a Hebrew prefix and a Latin name is the non-breaking one
+// (U+2011), so the prefix isn't left behind at the end of a line.
+
+const hebrew: Strings = {
+  "page.title": "MinePractice: משגר ל‑Minecraft שפשוט פותחים ומשחקים",
+  "nav.language": "שפה",
+  "nav.features": "תכונות",
+  "nav.download": "הורדה",
+
+  "hero.eyebrow": "משגר ל‑Minecraft: Java Edition · עבור Linux ו‑Windows",
+  "hero.title": "משגר ל‑Minecraft שפשוט פותחים ומשחקים.",
+  "hero.lead":
+    `מורידים, פותחים, בוחרים גרסה ולוחצים על Play.${rlm} MinePractice מגיע עם Java משלו ומוריד בעצמו את גרסת Java המתאימה לגרסאות ישנות יותר, כך שאין צורך להתקין שום דבר נוסף.`,
+  "hero.download": "הורדה",
+  "hero.downloadLinux": "הורדה עבור Linux",
+  "hero.downloadWindows": "הורדה עבור Windows",
+  "hero.allDownloads": "כל ההורדות",
+  "hero.version": "גרסה",
+  "hero.license": "חינמי ובקוד פתוח (MIT)",
+  "hero.screenshot": "החלון של MinePractice: העותקים משמאל, שם השחקן והכפתור Play מימין.",
+
+  "features.title": "מה הוא עושה",
+  "features.java.title": "בלי להגדיר Java",
+  "features.java.text":
+    "Java 25, עבור הגרסה הנוכחית של Minecraft, כלולה במשגר. גרסאות ישנות יותר מקבלות את גרסת Java הדרושה להן (8, 17 או 21), שיורדת בפעם הראשונה שמשחקים בהן. אין חשיבות ל‑Java המותקנת במחשב, אם יש כזו.",
+  "features.versions.title": "כל הגרסאות",
+  "features.versions.text":
+    "כל הגרסאות הרשמיות, הסנאפשוטים וגרסאות הבטא והאלפא הישנות, ישירות מ‑Mojang. הרשימה פועלת גם ללא חיבור לאינטרנט.",
+  "features.instances.title": "עותקים",
+  "features.instances.text":
+    "אפשר להחזיק כמה גרסאות זו לצד זו. הן חולקות את העולמות שלכם, או מקבלות תיקיית משחק משלהן עבור מודים.",
+  "features.downloads.title": "הורדות אמינות",
+  "features.downloads.text":
+    "הורדות מקבילות עם בדיקת סכומי ביקורת והמשך הורדה שנקטעה, ואפשרות להשתמש באתר המראה BMCLAPI להורדות מהירות יותר בסין היבשתית.",
+  "features.servers.title": "מצב שרתים",
+  "features.servers.text":
+    "ראו אילו משרתי הרב-משתתפים שלכם מקוונים, עם השחקנים והודעת היום שלהם, או בדקו כל כתובת שתרצו.",
+  "features.languages.title": "אנגלית וסינית מפושטת",
+  "features.languages.text": "מחליפים שפה בכפתור 文 שבפינה. המשגר משתנה מיד וזוכר את הבחירה.",
+  "features.accounts.title": "LittleSkin או משחק לא מקוון",
+  "features.accounts.text":
+    "התחברו ל‑LittleSkin או לשרת סקינים אחר עם הסיסמה שלכם ושחקו עם הסקין שלכם, או שחקו במצב לא מקוון בכל שם שתבחרו. גרסאות מותקנות מופעלות גם ללא חיבור לאינטרנט. ההתחברות ל‑LittleSkin דרך הדפדפן נמצאת בתהליך תיאום מול LittleSkin.",
+  "features.next.title": "בהמשך",
+  "features.next.text": `Fabric,${rlm} Quilt,${rlm} NeoForge ו‑Forge,${rlm} ולאחר מכן מודים וערכות מודים מ‑Modrinth.`,
+  "features.next.link": "למפת הדרכים",
+
+  "download.title": "הורדה",
+  "download.lead":
+    "אין צורך להתקין שום דבר נוסף: החבילות כוללות את סביבות הריצה שלהן, והמשגר מוריד את Minecraft ואת גרסת Java המתאימה כשמשחקים.",
+  "download.linux.step1": "הורידו את קובץ ה‑AppImage.",
+  "download.linux.step2":
+    `סמנו אותו כקובץ שמותר להריץ: לחיצה ימנית, "מאפיינים", ואז אישור ההרצה כתוכנה, או הפקודה ${chmod}.`,
+  "download.linux.step3": "לחצו עליו לחיצה כפולה.",
+  "download.linux.button": "הורדה עבור Linux",
+  "download.experimental": "ניסיוני",
+  "download.windows.step1":
+    "הורידו את תוכנית ההתקנה ולחצו עליה לחיצה כפולה. ההתקנה היא עבור המשתמש שלכם בלבד, ללא הרשאות מנהל.",
+  "download.windows.step2":
+    "אם Windows מודיע שהוא הגן על המחשב (Windows protected your PC), בחרו \"מידע נוסף\" (More info) ולאחר מכן \"הפעל בכל זאת\" (Run anyway): תוכנית ההתקנה אינה חתומה דיגיטלית.",
+  "download.windows.step3": "הפעילו את MinePractice מתפריט \"התחל\".",
+  "download.windows.button": "הורדה עבור Windows",
+  "download.checksums": "אפשר לבדוק את הקובץ שהורדתם מול",
+  "download.checksumsEnd": ".",
+  "download.older": "גרסאות ישנות יותר והערות הגרסה נמצאות",
+  "download.releases": "בעמוד הגרסאות",
+  "download.olderEnd": ".",
+  "download.macos": "אין גרסה ל‑macOS: לספריית הממשק שבה MinePractice משתמש אין תמיכה ב‑macOS.",
+
+  "footer.disclaimer": "MinePractice אינו מוצר רשמי של Minecraft ואינו קשור ל‑Mojang או ל‑Microsoft.",
+  "footer.changelog": "יומן שינויים",
+  "footer.issues": "דיווח על בעיה",
+  "footer.license": "רישיון MIT",
+  "footer.credit": "נבנה באמצעות Carbon Design System.",
+};
+
+const arabic: Strings = {
+  "page.title": "MinePractice: مشغّل Minecraft تفتحه وتلعب مباشرة",
+  "nav.language": "اللغة",
+  "nav.features": "الميزات",
+  "nav.download": "التنزيل",
+
+  "hero.eyebrow": "مشغّل للعبة Minecraft: Java Edition · لنظامي Linux وWindows",
+  "hero.title": "مشغّل Minecraft تفتحه وتلعب مباشرة.",
+  "hero.lead":
+    "نزّله وافتحه واختر إصدارًا ثم اضغط على Play. يأتي MinePractice ومعه Java الخاصة به، ويجلب بنفسه إصدار Java المناسب لإصدارات اللعبة الأقدم، فلا حاجة إلى تثبيت أي شيء آخر.",
+  "hero.download": "تنزيل",
+  "hero.downloadLinux": "تنزيل لنظام Linux",
+  "hero.downloadWindows": "تنزيل لنظام Windows",
+  "hero.allDownloads": "كل التنزيلات",
+  "hero.version": "الإصدار",
+  "hero.license": "مجاني ومفتوح المصدر (MIT)",
+  "hero.screenshot": "نافذة MinePractice: النسخ على اليسار، واسم اللاعب وزر Play على اليمين.",
+
+  "features.title": "ماذا يفعل",
+  "features.java.title": "لا حاجة إلى إعداد Java",
+  "features.java.text":
+    "يأتي المشغّل ومعه Java 25 للإصدار الحالي من Minecraft. أما الإصدارات الأقدم فتحصل على ما تحتاج إليه من Java 8 أو 17 أو 21، ويُنزَّل عند لعبها أول مرة. أما Java المثبّتة على حاسوبك، إن وُجدت، فلا تؤثر في ذلك.",
+  "features.versions.title": "كل الإصدارات",
+  "features.versions.text":
+    "كل الإصدارات الرسمية واللقطات (Snapshots) وإصدارات بيتا وألفا القديمة، من Mojang مباشرة. وتظل القائمة تعمل دون اتصال بالإنترنت.",
+  "features.instances.title": "النسخ",
+  "features.instances.text":
+    "احتفظ بعدة إصدارات جنبًا إلى جنب. تتشارك هذه النسخ عوالمك، أو يكون لكل منها مجلد لعبة خاص بها من أجل المودات.",
+  "features.downloads.title": "تنزيلات موثوقة",
+  "features.downloads.text":
+    "تنزيلات متوازية مع التحقق من المجموع الاختباري واستئناف التنزيل، ومرآة BMCLAPI اختيارية لتنزيل أسرع في بر الصين الرئيسي.",
+  "features.servers.title": "حالة الخوادم",
+  "features.servers.text":
+    "اعرف أي خوادم اللعب الجماعي لديك متصل، مع لاعبيه ورسالة اليوم فيه، أو تحقق من أي عنوان.",
+  "features.languages.title": "الإنجليزية والصينية المبسطة",
+  "features.languages.text": "بدّل اللغة بالزر 文 في الزاوية. يتغيّر المشغّل فورًا ويتذكر اختيارك.",
+  "features.accounts.title": "LittleSkin أو اللعب دون اتصال",
+  "features.accounts.text":
+    "سجّل الدخول إلى LittleSkin أو خادم سكنات آخر بكلمة مرورك والعب بالسكن الخاص بك، أو العب دون اتصال بأي اسم. تعمل الإصدارات المثبّتة دون اتصال بالإنترنت. أما تسجيل الدخول إلى LittleSkin عبر المتصفح فيجري ترتيبه مع LittleSkin.",
+  "features.next.title": "ما التالي",
+  "features.next.text": "Fabric وQuilt وNeoForge وForge، ثم المودات وحزم المودات من Modrinth.",
+  "features.next.link": "اطّلع على خارطة الطريق",
+
+  "download.title": "التنزيل",
+  "download.lead":
+    "لا حاجة إلى تثبيت أي شيء آخر: تأتي الحزم ومعها بيئات التشغيل الخاصة بها، وينزّل المشغّل Minecraft وإصدار Java المناسب عندما تلعب.",
+  "download.linux.step1": "نزّل ملف AppImage.",
+  "download.linux.step2":
+    `اجعله قابلًا للتنفيذ: انقر بالزر الأيمن، ثم «الخصائص»، ثم اسمح بتنفيذه كبرنامج، أو استخدم الأمر ${chmod}.`,
+  "download.linux.step3": "انقر عليه نقرًا مزدوجًا.",
+  "download.linux.button": "تنزيل لنظام Linux",
+  "download.experimental": "تجريبي",
+  "download.windows.step1":
+    "نزّل برنامج التثبيت وانقر عليه نقرًا مزدوجًا. يُثبَّت لحساب المستخدم الخاص بك فقط، دون صلاحيات المسؤول.",
+  "download.windows.step2":
+    "إذا أبلغك Windows بأنه قام بحماية الكمبيوتر (Windows protected your PC)، فاختر «مزيد من المعلومات» (More info)، ثم «التشغيل على أي حال» (Run anyway): برنامج التثبيت غير موقّع رقميًا.",
+  "download.windows.step3": "شغّل MinePractice من قائمة «ابدأ».",
+  "download.windows.button": "تنزيل لنظام Windows",
+  "download.checksums": "تحقق من الملف الذي نزّلته بمقارنته بملف",
+  "download.checksumsEnd": ".",
+  "download.older": "الإصدارات الأقدم وملاحظات الإصدار موجودة في",
+  "download.releases": "صفحة الإصدارات",
+  "download.olderEnd": ".",
+  "download.macos": "لا يوجد إصدار لنظام macOS: إطار الواجهة الذي يستخدمه MinePractice لا يدعم macOS.",
+
+  "footer.disclaimer": "MinePractice ليس منتجًا رسميًا من Minecraft، ولا صلة له بشركتي Mojang وMicrosoft.",
+  "footer.changelog": "سجل التغييرات",
+  "footer.issues": "الإبلاغ عن مشكلة",
+  "footer.license": "رخصة MIT",
+  "footer.credit": "بُني باستخدام Carbon Design System.",
+};
+
+export const translations: Record<Exclude<Language, "en">, Record<string, string>> = {
+  "zh-CN": chinese,
+  he: hebrew,
+  ar: arabic,
+};
+
+/** Shown above the footer's disclaimer for translations no native speaker has checked yet. */
+export const experimentalNote: Partial<Record<Language, string>> = {
+  he: "התרגום לעברית ניסיוני. במקרה של אי-התאמה, הנוסח האנגלי הוא הקובע.",
+  ar: "الترجمة العربية تجريبية. عند وجود أي اختلاف، يُعتمد النص الإنجليزي.",
+};
+
 /** English for the texts main.ts sets that index.html doesn't contain. */
 export const english: Record<string, string> = {
+  "nav.language": "Language",
   "hero.downloadLinux": "Download for Linux",
   "hero.downloadWindows": "Download for Windows",
 };
