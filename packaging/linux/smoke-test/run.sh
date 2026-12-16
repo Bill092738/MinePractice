@@ -40,6 +40,7 @@ echo "bundled Java: $("$app/usr/share/minepractice/java/bin/java" -version 2>&1 
 timeout 60 xdotool search --sync --onlyvisible --name '^MinePractice$' >/dev/null || fail "launcher window never appeared"
 sleep 10  # let the instances load
 grep -qE 'Could not|Exception' /out/launcher.log && fail "launcher reported an error"
+grep -qE 'No logo|No window icon' /out/launcher.log && fail "the logo didn't load"
 shot 1-launcher
 
 # No window manager, so the window sits at 0,0. Play is at (796, 155) in it.
