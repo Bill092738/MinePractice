@@ -5,6 +5,7 @@ using Perspex.Input;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Reactive.Disposables;
@@ -24,6 +25,9 @@ namespace Perspex.Win32
 
         private static readonly IntPtr DefaultCursor = UnmanagedMethods.LoadCursor(
             IntPtr.Zero, new IntPtr((int)UnmanagedMethods.Cursor.IDC_ARROW));
+
+        // The program's own icon, large and small; zero if its exe has none.
+        private static readonly IntPtr[] ProgramIcon = LoadProgramIcon();
 
         private UnmanagedMethods.WndProc _wndProcDelegate;
 
@@ -400,6 +404,18 @@ namespace Perspex.Win32
             return UnmanagedMethods.DefWindowProc(hWnd, msg, wParam, lParam);
         }
 
+        private static IntPtr[] LoadProgramIcon()
+        {
+            var large = new IntPtr[1];
+            var small = new IntPtr[1];
+            using (var process = Process.GetCurrentProcess())
+            {
+                UnmanagedMethods.ExtractIconEx(process.MainModule.FileName, 0, large, small, 1);
+            }
+
+            return new[] { large[0], small[0] };
+        }
+
         private void CreateWindow()
         {
             // Ensure that the delegate doesn't get garbage collected by storing it as a field.
@@ -413,9 +429,11 @@ namespace Perspex.Win32
                 style = 0,
                 lpfnWndProc = _wndProcDelegate,
                 hInstance = Marshal.GetHINSTANCE(GetType().Module),
+                hIcon = ProgramIcon[0],
                 hCursor = DefaultCursor,
                 hbrBackground = (IntPtr)5,
                 lpszClassName = _className,
+                hIconSm = ProgramIcon[1],
             };
 
             ushort atom = UnmanagedMethods.RegisterClassEx(ref wndClassEx);

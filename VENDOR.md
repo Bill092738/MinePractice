@@ -143,6 +143,13 @@ shows every change.
     Ctrl+C copies nothing, and Ctrl+Left/Right jump to the start or end
     rather than showing where the words are.
 
+11. **Windows show the program's icon.** In
+    `src/Windows/Perspex.Win32/WindowImpl.cs`, the window class had no icon,
+    so on Windows every window would have shown the system's blank one. It
+    now uses the icon built into the running exe, as WPF does, through
+    `ExtractIconEx` (added to `Interop/UnmanagedMethods.cs`). On GTK nothing
+    changed in Perspex: the launcher sets GTK's default icon (`App.cs`).
+
 ## `vendor/sharpdx/`: SharpDX
 
 The three DLLs Perspex's Direct2D backend needs, from SharpDX **2.6.3**
