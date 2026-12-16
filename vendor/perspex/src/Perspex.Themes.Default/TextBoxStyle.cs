@@ -70,6 +70,7 @@ namespace Perspex.Themes.Default
                         [~TextPresenter.SelectionEndProperty] = control[~TextBox.SelectionEndProperty],
                         [~TextBlock.TextProperty] = control[~TextBox.TextProperty],
                         [~TextBlock.TextWrappingProperty] = control[~TextBox.TextWrappingProperty],
+                        [~TextPresenter.PasswordCharProperty] = control[~TextBox.PasswordCharProperty],
                     }
                 }
             };
