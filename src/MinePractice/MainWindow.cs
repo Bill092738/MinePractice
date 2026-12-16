@@ -15,8 +15,9 @@ using Perspex.Threading;
 namespace MinePractice
 {
     /// <summary>
-    /// The launcher's main window: instances on the left; player name, Play,
-    /// progress and the game's log on the right. Rarely needed options live in
+    /// The launcher's main window: instances on the left; the player name (or
+    /// the skin-server account chosen in More features), Play, progress and
+    /// the game's log on the right. Rarely needed options live in
     /// the Advanced options dialog, extras such as server status in the More
     /// features menu; the language button sits in the corner.
     /// The UI is built in code (XAML support was removed from the vendored
@@ -39,7 +40,9 @@ namespace MinePractice
         private Button _advanced = null!;
         private Button _moreFeatures = null!;
         private Button _language = null!;
+        private TextBlock _playerLabel = null!;
         private TextBox _playerName = null!;
+        private Grid _accountRow = null!;
         private Button _play = null!;
         private ProgressBar _progress = null!;
         private TextBlock _progressText = null!;
@@ -50,6 +53,7 @@ namespace MinePractice
         // are kept as functions of the language, so they come back translated.
         private List<InstanceInfo> _instanceList = new List<InstanceInfo>();
         private string _playerNameText = "Player";
+        private AccountInfo? _account;
         private double _progressValue;
         private Func<Strings, string> _progressMessage = s => s.PickInstanceThenPlay;
         private Func<Strings, string> _statusMessage = s => string.Empty;
@@ -107,6 +111,17 @@ namespace MinePractice
             _deleteInstance.Click += (sender, e) => DeleteInstance();
 
             _playerName = new TextBox { Text = _playerNameText, Margin = new Thickness(0, 4, 0, 12) };
+            _playerLabel = new TextBlock { Foreground = Ui.Muted };
+            // Alpha2's Grid can't have its columns replaced, so they are set once here.
+            _accountRow = new Grid
+            {
+                Margin = new Thickness(0, 4, 0, 12),
+                ColumnDefinitions = new ColumnDefinitions
+                {
+                    new ColumnDefinition(44, GridUnitType.Pixel),
+                    new ColumnDefinition(1, GridUnitType.Star),
+                },
+            };
 
             _play = Ui.Button(s.Play, "accent");
             _play.FontSize = 18;
@@ -179,8 +194,8 @@ namespace MinePractice
                 },
                 Children = new Controls
                 {
-                    new TextBlock { Text = s.PlayerName, Foreground = Ui.Muted },
-                    Ui.At(_playerName, 1),
+                    _playerLabel,
+                    Ui.At(new StackPanel { Children = new Controls { _playerName, _accountRow } }, 1),
                     Ui.At(_play, 2),
                     Ui.At(_progress, 3),
                     Ui.At(_progressText, 4),
@@ -236,6 +251,7 @@ namespace MinePractice
             };
 
             ShowInstances(selectedId);
+            ShowAccount();
 
             // Subscribing reports the current value at once, so the controls must exist by now.
             _instances.GetObservable(SelectingItemsControl.SelectedItemProperty).Subscribe(_ => OnInstanceSelected());
@@ -264,6 +280,40 @@ namespace MinePractice
                     new TextBlock { Text = details, Foreground = Ui.Muted, FontSize = 12 },
                 },
             };
+        }
+
+        // The offline name box, or the chosen skin-server account with its face.
+        private void ShowAccount()
+        {
+            var s = S;
+            var account = _account;
+            _playerLabel.Text = account == null ? s.PlayerName : s.Account;
+            _playerName.IsVisible = account == null;
+            _accountRow.IsVisible = account != null;
+            _accountRow.Children.Clear();
+            if (account == null)
+            {
+                return;
+            }
+
+            _accountRow.Children.Add(Ui.Avatar(account.Name, account.Avatar, 32));
+            _accountRow.Children.Add(Ui.At(new StackPanel
+            {
+                VerticalAlignment = VerticalAlignment.Center,
+                Children = new Controls
+                {
+                    new TextBlock { Text = account.Name, FontSize = 15 },
+                    new TextBlock { Text = account.ServerName, Foreground = Ui.Muted, FontSize = 12 },
+                },
+            }, 0, 1));
+        }
+
+        // Which account Play uses; shown without going online.
+        private async Task LoadAccount()
+        {
+            var list = await _backend!.RequestAsync("accounts.list");
+            _account = (list["accounts"] ?? new JArray()).Select(AccountInfo.FromJson).FirstOrDefault(a => a.IsSelected);
+            ShowAccount();
         }
 
         private void SetStatus(Func<Strings, string> message)
@@ -318,6 +368,7 @@ namespace MinePractice
                 var settings = await _backend!.RequestAsync("settings.get");
                 _playerNameText = (string?)settings["player_name"] ?? "Player";
                 _playerName.Text = _playerNameText;
+                await LoadAccount();
 
                 if (await LoadInstances() == 0)
                 {
@@ -454,6 +505,7 @@ namespace MinePractice
                 if (feature != null)
                 {
                     await feature.Open(_backend!, Selected);
+                    await LoadAccount(); // the account may have changed
                 }
             }
             catch (BackendException e)
@@ -501,13 +553,19 @@ namespace MinePractice
 
             try
             {
+                // The player name only counts offline; a skin-server account has its own.
                 var playerName = (_playerName.Text ?? string.Empty).Trim();
                 _playerNameText = playerName;
-                await _backend.RequestAsync("settings.set", new { player_name = playerName });
+                if (_account == null)
+                {
+                    await _backend.RequestAsync("settings.set", new { player_name = playerName });
+                }
 
                 var result = await _backend.RequestAsync(
                     "game.launch",
-                    new { instance = instance.Id, player_name = playerName },
+                    _account == null
+                        ? (object)new { instance = instance.Id, account = "offline", player_name = playerName }
+                        : new { instance = instance.Id, account = _account.Id },
                     new Progress<BackendEvent>(e => OnLaunchEvent(instance, e)));
 
                 var exitCode = (int?)result["exit_code"];
@@ -587,6 +645,8 @@ namespace MinePractice
                 "java" => s => s.CheckingJava,
                 "assets" => s => s.CheckingAssets,
                 "natives" => s => s.PreparingNatives,
+                "account" => s => s.CheckingAccount,
+                "authlib_injector" => s => s.GettingAuthlibInjector,
                 "starting" => s => s.StartingMinecraft,
                 _ => null,
             };

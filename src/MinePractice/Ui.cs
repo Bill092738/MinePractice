@@ -2,6 +2,7 @@ using Perspex;
 using Perspex.Controls;
 using Perspex.Controls.Primitives;
 using Perspex.Media;
+using Perspex.Media.Imaging;
 using Perspex.Styling;
 
 namespace MinePractice
@@ -126,6 +127,66 @@ namespace MinePractice
             Grid.SetRow(control, row);
             Grid.SetColumn(control, column);
             return control;
+        }
+
+        // Tile colours of the Windows 8 start screen, for stand-in pictures.
+        private static readonly string[] TileColors =
+        {
+            "#2d89ef", "#00a300", "#da532c", "#9f00a7", "#1e7145", "#b91d47", "#603cba", "#e3a21a",
+        };
+
+        /// <summary>
+        /// The picture of a player's face, <paramref name="size"/> pixels
+        /// square: the file at <paramref name="path"/>, or a Windows 8 style
+        /// tile with the name's first letter when there is no picture (the
+        /// default skin, no connection, or no mp-helper to draw it).
+        /// </summary>
+        public static Control Avatar(string name, string? path, double size)
+        {
+            if (path != null)
+            {
+                try
+                {
+                    return new Image
+                    {
+                        Source = new Bitmap(path),
+                        Width = size,
+                        Height = size,
+                        HorizontalAlignment = Perspex.Layout.HorizontalAlignment.Left,
+                        VerticalAlignment = Perspex.Layout.VerticalAlignment.Center,
+                    };
+                }
+                catch (System.Exception e)
+                {
+                    // A damaged or missing file: show the stand-in.
+                    System.Console.Error.WriteLine($"Could not show {path}: {e.Message}");
+                }
+            }
+
+            var letter = name.Length > 0 ? char.ToUpperInvariant(name[0]).ToString() : "?";
+            var hash = 0;
+            foreach (var c in name)
+            {
+                hash = unchecked((hash * 31) + c);
+            }
+
+            return new Border
+            {
+                Width = size,
+                Height = size,
+                HorizontalAlignment = Perspex.Layout.HorizontalAlignment.Left,
+                VerticalAlignment = Perspex.Layout.VerticalAlignment.Center,
+                Background = SolidColorBrush.Parse(TileColors[(hash & 0x7fffffff) % TileColors.Length]),
+                Child = new TextBlock
+                {
+                    Text = letter,
+                    FontSize = size * 0.5,
+                    FontWeight = FontWeight.Light,
+                    Foreground = White,
+                    TextAlignment = TextAlignment.Center,
+                    VerticalAlignment = Perspex.Layout.VerticalAlignment.Center,
+                },
+            };
         }
     }
 }

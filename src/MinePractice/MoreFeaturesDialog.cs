@@ -34,6 +34,11 @@ namespace MinePractice
                 s => s.ServerStatus,
                 s => s.ServerStatusDescription,
                 (backend, instance) => ServerStatusDialog.Run(backend, instance)),
+            new Feature(
+                "accounts",
+                s => s.Accounts,
+                s => s.AccountsDescription,
+                (backend, instance) => AccountsDialog.Run(backend)),
         };
 
         private MoreFeaturesDialog(IReadOnlyDictionary<string, JToken> availability)
