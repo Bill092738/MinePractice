@@ -133,14 +133,20 @@ a Java first.
 
 Accounts with skins, without needing Microsoft or Mojang.
 
-- [ ] Yggdrasil login (the protocol LittleSkin and similar skin servers
+- [x] Yggdrasil login (the protocol LittleSkin and similar skin servers
       speak): sign in, pick a profile, refresh and sign out. The password is
       used once to sign in and never stored.
-- [ ] authlib-injector: download it (with a checksum check) and add it as a
-      Java agent at launch, so the game uses the skin server. Check its
-      license before shipping.
-- [ ] LittleSkin as a built-in preset, plus any server by URL.
-- [ ] UI: account list, add/remove accounts, choose one per launch.
+- [x] Signing in through the browser (Yggdrasil Connect, OAuth device
+      code), where the server offers it. LittleSkin needs MinePractice to be
+      registered as an OAuth app first (`Yggdrasil::CLIENT_IDS`); until then
+      it offers the password only.
+- [x] authlib-injector: download it (with a checksum check) and add it as a
+      Java agent at launch, so the game uses the skin server. License: AGPL
+      3.0 with an exception for loading it as a Java agent; it is downloaded,
+      not shipped.
+- [x] LittleSkin as a built-in preset, plus any server by URL.
+- [x] UI: account list, add/remove accounts, choose the one Play uses (in
+      More features, with skin faces from mp-helper).
 - [ ] Windows: test the MSI and the Win32/Direct2D UI on Windows by hand, and
       drop "experimental" (moved here from M6).
 

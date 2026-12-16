@@ -9,7 +9,9 @@ when a change would break the other side. Version 2 (launcher 0.2) added
 instances and settings; `game.launch` now takes an instance instead of a
 version. Launcher 0.2.3 added `features.list`, `servers.list` and
 `server.ping`, and the error codes they use; a UI that doesn't know them
-isn't affected.
+isn't affected. Launcher 0.4 added skin-server accounts (the `accounts.*`
+methods, `browser.open`, the `device_code` event, the `account` parameter of
+`game.launch` and three error codes), all of them compatible additions.
 
 ## Messages
 
@@ -54,6 +56,7 @@ and sends events the whole time it runs.
 | `progress` | request | Varies by method. Always has `stage`. |
 | `started` | request | `game.launch`: the game is running. `pid`, `log_file`. |
 | `log` | request | `game.launch`: one log entry. `message`, and for the game's own log lines also `level`, `logger`, `thread` and `time` (ISO 8601, UTC). |
+| `device_code` | request | `accounts.login_browser`: the code to show. `login`, `user_code`, `verification_uri`, `verification_uri_complete` (or null), `expires_in` (seconds). |
 
 ## Error codes
 
@@ -70,7 +73,10 @@ and sends events the whole time it runs.
 | `instance_running` | The instance's game is running, so it can't be deleted or started again. |
 | `helper_unavailable` | mp-helper, which this needs, is missing, couldn't start or has another version. The message says which. |
 | `server_unreachable` | A Minecraft server couldn't be found or connected to, or didn't answer in time. |
-| `bad_file` | A file of the game (such as `servers.dat`) couldn't be read or is damaged. |
+| `bad_file` | A file of the game (such as `servers.dat`) couldn't be read or is damaged, or a skin isn't a valid skin. |
+| `auth_failed` | A skin server refused to sign in: a wrong password, a player who said no in the browser, or a code that expired. The message is the server's, when it gives one. |
+| `account_expired` | A saved sign-in no longer works; the player has to sign in again. |
+| `cancelled` | A sign-in waiting for the browser was cancelled (`accounts.cancel_login`). |
 | `internal_error` | A bug in the backend (or in mp-helper). Details are on its stderr. |
 
 The UI adds one code of its own, `backend_not_running`: the backend couldn't
@@ -204,11 +210,21 @@ Params:
 | Name | Type | Notes |
 | --- | --- | --- |
 | `instance` | string | Instance id (or name) |
-| `player_name` | string | Optional, defaults to the setting |
+| `account` | string or null | Optional: an account id, or `"offline"` (or null). Defaults to the selected account (`accounts.select`), which is offline unless one was chosen |
+| `player_name` | string | Optional, defaults to the setting. Only used offline |
 | `memory_mb` | integer | Optional, defaults to the setting |
 
-Installs the instance's version like `version.install` (same progress events;
-no Java is downloaded if the instance has a `java_path`), then sends
+With a skin-server account, it first sends `{"stage": "account"}` and checks
+the sign-in, refreshing it if needed (`account_expired` if that fails). It
+fetches the server's metadata again and gets authlib-injector: the first time
+(and when a new version is out) it sends `{"stage": "authlib_injector"}` and
+then `downloading` events, like `version.install`. Without a connection, the
+saved sign-in, metadata and authlib-injector are used. The game then starts
+with authlib-injector as a Java agent, the server's metadata prefetched, and
+the account's player name, UUID and access token.
+
+Then it installs the instance's version like `version.install` (same progress events;
+no Java is downloaded if the instance has a `java_path`), sends
 `{"stage": "starting"}`, starts the game and sends `started`. Then it sends a
 `log` event for every log entry until the game exits. The `jvm_args` setting
 goes on the Java command line after `-Xmx`.
@@ -227,14 +243,15 @@ Returns the features of the UI's "More features" menu that may not work
 everywhere, and whether they work here:
 
 ```json
-{"features": [{"id": "server_status", "available": false,
-               "reason": "mp-helper was not found"}]}
+{"features": [{"id": "server_status", "available": false, "reason": "mp-helper was not found"},
+              {"id": "skin_avatars", "available": false, "reason": "mp-helper was not found"}]}
 ```
 
 `server_status` needs mp-helper, the native helper the backend runs for
-`servers.list` and `server.ping` (see [D-HELPERS.md](D-HELPERS.md)). `reason`
-is null when the feature is available. A UI should treat a feature that isn't
-listed as available.
+`servers.list` and `server.ping` (see [D-HELPERS.md](D-HELPERS.md));
+`skin_avatars` needs it for `accounts.avatar`. Accounts themselves don't need
+it, so they aren't listed. `reason` is null when the feature is available. A
+UI should treat a feature that isn't listed as available.
 
 ### `servers.list`
 
@@ -266,3 +283,102 @@ Multiplayer screen does, following its SRV record as the game does. Returns:
 text without formatting codes; `motd` can have two lines. Fails with
 `server_unreachable`, `bad_response`, `invalid_request` (not an address) or
 `helper_unavailable`. Servers older than Minecraft 1.7 can't be asked.
+
+## Accounts
+
+Skin-server accounts: LittleSkin, or any server that speaks Yggdrasil as
+[authlib-injector](https://github.com/yushijinhun/authlib-injector) describes
+it. An account is one player on one server. Passwords are used to sign in and
+never kept; `accounts.json` in the data dir keeps the tokens (readable only by
+its owner on Linux). No method returns a token.
+
+An account, as these methods return it:
+
+| Name | Type | Notes |
+| --- | --- | --- |
+| `id` | string | Made from the server, `username` and `uuid` |
+| `name` | string | The player's name in the game |
+| `uuid` | string | The player's UUID, without dashes |
+| `server` | string | The server's API address |
+| `server_name` | string | The server's name, from its metadata |
+| `method` | string | `"password"` or `"browser"`: how the player signed in |
+| `username` | string or null | What the player signed in with (email or name); null for the browser |
+| `selected` | boolean | Whether Play uses it |
+| `avatar` | string or null | The picture of its face made last time (`accounts.avatar`), if any |
+| `added_at` | string | ISO 8601, UTC |
+
+### `accounts.list`
+
+Returns `{"selected": "<id>" or null, "accounts": [...]}`. `selected` null
+means offline.
+
+### `accounts.check_server`
+
+Params: `server`: `"littleskin"`, or an address (`skins.example.com`, the
+API's URL, or any page that points at it with authlib-injector's
+`X-Authlib-Injector-API-Location` header). `https://` may be left out; only
+HTTPS is used. Returns:
+
+```json
+{"server": "https://littleskin.cn/api/yggdrasil", "name": "LittleSkin",
+ "register_url": "https://littleskin.cn/auth/register",
+ "browser_login": false, "browser_reason": "MinePractice isn't registered with LittleSkin ..."}
+```
+
+Fails with `invalid_request` (not an HTTPS address), `http_error` or
+`bad_response` (no Yggdrasil API there).
+
+### `accounts.login`
+
+Params: `server` (as above), `username`, `password`, `profile` (optional, a
+player's id). Signs in with the password. Returns `{"account": {...}}`; the
+new account is now selected. If the account has several players and
+`profile` doesn't pick one, returns `{"profiles": [{"id": ..., "name": ...}]}`
+instead: call again with one of them. Signing in again to an account that is
+already there replaces its sign-in. Fails with `auth_failed`.
+
+### `accounts.login_browser`
+
+Params: `server`, and `login` (optional): a name for this sign-in, for
+`accounts.cancel_login`. Signs in through the browser, where the server
+supports [Yggdrasil Connect](https://github.com/yushijinhun/authlib-injector/issues/268)
+(OAuth 2.0 device authorization) and MinePractice has a client id there
+(`browser_login` in `accounts.check_server`; `unsupported` otherwise). Sends a
+`device_code` event: show `user_code` and let the player open
+`verification_uri_complete` (or `verification_uri`), for example with
+`browser.open`. The request then waits until the player has signed in there
+and returns `{"account": {...}}`, or fails with `auth_failed` (refused, or
+the code expired after `expires_in` seconds) or `cancelled`.
+
+### `accounts.cancel_login`
+
+Params: `login`. Stops that `accounts.login_browser`, which fails with
+`cancelled`. Returns `{"cancelled": true}`, or false if it wasn't waiting.
+
+### `accounts.select`
+
+Params: `id`: an account id, or `"offline"` or null to play offline. Returns
+the accounts, like `accounts.list`.
+
+### `accounts.remove`
+
+Params: `id`. Signs the account out at its server (if it can be reached) and
+forgets it, with its pictures. Returns the accounts, like `accounts.list`.
+
+### `accounts.avatar`
+
+Params: `id`, `cached` (optional, default false). Returns the picture of the
+account's face: `{"id": ..., "path": "/.../skins/<id>-face.png"}`, a 96×96
+PNG made from its skin by mp-helper. `path` is null if the player has the
+default skin. The skin must come from one of the server's skin domains
+(`bad_response` otherwise). Without a connection, the picture from last time
+is returned. With `cached: true`, only that one is, without going online.
+Fails with `helper_unavailable` without mp-helper; the UI then shows a
+stand-in, and nothing else is affected.
+
+### `browser.open`
+
+Params: `url`, an `http` or `https` address. Opens it in the player's
+browser (`xdg-open` on Linux, with the system's libraries rather than the
+AppImage's). Returns `{}`. Fails with `unsupported` if no browser can be
+started.

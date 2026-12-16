@@ -9,6 +9,27 @@ milestone; patch versions bring fixes and smaller additions
 
 ## [Unreleased]
 
+### Added
+
+- **Accounts**, in More features: sign in to [LittleSkin](https://littleskin.cn)
+  or another skin server (Yggdrasil) and play with your skin, on servers that
+  use that skin server too. Your password only goes to the skin server and is
+  never saved. Where a skin server offers it, you can sign in in the browser
+  with a code instead.
+- Each account shows the face of its skin. The main window shows the account
+  that plays in place of the player name. Offline play under any name is
+  still there, and is still what a new launcher uses.
+- The first time a skin-server account plays, the launcher downloads
+  [authlib-injector](https://github.com/yushijinhun/authlib-injector), which
+  connects the game to the skin server (from the BMCLAPI mirror if you chose
+  it). Without a connection, the account plays with what was saved last time.
+- `mp accounts`, `mp accounts add`, `mp accounts use`, `mp accounts remove`
+  and `mp launch --account` on the command line.
+
+### Fixed (in the bundled UI framework, Perspex 0.1.0-alpha2)
+
+- Text boxes can hide what is typed, so passwords show as dots.
+
 ## [0.3.0] - 2026-12-14
 
 Java comes in the box: current Minecraft starts the first time you press
