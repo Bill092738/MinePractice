@@ -81,6 +81,7 @@ private JSONValue dispatch(string method, JSONValue params)
 {
     import minepractice.serverlist : readServersMethod;
     import minepractice.serverping : serverPingMethod;
+    import minepractice.skin : skinHeadMethod;
 
     switch (method)
     {
@@ -90,6 +91,8 @@ private JSONValue dispatch(string method, JSONValue params)
         return readServersMethod(params);
     case "server.ping":
         return serverPingMethod(params);
+    case "skin.head":
+        return skinHeadMethod(params);
     default:
         throw new HelperException(ErrorCode.unknownMethod, "unknown method \"" ~ method ~ "\"");
     }
