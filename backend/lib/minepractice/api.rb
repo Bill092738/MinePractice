@@ -232,13 +232,16 @@ module MinePractice
     end
 
     # params: "server", a preset ("littleskin") or an address. Finds the
-    # server's API and says how players can sign in there.
+    # server's API and says how players can sign in there. Having a client id
+    # isn't enough for the browser: the server may not allow the app (yet), and
+    # only says so when asked for a code. So this asks for one, which then
+    # expires unused.
     def accounts_check_server(params, _context)
       server = Yggdrasil::Server.resolve(@http, string_param(params, "server"))
       reason = begin
-        Yggdrasil::Connect.for(@http, server)
+        Yggdrasil::Connect.for(@http, server).start
         nil
-      rescue UnsupportedError, HttpError, BadResponseError => e
+      rescue UnsupportedError, AuthError, HttpError, BadResponseError => e
         e.message
       end
       { server: server.api_root, name: server.name, register_url: server.register_url,

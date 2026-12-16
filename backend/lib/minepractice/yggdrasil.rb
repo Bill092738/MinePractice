@@ -43,10 +43,11 @@ module MinePractice
     # launcher (shared_client_id in its OpenID configuration); without
     # either, signing in through the browser isn't offered there.
     #
-    # LittleSkin ("https://open.littleskin.cn") only lets apps on its device
-    # code flow whitelist use it. The client id isn't a secret (the device
-    # flow uses none); the app's client secret must never be put here.
-    CLIENT_IDS = {}.freeze
+    # LittleSkin only lets apps on its device code flow whitelist use it. Until
+    # MinePractice is on it, Connect#start raises UnsupportedError and players
+    # are offered the password only. The client id isn't a secret (the device flow uses
+    # none); the app's client secret must never be put here.
+    CLIENT_IDS = { "https://open.littleskin.cn" => "1811" }.freeze
 
     # authlib-injector's API Location Indication: any page of a skin server
     # can point at its API with this header.
@@ -295,6 +296,11 @@ module MinePractice
         scope = @minecraft_token ? MINECRAFT_TOKEN_SCOPES : DRAFT_SCOPES
         response = @http.fetch(@device_endpoint, method: :post, form: { client_id: @client_id, scope: scope })
         data = response.json
+        if data.is_a?(Hash) && data["error"] == "invalid_client"
+          # LittleSkin: the app isn't (yet) on its device code flow whitelist.
+          raise UnsupportedError, "the skin server hasn't allowed MinePractice to sign in through the browser yet; " \
+                                  "sign in with your password instead"
+        end
         raise_oauth_error(response, data) unless response.success?
         unless data.is_a?(Hash) && %w[device_code user_code verification_uri].all? { |k| data[k].is_a?(String) }
           raise BadResponseError, "the skin server's sign-in code can't be read"

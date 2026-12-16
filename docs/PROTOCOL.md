@@ -322,8 +322,12 @@ HTTPS is used. Returns:
 ```json
 {"server": "https://littleskin.cn/api/yggdrasil", "name": "LittleSkin",
  "register_url": "https://littleskin.cn/auth/register",
- "browser_login": false, "browser_reason": "MinePractice isn't registered with LittleSkin ..."}
+ "browser_login": false, "browser_reason": "the skin server hasn't allowed MinePractice ..."}
 ```
+
+`browser_login` is true if the server gave a sign-in code when asked for one
+(that code is thrown away), so it turns true by itself once a server allows
+MinePractice. Otherwise `browser_reason` says why not.
 
 Fails with `invalid_request` (not an HTTPS address), `http_error` or
 `bad_response` (no Yggdrasil API there).
@@ -342,7 +346,7 @@ already there replaces its sign-in. Fails with `auth_failed`.
 Params: `server`, and `login` (optional): a name for this sign-in, for
 `accounts.cancel_login`. Signs in through the browser, where the server
 supports [Yggdrasil Connect](https://github.com/yushijinhun/authlib-injector/issues/268)
-(OAuth 2.0 device authorization) and MinePractice has a client id there
+(OAuth 2.0 device authorization) and allows MinePractice to use it
 (`browser_login` in `accounts.check_server`; `unsupported` otherwise). Sends a
 `device_code` event: show `user_code` and let the player open
 `verification_uri_complete` (or `verification_uri`), for example with

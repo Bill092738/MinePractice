@@ -23,11 +23,11 @@ The name is *mine* (Minecraft, and "my own") + *practice*. It is also a
 learning project: the UI runs on an early version of the framework that later
 became Avalonia, which lives in this repository and gets fixed as needed.
 
-> **Status: early development.** Version 0.3 can download and start any
-> vanilla Minecraft version with an offline account, keeps several instances
-> side by side, and brings Java 25 for current Minecraft (older versions get
-> their Java downloaded by the launcher). LittleSkin accounts are being made
-> for 0.4. See the [changelog](CHANGELOG.md) and the
+> **Status: early development.** Version 0.4 can download and start any
+> vanilla Minecraft version, offline or with a LittleSkin account, keeps
+> several instances side by side, and brings Java 25 for current Minecraft
+> (older versions get their Java downloaded by the launcher). Mod loaders are
+> next (0.5). See the [changelog](CHANGELOG.md) and the
 > [roadmap](docs/ROADMAP.md).
 
 ## Contents
@@ -148,6 +148,7 @@ and [CONTRIBUTING.md](CONTRIBUTING.md) for where each kind of change goes.
 - **No macOS.** Perspex 0.1.0-alpha2 has no macOS backend.
 - **Windows is experimental.** The MSI is built on Linux and hasn't been tested on Windows yet.
 - **Chinese input** may not show the text being typed (preedit) in the GTK backend.
+- **LittleSkin: password only for now.** Signing in through the browser is built in, but waits for LittleSkin's approval.
 - **No Microsoft accounts yet.** They need an Azure app and Mojang's approval, so they come after offline and LittleSkin accounts.
 
 ## Documentation

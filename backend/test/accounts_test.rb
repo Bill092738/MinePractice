@@ -288,6 +288,20 @@ class AccountsApiTest < Minitest::Test
     assert_match(/expired/, error.message)
   end
 
+  def test_an_app_the_server_hasnt_allowed
+    refused = FakeSkinServer.connect_responses.merge(
+      "POST #{FakeSkinServer::ISSUER}/device" => FakeHttp::Reply.new(400, { "error" => "invalid_client" })
+    )
+    a = api(FakeSkinServer.responses(connect: true).merge(refused))
+
+    info = a.call("accounts.check_server", { "server" => FakeSkinServer::API })
+    refute info[:browser_login]
+    assert_match(/hasn't allowed MinePractice/, info[:browser_reason])
+
+    error = assert_raises(MinePractice::UnsupportedError) { a.call("accounts.login_browser", { "server" => FakeSkinServer::API }) }
+    assert_match(/hasn't allowed MinePractice/, error.message)
+  end
+
   def test_an_id_token_for_another_app_is_refused
     token = { "access_token" => "x", "id_token" => FakeSkinServer.id_token(FakeSkinServer::STEVE, audience: "someone-else") }
     a = api(FakeSkinServer.responses(connect: true).merge(FakeSkinServer.connect_responses(token: token)))

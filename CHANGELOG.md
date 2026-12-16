@@ -9,13 +9,18 @@ milestone; patch versions bring fixes and smaller additions
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-15
+
+Play with your own skin: sign in to LittleSkin or another skin server.
+
 ### Added
 
 - **Accounts**, in More features: sign in to [LittleSkin](https://littleskin.cn)
   or another skin server (Yggdrasil) and play with your skin, on servers that
   use that skin server too. Your password only goes to the skin server and is
   never saved. Where a skin server offers it, you can sign in in the browser
-  with a code instead.
+  with a code instead. LittleSkin hasn't approved MinePractice for that yet,
+  so sign in with your password there for now.
 - Each account shows the face of its skin. The main window shows the account
   that plays in place of the player name. Offline play under any name is
   still there, and is still what a new launcher uses.
@@ -175,7 +180,8 @@ The first release: pick a version, press Play.
 - Chinese input methods may not show the text being typed in the Linux build.
 - The packages aren't code-signed, so Windows SmartScreen warns about them.
 
-[Unreleased]: https://github.com/Bill092738/MinePractice/compare/0.3.0...HEAD
+[Unreleased]: https://github.com/Bill092738/MinePractice/compare/0.4.0...HEAD
+[0.4.0]: https://github.com/Bill092738/MinePractice/compare/0.3.0...0.4.0
 [0.3.0]: https://github.com/Bill092738/MinePractice/compare/0.2.3...0.3.0
 [0.2.3]: https://github.com/Bill092738/MinePractice/compare/0.2.2...0.2.3
 [0.2.2]: https://github.com/Bill092738/MinePractice/compare/0.2.1...0.2.2

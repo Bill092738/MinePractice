@@ -22,7 +22,7 @@ finishes one or two milestones below and goes all the way to the packages:
 | 0.2.2 | Side quest: 简体中文 UI | Released |
 | 0.2.3 | Side quest: More features menu, with server status (mp-helper, in D) | Released |
 | 0.3 | M6: Java 25 comes with the launcher, so current Minecraft needs no Java download | Released |
-| 0.4 | M3: Optional Third party accounts. | Working |
+| 0.4 | M3: Optional Third party accounts. Signing in to LittleSkin with a password works; through the browser waits for LittleSkin's approval | Pending |
 | 0.5 | M4: Fabric and Quilt, then NeoForge and Forge | Working |
 | 0.6 | M5: Modrinth mods and modpacks | |
 | later | M7: Microsoft accounts | |
@@ -137,9 +137,13 @@ Accounts with skins, without needing Microsoft or Mojang.
       speak): sign in, pick a profile, refresh and sign out. The password is
       used once to sign in and never stored.
 - [x] Signing in through the browser (Yggdrasil Connect, OAuth device
-      code), where the server offers it. On LittleSkin, MinePractice needs an
-      OAuth app on the device code flow whitelist, whose client id goes in
-      `Yggdrasil::CLIENT_IDS`; until then it offers the password only.
+      code), where the server offers it.
+- [ ] **Pending:** signing in to LittleSkin through the browser. The OAuth
+      app is registered (client id 1811, in `Yggdrasil::CLIENT_IDS`), but
+      LittleSkin still has to put it on its device code flow whitelist, which
+      is asked for by email, and later take it out of test mode. Until then
+      the launcher offers the password only there; the browser button turns on
+      by itself once LittleSkin allows it. Then test it for real.
 - [x] authlib-injector: download it (with a checksum check) and add it as a
       Java agent at launch, so the game uses the skin server. License: AGPL
       3.0 with an exception for loading it as a Java agent; it is downloaded,
