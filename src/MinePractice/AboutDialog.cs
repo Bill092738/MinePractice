@@ -109,7 +109,7 @@ namespace MinePractice
             };
         }
 
-        /// <summary>The launcher's version, such as "0.4.1".</summary>
+        /// <summary>The launcher's version, such as "0.4.2".</summary>
         private static string Version => typeof(AboutDialog).Assembly.GetName().Version.ToString(3);
 
         /// <summary>Completes when the dialog is closed.</summary>

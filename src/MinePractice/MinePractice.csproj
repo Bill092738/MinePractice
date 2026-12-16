@@ -4,7 +4,7 @@
     <OutputType>WinExe</OutputType>
     <RootNamespace>MinePractice</RootNamespace>
     <AssemblyName>MinePractice</AssemblyName>
-    <Version>0.4.1</Version>
+    <Version>0.4.2</Version>
     <!-- The exe's icon, which its windows use too. Made by packaging/icons/make-icons.sh. -->
     <ApplicationIcon>..\..\packaging\icons\minepractice.ico</ApplicationIcon>
   </PropertyGroup>

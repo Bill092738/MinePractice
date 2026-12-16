@@ -23,7 +23,7 @@ finishes one or two milestones below and goes all the way to the packages:
 | 0.2.3 | Side quest: More features menu, with server status (mp-helper, in D) | Released |
 | 0.3 | M6: Java 25 comes with the launcher, so current Minecraft needs no Java download | Released |
 | 0.4 | M3: Optional Third party accounts. Signing in to LittleSkin with a password works; through the browser waits for LittleSkin's approval | Pending |
-| 0.4.1 | Side quest: new logo, and About MinePractice in Advanced options | Working |
+| 0.4.2 | Side quest: new logo, and About MinePractice in Advanced options | Released |
 | 0.5 | M4: Fabric and Quilt, then NeoForge and Forge | Working |
 | 0.6 | M5: Modrinth mods and modpacks | |
 | later | M7: Microsoft accounts | |
