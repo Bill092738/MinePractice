@@ -35,7 +35,7 @@ told to anyway.
 | --- | --- |
 | `index.html` | The page, in English. `{{release.*}}` placeholders are filled in when building |
 | `src/main.ts` | Loads the Carbon components the page uses, switches the language, picks the download for the visitor's system |
-| `src/strings.ts` | The Chinese text, by the `data-i18n` keys in `index.html` |
+| `src/strings.ts` | The Chinese, Hebrew and Arabic text, by the `data-i18n` keys in `index.html` |
 | `src/styles.scss` | Carbon's global styles and theme, and the page's layout |
 | `scripts/release-info.ts` | Asks GitHub for the latest release, writes `src/generated/release.json` |
 | `vite.config.ts` | Puts `release.json` into `index.html` |
@@ -51,9 +51,18 @@ told to anyway.
   `site/` on main deploys it too, and it can be started by hand (Actions,
   Pages, Run workflow). Pull requests that touch `site/` only build it.
 - **Languages.** English is in `index.html`, so the page reads fine without
-  JavaScript. `main.ts` switches to 简体中文 for `?lang=zh-CN`, for the
-  visitor's earlier choice (the 文 button), or for a Chinese browser. In
-  `npm run dev`, the browser console lists keys `strings.ts` is missing.
+  JavaScript, and it's the source the other languages are translated from.
+  `main.ts` switches to 简体中文, עברית or العربية for `?lang=zh-CN`, `?lang=he`
+  or `?lang=ar`, for the visitor's earlier choice (the list in the header), or
+  for the browser's language. `tsc` fails if a translation lacks a key another
+  one has; in `npm run dev`, the browser console lists keys of `index.html`
+  that `strings.ts` is missing.
+- **Hebrew and Arabic are experimental.** No native speaker has checked them
+  yet; a line in the footer says so (`experimentalNote` in `strings.ts`, to be
+  removed once someone has). They switch the page to right to left
+  (`dir="rtl"`), so use logical properties in the styles
+  (`margin-inline-start`, not `margin-left`), and give file names, versions
+  and sizes `dir="ltr"` in `index.html`.
 - **Carbon components** are imported one element at a time in `main.ts`
   (`button/button.js`, not `button/index.js`), which keeps the script
   about a third of the size.

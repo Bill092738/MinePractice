@@ -12,7 +12,7 @@ function releaseInfo(): Plugin {
       const info = JSON.parse(
         readFileSync(new URL("./src/generated/release.json", import.meta.url), "utf8"),
       ) as ReleaseInfo;
-      const mb = (bytes: number | undefined) => (bytes ? `${(bytes / 1024 / 1024).toFixed(0)} MB` : "");
+      const mb = (bytes: number | undefined) => (bytes ? `${(bytes / 1024 / 1024).toFixed(0)}\u00a0MB` : "");
       const values: Record<string, string> = {
         version: info.version ?? "",
         date: info.publishedAt?.slice(0, 10) ?? "",
