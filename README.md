@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="packaging/icons/minepractice.png" alt="" width="112" height="112">
+
 # MinePractice
 
 **A Minecraft launcher you can just open and play.**

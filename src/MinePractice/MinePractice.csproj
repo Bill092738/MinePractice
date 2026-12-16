@@ -4,7 +4,9 @@
     <OutputType>WinExe</OutputType>
     <RootNamespace>MinePractice</RootNamespace>
     <AssemblyName>MinePractice</AssemblyName>
-    <Version>0.4.0</Version>
+    <Version>0.4.1</Version>
+    <!-- The exe's icon, which its windows use too. Made by packaging/icons/make-icons.sh. -->
+    <ApplicationIcon>..\..\packaging\icons\minepractice.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
@@ -26,8 +28,25 @@
     <ProjectReference Include="..\..\vendor\perspex\src\Perspex.Themes.Default\Perspex.Themes.Default.csproj" />
   </ItemGroup>
 
+  <!-- The logo, in icons/ next to the exe, and the license text the About dialog shows. -->
+  <ItemGroup>
+    <Content Include="..\..\packaging\icons\minepractice-*.png" Exclude="..\..\packaging\icons\minepractice-512.png"
+             Link="icons\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\packaging\icons\minepractice.png" Link="icons\minepractice-256.png" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="..\..\LICENSE" LogicalName="LICENSE" />
+  </ItemGroup>
+
   <!-- The Perspex platform backend: see build/perspex-backend.props. -->
+  <PropertyGroup Condition="'$(PerspexBackend)' == 'gtk'">
+    <DefineConstants>$(DefineConstants);PERSPEX_GTK</DefineConstants>
+  </PropertyGroup>
+
   <ItemGroup Condition="'$(PerspexBackend)' == 'gtk'">
+    <!-- For the window icon (App.cs). Loaded from the GAC, like Perspex.Gtk's. -->
+    <Reference Include="gtk-sharp" HintPath="$(GtkSharpDir)gtk-sharp.dll" Private="false" />
+    <Reference Include="gdk-sharp" HintPath="$(GtkSharpDir)gdk-sharp.dll" Private="false" />
+    <Reference Include="glib-sharp" HintPath="$(GtkSharpDir)glib-sharp.dll" Private="false" />
+    <Reference Include="atk-sharp" HintPath="$(GtkSharpDir)atk-sharp.dll" Private="false" />
     <ProjectReference Include="..\..\vendor\perspex\src\Gtk\Perspex.Cairo\Perspex.Cairo.csproj" />
     <ProjectReference Include="..\..\vendor\perspex\src\Gtk\Perspex.Gtk\Perspex.Gtk.csproj" />
   </ItemGroup>

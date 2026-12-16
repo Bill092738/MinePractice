@@ -129,6 +129,36 @@ namespace MinePractice
             return control;
         }
 
+        /// <summary>The logo's picture files; see packaging/icons/make-icons.sh.</summary>
+        public static string LogoFile(int size) => System.IO.Path.Combine(
+            System.AppDomain.CurrentDomain.BaseDirectory, "icons", $"minepractice-{size}.png");
+
+        /// <summary>
+        /// The logo, a blue tile <paramref name="size"/> pixels square. There
+        /// has to be a picture of exactly that size, so it stays sharp.
+        /// </summary>
+        public static Control Logo(double size)
+        {
+            var logo = new Image
+            {
+                Width = size,
+                Height = size,
+                HorizontalAlignment = Perspex.Layout.HorizontalAlignment.Left,
+                VerticalAlignment = Perspex.Layout.VerticalAlignment.Center,
+            };
+            try
+            {
+                logo.Source = new Bitmap(LogoFile((int)size));
+            }
+            catch (System.Exception e)
+            {
+                // The launcher works without its logo.
+                System.Console.Error.WriteLine($"No logo: {e.Message}");
+            }
+
+            return logo;
+        }
+
         // Tile colours of the Windows 8 start screen, for stand-in pictures.
         private static readonly string[] TileColors =
         {

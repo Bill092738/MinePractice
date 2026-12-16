@@ -118,6 +118,19 @@ namespace MinePractice
         public abstract string Save { get; }
         public abstract string MemoryNotANumber { get; }
 
+        // About
+        public abstract string About { get; }
+        public abstract string LauncherVersion(string version);
+        public abstract string AboutTagline { get; }
+        public abstract string MadeBy { get; }
+        public abstract string OpenAuthorPage { get; }
+        public abstract string ProjectAddress { get; }
+        public abstract string OpenProjectPage { get; }
+        public abstract string License { get; }
+        public abstract string LicenseHint { get; }
+        public abstract string ThirdPartyLicenses { get; }
+        public abstract string NotAnOfficialProduct { get; }
+
         // More features
         public abstract string MoreFeatures { get; }
         public abstract string MoreFeaturesHint { get; }
@@ -277,6 +290,18 @@ namespace MinePractice
         public override string JavaHint => $"Leave empty and the launcher picks and downloads the right Java. For example: {JavaExample}";
         public override string Save => "Save";
         public override string MemoryNotANumber => "Memory must be a whole number of MB, for example 4096.";
+
+        public override string About => "About MinePractice";
+        public override string LauncherVersion(string version) => $"Version {version}";
+        public override string AboutTagline => "A Minecraft launcher you can just open and play.";
+        public override string MadeBy => "Made by";
+        public override string OpenAuthorPage => "Open the author's page";
+        public override string ProjectAddress => "Project";
+        public override string OpenProjectPage => "Open the project page";
+        public override string License => "License";
+        public override string LicenseHint => "MinePractice is free and open source, under the MIT License:";
+        public override string ThirdPartyLicenses => "Third-party licenses";
+        public override string NotAnOfficialProduct => "Not an official Minecraft product. Not affiliated with Mojang or Microsoft.";
 
         public override string MoreFeatures => "More features";
         public override string MoreFeaturesHint => "Extras you don't need to play.";
@@ -447,6 +472,18 @@ namespace MinePractice
         public override string JavaHint => $"将它保留为空，启动器会为您挑选并下载正确的 Java。例如：{JavaExample}";
         public override string Save => "保存";
         public override string MemoryNotANumber => "内存必须是一个以 MB 为单位的整数，例如 4096。";
+
+        public override string About => "关于 MinePractice";
+        public override string LauncherVersion(string version) => $"版本 {version}";
+        public override string AboutTagline => "一个您可以只是打开然后玩的 Minecraft 启动器。";
+        public override string MadeBy => "制作人";
+        public override string OpenAuthorPage => "打开制作人的页面";
+        public override string ProjectAddress => "项目地址";
+        public override string OpenProjectPage => "打开项目页面";
+        public override string License => "许可证";
+        public override string LicenseHint => "MinePractice 是免费的和开放源代码的，在 MIT 许可证之下（它的文本停留在英语中）：";
+        public override string ThirdPartyLicenses => "第三方许可证";
+        public override string NotAnOfficialProduct => "不是官方的 Minecraft 产品。与 Mojang 或 Microsoft 没有关联。";
 
         public override string MoreFeatures => "更多功能";
         public override string MoreFeaturesHint => "为了玩，您不需要这些额外的东西。但是它们在这里为您。";

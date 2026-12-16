@@ -9,6 +9,23 @@ milestone; patch versions bring fixes and smaller additions
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-16
+
+A new logo, and a page about the launcher.
+
+### Added
+
+- **About MinePractice**, in Advanced options: the launcher's version, who
+  makes it, the project's address, and its license.
+
+### Changed
+
+- MinePractice has a new logo: two interlocking peaks, white on a blue tile.
+  It's on the app's icon, next to the name in the main window and on the
+  website. Very small icons use a pixel art version.
+- The launcher's windows show the logo in the title bar and the taskbar,
+  where they had no icon of their own.
+
 ## [0.4.0] - 2026-12-15
 
 Play with your own skin: sign in to LittleSkin or another skin server.
@@ -180,7 +197,8 @@ The first release: pick a version, press Play.
 - Chinese input methods may not show the text being typed in the Linux build.
 - The packages aren't code-signed, so Windows SmartScreen warns about them.
 
-[Unreleased]: https://github.com/Bill092738/MinePractice/compare/0.4.0...HEAD
+[Unreleased]: https://github.com/Bill092738/MinePractice/compare/0.4.1...HEAD
+[0.4.1]: https://github.com/Bill092738/MinePractice/compare/0.4.0...0.4.1
 [0.4.0]: https://github.com/Bill092738/MinePractice/compare/0.3.0...0.4.0
 [0.3.0]: https://github.com/Bill092738/MinePractice/compare/0.2.3...0.3.0
 [0.2.3]: https://github.com/Bill092738/MinePractice/compare/0.2.2...0.2.3

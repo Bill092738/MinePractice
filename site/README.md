@@ -39,7 +39,7 @@ told to anyway.
 | `src/styles.scss` | Carbon's global styles and theme, and the page's layout |
 | `scripts/release-info.ts` | Asks GitHub for the latest release, writes `src/generated/release.json` |
 | `vite.config.ts` | Puts `release.json` into `index.html` |
-| `public/` | The icon and the screenshot |
+| `public/` | The screenshot, and the logo: without its blue tile in the header, as pixel art in browser tabs, as the tile on phones' home screens. `packaging/icons/make-icons.sh` makes these sizes |
 
 - **Download links are fixed at build time.** The package names have the
   version in them, so a `releases/latest/download/...` link can't be used.
