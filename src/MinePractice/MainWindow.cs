@@ -230,8 +230,15 @@ namespace MinePractice
                 [Grid.ColumnSpanProperty] = 2,
             };
 
-            var title = Ui.Heading("MinePractice", 26);
-            title.Margin = new Thickness(16, 12, 16, 4);
+            var name = Ui.Heading("MinePractice", 26);
+            name.VerticalAlignment = VerticalAlignment.Center;
+            var title = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Gap = 10,
+                Margin = new Thickness(16, 12, 16, 4),
+                Children = new Controls { Ui.Logo(32), name },
+            };
             Grid.SetColumnSpan(title, 2);
 
             Content = new Grid

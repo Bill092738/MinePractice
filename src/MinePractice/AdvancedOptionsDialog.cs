@@ -12,7 +12,8 @@ namespace MinePractice
     /// <summary>
     /// Everything a player never has to touch to play: the download source,
     /// memory and Java arguments, and the selected instance's game folder and
-    /// Java. Completes with true if something was saved.
+    /// Java. About the launcher opens from here too. Completes with true if
+    /// something was saved.
     /// </summary>
     public sealed class AdvancedOptionsDialog : Window
     {
@@ -95,6 +96,8 @@ namespace MinePractice
             _save.Click += (s, e) => Save();
             var cancel = Ui.Button(s.Cancel);
             cancel.Click += (s, e) => Close();
+            var about = Ui.Button(s.About);
+            about.Click += async (s, e) => await AboutDialog.Run(_backend);
 
             Content = new StackPanel
             {
@@ -105,13 +108,25 @@ namespace MinePractice
                     Ui.Hint(s.NothingToChangeHere),
                     new StackPanel { Orientation = Orientation.Horizontal, Children = new Controls { launcher, instancePanel } },
                     new Decorator { Child = _error, Margin = new Thickness(0, 16, 0, 0) },
-                    new StackPanel
+                    new Grid
                     {
-                        Orientation = Orientation.Horizontal,
-                        HorizontalAlignment = HorizontalAlignment.Right,
-                        Gap = 8,
                         Margin = new Thickness(0, 12, 0, 0),
-                        Children = new Controls { cancel, _save },
+                        ColumnDefinitions = new ColumnDefinitions
+                        {
+                            new ColumnDefinition(GridLength.Auto),
+                            new ColumnDefinition(1, GridUnitType.Star),
+                            new ColumnDefinition(GridLength.Auto),
+                        },
+                        Children = new Controls
+                        {
+                            about,
+                            Ui.At(new StackPanel
+                            {
+                                Orientation = Orientation.Horizontal,
+                                Gap = 8,
+                                Children = new Controls { cancel, _save },
+                            }, 0, 2),
+                        },
                     },
                 },
             };
