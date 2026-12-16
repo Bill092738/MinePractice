@@ -21,6 +21,13 @@ module MinePractice
         instances create VERSION [--name NAME]       Make an instance that plays VERSION
         instances delete INSTANCE                    Delete an instance (and its own game folder, if any)
         launch INSTANCE [--name NAME] [--memory MB]  Install if needed, then play (offline account NAME)
+        launch INSTANCE --account ACCOUNT            Play with a skin-server account (or "offline")
+        accounts [--json]                            List skin-server accounts (* plays)
+        accounts add [SERVER] --user NAME [--profile PLAYER]
+                                                     Sign in to SERVER (default LittleSkin); asks for the password
+        accounts add [SERVER] --browser              Sign in through the browser, where the server offers it
+        accounts use ACCOUNT                         Play with ACCOUNT, or "offline"
+        accounts remove ACCOUNT                      Sign out and forget ACCOUNT
         settings [--json]                            Show the settings
         settings set KEY VALUE                       Change a setting
         servers INSTANCE [--json]                    List the servers in INSTANCE's multiplayer list, with their status
@@ -30,8 +37,9 @@ module MinePractice
         version                                      Print the backend version
         help                                         Show this message
 
-      INSTANCE is an instance's id or name. Without --name and --memory, launch
-      uses the settings.
+      INSTANCE is an instance's id or name, ACCOUNT an account's id or player
+      name. Without --name, --account and --memory, launch uses the settings
+      and the account chosen with `accounts use`.
     TEXT
 
     def initialize(api: Api.new, out: $stdout, err: $stderr, input: $stdin)
@@ -49,6 +57,7 @@ module MinePractice
       when "install" then install(args)
       when "launch" then launch(args)
       when "instances" then instances(args)
+      when "accounts" then accounts(args)
       when "settings" then settings(args)
       when "servers" then servers(args)
       when "ping" then ping(args)
@@ -98,7 +107,11 @@ module MinePractice
     def launch(args)
       options = {}
       OptionParser.new do |o|
-        o.on("--name NAME") { |n| options["player_name"] = n }
+        o.on("--name NAME") do |n|
+          options["player_name"] = n
+          options["account"] ||= "offline"
+        end
+        o.on("--account ACCOUNT") { |a| options["account"] = a }
         o.on("--memory MB", Integer) { |m| options["memory_mb"] = m }
       end.parse!(args)
       id = args.shift or return usage_error("launch needs an instance, e.g. `mp launch 1.21.4`")
@@ -140,6 +153,100 @@ module MinePractice
       version = args.shift or return usage_error("instances create needs a version, e.g. `mp instances create 1.21.4`")
       created = @api.call("instances.create", options.merge("version" => version))
       say("Created #{created[:name]} (id #{created[:id]}, Minecraft #{created[:version]})")
+    end
+
+    def accounts(args)
+      case args.first
+      when "add" then add_account(args.drop(1))
+      when "use"
+        id = args[1] or return usage_error("accounts use needs an account, or \"offline\"")
+        id = find_account(id) unless id == "offline"
+        @api.call("accounts.select", { "id" => id })
+        say(id == "offline" ? "Playing offline" : "Playing as #{account_name(id)}")
+      when "remove"
+        id = find_account(args[1] || (return usage_error("accounts remove needs an account")))
+        name = account_name(id)
+        @api.call("accounts.remove", { "id" => id })
+        say("Signed out and removed #{name}")
+      else list_accounts(args)
+      end
+    end
+
+    def list_accounts(args)
+      json = false
+      OptionParser.new { |o| o.on("--json") { json = true } }.parse!(args)
+      data = @api.call("accounts.list")
+      return print_json(data) if json
+      return say("No accounts: playing offline. Add one with `mp accounts add --user NAME`.") if data[:accounts].empty?
+
+      @out.puts(format("%s %-18s %-16s %s", data[:selected].nil? ? "*" : " ", "offline", "", "(a name of your choice)"))
+      data[:accounts].each do |a|
+        @out.puts(format("%s %-18s %-16s %s", a[:selected] ? "*" : " ", a[:id], a[:name], a[:server_name]))
+      end
+      0
+    end
+
+    def add_account(args)
+      options = { browser: false }
+      OptionParser.new do |o|
+        o.on("--user NAME") { |n| options[:user] = n }
+        o.on("--profile PLAYER") { |p| options[:profile] = p }
+        o.on("--browser") { options[:browser] = true }
+      end.parse!(args)
+      server = args.shift || "littleskin"
+      return add_account_in_browser(server) if options[:browser]
+      return usage_error("accounts add needs --user NAME (or --browser)") unless options[:user]
+
+      password = read_password
+      params = { "server" => server, "username" => options[:user], "password" => password }
+      result = @api.call("accounts.login", params)
+      if (profiles = result[:profiles])
+        wanted = options[:profile] && profiles.find { |p| [p["id"], p["name"]].include?(options[:profile]) }
+        unless wanted
+          @err.puts("#{options[:user]} has several players. Choose one with --profile:", *profiles.map { |p| "  #{p['name']}" })
+          return 1
+        end
+        result = @api.call("accounts.login", params.merge("profile" => wanted["id"]))
+      end
+      say("Signed in as #{result[:account][:name]} on #{result[:account][:server_name]}; it plays from now on")
+    end
+
+    def add_account_in_browser(server)
+      shower = Object.new
+      err = @err
+      shower.define_singleton_method(:progress) { |**| nil }
+      shower.define_singleton_method(:event) do |name, **data|
+        next unless name == "device_code"
+
+        err.puts("Open #{data[:verification_uri_complete] || data[:verification_uri]}",
+                 "and enter the code #{data[:user_code]}. Waiting...")
+      end
+      account = @api.call("accounts.login_browser", { "server" => server }, shower)[:account]
+      say("Signed in as #{account[:name]} on #{account[:server_name]}; it plays from now on")
+    end
+
+    # Reads a password without showing it, if the input is a terminal.
+    def read_password
+      if @input.respond_to?(:tty?) && @input.tty?
+        require "io/console"
+        @err.print("Password: ")
+        password = @input.noecho(&:gets)
+        @err.puts
+      else
+        password = @input.gets
+      end
+      password.to_s.chomp
+    end
+
+    def find_account(id_or_name)
+      list = @api.call("accounts.list")[:accounts]
+      account = list.find { |a| a[:id] == id_or_name } || list.find { |a| a[:name] == id_or_name }
+      account ? account[:id] : raise(InvalidRequestError, "there is no account #{id_or_name.inspect}")
+    end
+
+    def account_name(id)
+      account = @api.call("accounts.list")[:accounts].find { |a| a[:id] == id }
+      "#{account[:name]} (#{account[:server_name]})"
     end
 
     def settings(args)

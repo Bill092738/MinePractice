@@ -56,6 +56,60 @@ module MinePractice
       end
     end
 
+    # A response of any status, from #fetch. +headers+ has lower-case names.
+    Response = Data.define(:status, :headers, :body) do
+      def success? = (200..299).cover?(status)
+
+      # The body as JSON, or nil if it isn't JSON.
+      def json
+        JSON.parse(body)
+      rescue JSON::ParserError
+        nil
+      end
+    end
+
+    # Larger than any answer an API sends; a bigger body is refused.
+    MAX_FETCH_BYTES = 8 * 1024 * 1024
+
+    # Sends a request and returns its Response, whatever its status. GET
+    # follows redirects; POST doesn't. +json+ is sent as application/json,
+    # +form+ (a Hash) as application/x-www-form-urlencoded. Raises HttpError
+    # if the server can't be reached, BadResponseError if the body is larger
+    # than +max_bytes+.
+    def fetch(url, method: :get, json: nil, form: nil, headers: {}, max_bytes: MAX_FETCH_BYTES,
+              redirects_left: MAX_REDIRECTS)
+      uri = URI(url)
+      request = (method == :post ? Net::HTTP::Post : Net::HTTP::Get).new(uri, { "User-Agent" => USER_AGENT,
+                                                                                "Accept" => "application/json" }.merge(headers))
+      if json
+        request.content_type = "application/json"
+        request.body = JSON.generate(json)
+      elsif form
+        request.set_form_data(form)
+      end
+
+      response = nil
+      with_connection(uri) do |http|
+        http.request(request) do |r|
+          body = +"".b
+          r.read_body do |chunk|
+            body << chunk
+            raise BadResponseError, "#{uri.host} sent more than #{max_bytes / 1024 / 1024} MB" if body.bytesize > max_bytes
+          end
+          response = Response.new(status: r.code.to_i, headers: r.each_header.to_h,
+                                  body: body.force_encoding(Encoding::UTF_8))
+          location = r["location"]
+          if method == :get && r.is_a?(Net::HTTPRedirection) && location
+            response = URI.join(uri, location).to_s
+          end
+        end
+      end
+      return response unless response.is_a?(String)
+      raise HttpError, "too many redirects fetching #{url}" if redirects_left.zero?
+
+      fetch(response, method: method, headers: headers, max_bytes: max_bytes, redirects_left: redirects_left - 1)
+    end
+
     def close
       @connections.each_value { |http| http.finish if http.started? }
       @connections.clear

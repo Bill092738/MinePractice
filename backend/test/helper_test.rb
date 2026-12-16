@@ -106,6 +106,10 @@ module FakeHelper
                                                       players: { online: 1, max: 20 }, motd: "Hi\nthere", latency_ms: 5 })
     when "servers"
       puts JSON.generate(id: request["id"], result: { servers: [{ name: request["method"], address: request["params"]["path"] }] })
+    when "skin" # a "picture" that says what it was made from
+      params = request["params"]
+      puts JSON.generate(id: request["id"], result: { png: ["face of " + File.binread(params["path"])].pack("m0"),
+                                                      width: params["size"], height: params["size"] })
     when "echo" # the params as raw UTF-8, whatever the locale
       $stdout.binmode
       $stdout.write(JSON.generate(id: request["id"], result: request["params"]) + "\n")
@@ -229,7 +233,8 @@ class HelperApiTest < Minitest::Test
   end
 
   def test_features_list
-    assert_equal({ features: [{ id: "server_status", available: true, reason: nil }] },
+    assert_equal({ features: [{ id: "server_status", available: true, reason: nil },
+                              { id: "skin_avatars", available: true, reason: nil }] },
                  api("ok").call("features.list"))
 
     feature = api("old").call("features.list")[:features].first
@@ -373,6 +378,27 @@ class RealHelperTest < Minitest::Test
     assert_equal({ "online" => 3, "max" => 20 }, status["players"])
     assert_equal "Hello world", status["motd"]
     assert_kind_of Integer, status["latency_ms"]
+  end
+
+  def test_draws_the_face_of_a_skin
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "skin.png")
+      File.binwrite(path, TestPng.rgba(64, 64) { |x, y| x.between?(8, 15) && y.between?(8, 15) ? [200, 10, 10, 255] : [0, 0, 0, 0] })
+      png = helper.call("skin.head", { path: path, size: 96 })["png"].unpack1("m0")
+
+      assert png.start_with?("\x89PNG\r\n\x1A\n".b)
+      assert_equal [96, 96], png.byteslice(16, 8).unpack("NN") # IHDR width and height
+    end
+  end
+
+  def test_refuses_what_isnt_a_skin
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "skin.png")
+      File.binwrite(path, "not a png")
+
+      error = assert_raises(MinePractice::HelperError) { helper.call("skin.head", { path: path }) }
+      assert_equal "bad_file", error.code
+    end
   end
 
   def test_unreachable_server

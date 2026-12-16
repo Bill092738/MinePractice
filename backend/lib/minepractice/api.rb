@@ -1,6 +1,12 @@
 # frozen_string_literal: true
 
+require "fileutils"
+require "securerandom"
 require "set"
+require "time"
+require_relative "accounts"
+require_relative "authlib_injector"
+require_relative "browser"
 require_relative "bundled_java"
 require_relative "download_source"
 require_relative "downloader"
@@ -17,6 +23,7 @@ require_relative "platform"
 require_relative "settings"
 require_relative "version"
 require_relative "version_manifest"
+require_relative "yggdrasil"
 
 module MinePractice
   # The operations the backend offers. The CLI and the JSON-lines server both go
@@ -44,10 +51,31 @@ module MinePractice
       "features.list" => :features_list,
       "servers.list" => :servers_list,
       "server.ping" => :server_ping,
+      "accounts.list" => :accounts_list,
+      "accounts.check_server" => :accounts_check_server,
+      "accounts.login" => :accounts_login,
+      "accounts.login_browser" => :accounts_login_browser,
+      "accounts.cancel_login" => :accounts_cancel_login,
+      "accounts.select" => :accounts_select,
+      "accounts.remove" => :accounts_remove,
+      "accounts.avatar" => :accounts_avatar,
+      "browser.open" => :browser_open,
     }.freeze
 
+    # The size of account pictures, in pixels: 12 per skin pixel, so they
+    # stay sharp when shown at half or a third of it.
+    AVATAR_SIZE = 96
+    # Larger than any skin file.
+    MAX_SKIN_BYTES = 4 * 1024 * 1024
+    # How often a sign-in waiting for the browser checks for cancelling.
+    CANCEL_CHECK_SECONDS = 0.25
+    # A browser sign-in's access token is refreshed this long before it expires.
+    TOKEN_MARGIN_SECONDS = 300
+
+    # +sleeper+ waits between polls of a browser sign-in; +opener+ opens a web page.
     def initialize(http: Http.new, env: ENV, platform: Platform.current, downloader: Downloader.new,
-                   game_runner: GameProcess, helper: nil, bundled_java: :locate)
+                   game_runner: GameProcess, helper: nil, bundled_java: :locate,
+                   sleeper: ->(seconds) { sleep(seconds) }, opener: nil)
       @http = http
       @env = env
       @platform = platform
@@ -55,8 +83,12 @@ module MinePractice
       @game_runner = game_runner
       @helper = helper || Helper.new(env: env)
       @bundled_java = bundled_java == :locate ? BundledJava.locate(env) : bundled_java
+      @sleeper = sleeper
+      @opener = opener || ->(url) { Browser.open(url, platform: platform, env: env) }
       @lock = Mutex.new
+      @account_lock = Mutex.new
       @running = Set.new
+      @logins = {}
     end
 
     def call(method, params = {}, context = NullContext)
@@ -134,15 +166,19 @@ module MinePractice
       end
     end
 
-    # params: "instance" (id or name), "player_name" and "memory_mb" (both
-    # optional, defaulting to the settings).
-    # Installs what's missing, starts the game and reports its log until it exits.
+    # params: "instance" (id or name), "account" (an account id, or
+    # "offline"; defaults to the selected account), "player_name" (for
+    # offline play) and "memory_mb" (both optional, defaulting to the settings).
+    # Checks the account, installs what's missing, starts the game and
+    # reports its log until it exits.
     def game_launch(params, context)
       config = settings
-      account = OfflineAccount.new(params.fetch("player_name", config.player_name))
+      skin_account = chosen_account(params)
+      account = skin_account ? nil : OfflineAccount.new(params.fetch("player_name", config.player_name))
       memory = memory_param(params, config.memory_mb)
       instance = start_running(string_param(params, "instance"))
       begin
+        account ||= playing_account(skin_account, context)
         game_dir = instance.game_dir(layout)
         installed = install(instance.version, context, game_dir: game_dir, java_path: instance.java_path)
         command = LaunchCommand.new(installed: installed, account: account, game_dir: game_dir, memory_mb: memory,
@@ -162,10 +198,11 @@ module MinePractice
     end
 
     # The features in the UI's "More features" menu that may not work
-    # everywhere, and whether they do here. Server status needs mp-helper.
+    # everywhere, and whether they do here. Server status and the pictures
+    # of accounts' skins need mp-helper; accounts themselves don't.
     def features_list(_params, _context)
       helper = @helper.status
-      { features: [{ id: "server_status", available: helper[:available], reason: helper[:reason] }] }
+      { features: %w[server_status skin_avatars].map { |id| { id: id, available: helper[:available], reason: helper[:reason] } } }
     end
 
     # params: "instance" (id or name). The servers in the multiplayer list of
@@ -187,6 +224,168 @@ module MinePractice
       @helper.call("server.ping", request, timeout: timeout).merge("address" => request[:address])
     end
 
+    # The skin-server accounts, and which one plays (selected: null is offline).
+    def accounts_list(_params, _context)
+      list = accounts
+      selected = list.selected_id
+      { selected: selected, accounts: list.all.map { |a| account_data(a, selected) } }
+    end
+
+    # params: "server", a preset ("littleskin") or an address. Finds the
+    # server's API and says how players can sign in there.
+    def accounts_check_server(params, _context)
+      server = Yggdrasil::Server.resolve(@http, string_param(params, "server"))
+      reason = begin
+        Yggdrasil::Connect.for(@http, server)
+        nil
+      rescue UnsupportedError, HttpError, BadResponseError => e
+        e.message
+      end
+      { server: server.api_root, name: server.name, register_url: server.register_url,
+        browser_login: reason.nil?, browser_reason: reason }
+    end
+
+    # params: "server", "username", "password", and "profile" (a player's id,
+    # optional). Signs in with the password, which is used once and never
+    # kept. Returns {account:}, the new account, which now plays; or, if the
+    # account has several players and "profile" doesn't pick one,
+    # {profiles: [{id, name}]} to call again with one of them.
+    def accounts_login(params, _context)
+      server = Yggdrasil::Server.resolve(@http, string_param(params, "server"))
+      username = string_param(params, "username")
+      password = string_param(params, "password")
+      wanted = params["profile"]
+      raise InvalidRequestError, "\"profile\" must be a player's id" unless wanted.nil? || wanted.is_a?(String)
+
+      client = Yggdrasil::Client.new(@http, server.api_root)
+      auth = client.authenticate(username, password, SecureRandom.hex(16))
+      token = auth["accessToken"].to_s
+      client_token = auth["clientToken"].to_s
+      raise BadResponseError, "#{server.name} sent no token" if token.empty? || client_token.empty?
+
+      selected = profile_of(auth["selectedProfile"])
+      unless selected
+        profiles = Array(auth["availableProfiles"]).filter_map { |p| profile_of(p) }
+        choice = wanted ? profiles.find { |p| p["id"] == wanted } : (profiles.first if profiles.size == 1)
+        unless choice
+          client.invalidate(token, client_token)
+          raise AuthError, "#{username} has no player on #{server.name} yet: make one on its website first" if profiles.empty?
+          raise InvalidRequestError, "#{username} has no player #{wanted.inspect} on #{server.name}" if wanted
+
+          return { profiles: profiles }
+        end
+
+        auth = client.refresh(token, client_token, profile: choice)
+        token = auth["accessToken"].to_s
+        selected = profile_of(auth["selectedProfile"]) || choice
+      end
+
+      { account: add_account(new_account(server, "password", username, selected, access_token: token,
+                                                                                 client_token: client_token)) }
+    end
+
+    # params: "server", and "login" (optional): a name for this sign-in, to
+    # cancel it with accounts.cancel_login. Signs in through the browser
+    # (Yggdrasil Connect): sends a "device_code" event with the code and the
+    # page to show, then waits until the player has signed in there.
+    # Returns {account:}, like accounts.login.
+    def accounts_login_browser(params, context)
+      server = Yggdrasil::Server.resolve(@http, string_param(params, "server"))
+      connect = Yggdrasil::Connect.for(@http, server)
+      login = params.fetch("login") { SecureRandom.hex(8) }
+      raise InvalidRequestError, "\"login\" must be a string" unless login.is_a?(String)
+
+      @lock.synchronize do
+        raise InvalidRequestError, "a sign-in named #{login.inspect} is already waiting" if @logins.key?(login)
+
+        @logins[login] = false
+      end
+      begin
+        code = connect.start
+        context.event("device_code", login: login, user_code: code["user_code"], verification_uri: code["verification_uri"],
+                                     verification_uri_complete: code["verification_uri_complete"],
+                                     expires_in: code["expires_in"])
+        tokens = wait_for_browser(connect, code, login)
+        profile = connect.profile(tokens["id_token"])
+        account = new_account(server, "browser", nil, profile,
+                              access_token: tokens["access_token"], refresh_token: tokens["refresh_token"],
+                              expires_at: tokens["expires_at"], client_id: connect.client_id,
+                              issuer: connect.issuer, token_endpoint: connect.token_endpoint)
+        { account: add_account(account) }
+      ensure
+        @lock.synchronize { @logins.delete(login) }
+      end
+    end
+
+    # params: "login", as given to accounts.login_browser. That sign-in stops
+    # and fails with "cancelled". Returns {cancelled: false} if it wasn't waiting.
+    def accounts_cancel_login(params, _context)
+      login = string_param(params, "login")
+      @lock.synchronize do
+        waiting = @logins.key?(login)
+        @logins[login] = true if waiting
+        { cancelled: waiting }
+      end
+    end
+
+    # params: "id", an account id, or null or "offline" to play offline.
+    # Returns the accounts like accounts.list.
+    def accounts_select(params, context)
+      id = params["id"]
+      raise InvalidRequestError, "\"id\" must be an account id or \"offline\"" unless id.nil? || id.is_a?(String)
+
+      @lock.synchronize { accounts.select(id) }
+      accounts_list(params, context)
+    end
+
+    # params: "id". Signs the account out at its server (if it can be
+    # reached) and forgets it here, with its pictures. Returns the accounts
+    # like accounts.list.
+    def accounts_remove(params, context)
+      account = @lock.synchronize { accounts.remove(string_param(params, "id")) }
+      if account.method == "password" && account.client_token
+        Yggdrasil::Client.new(@http, account.server).invalidate(account.access_token, account.client_token)
+      end
+      dirs = layout
+      FileUtils.rm_f([dirs.skin_file(account.id), dirs.face_file(account.id)])
+      accounts_list(params, context)
+    end
+
+    # params: "id", and "cached" (optional, default false). The picture of
+    # the account's face, made from its skin by mp-helper: {id, path}, with
+    # path null if the player has the default skin. With "cached", only the
+    # picture made before is returned, without going online. Fails with
+    # helper_unavailable when mp-helper can't make it; the UI then shows a
+    # stand-in.
+    def accounts_avatar(params, _context)
+      account = accounts.find(string_param(params, "id"))
+      dirs = layout
+      face = dirs.face_file(account.id)
+      return { id: account.id, path: File.file?(face) ? face : nil } if params["cached"] == true
+
+      skin = dirs.skin_file(account.id)
+      begin
+        found = download_skin(account, skin)
+      rescue HttpError
+        raise unless File.file?(face)
+
+        return { id: account.id, path: face } # offline: the picture from last time
+      end
+      unless found
+        FileUtils.rm_f([skin, face])
+        return { id: account.id, path: nil }
+      end
+
+      JsonFile.write_file(face, face_png(skin))
+      { id: account.id, path: face }
+    end
+
+    # params: "url", a web page. Opens it in the player's browser.
+    def browser_open(params, _context)
+      @opener.call(string_param(params, "url"))
+      {}
+    end
+
     # Used when nobody listens for events.
     module NullContext
       def self.progress(**) = nil
@@ -198,6 +397,7 @@ module MinePractice
     def layout = Paths::Layout.new(root: Paths.data_dir(env: @env))
     def settings = Settings.load(layout.settings_file)
     def instances = Instances.new(layout)
+    def accounts = Accounts.new(layout.accounts_file)
 
     # HTTP and downloads go through the download source the player chose.
     def http = SourcedHttp.new(@http, settings.download_source)
@@ -216,6 +416,159 @@ module MinePractice
       Installer.new(layout: layout, http: http, platform: @platform,
                     downloader: @downloader.with_source(settings.download_source), bundled_java: @bundled_java)
                .install(version_id, **options, progress: ->(**data) { context.progress(**data) })
+    end
+
+    def account_data(account, selected)
+      face = layout.face_file(account.id)
+      account.to_public.merge(selected: account.id == selected, avatar: File.file?(face) ? face : nil)
+    end
+
+    def profile_of(value)
+      return nil unless value.is_a?(Hash) && value["id"].is_a?(String) && value["name"].is_a?(String)
+
+      { "id" => value["id"], "name" => value["name"] }
+    end
+
+    def new_account(server, method, username, profile, **tokens)
+      Account.new(id: Account.id_for(server.api_root, username, profile["id"]), server: server.api_root,
+                  server_name: server.name, method: method, username: username, profile_id: profile["id"],
+                  profile_name: profile["name"], access_token: tokens[:access_token], client_token: tokens[:client_token],
+                  refresh_token: tokens[:refresh_token], expires_at: tokens[:expires_at], client_id: tokens[:client_id],
+                  issuer: tokens[:issuer], token_endpoint: tokens[:token_endpoint], metadata: server.metadata,
+                  added_at: Time.now.utc.iso8601)
+    end
+
+    # Saves a newly signed-in account (replacing an earlier sign-in of the
+    # same one) and plays with it from now on.
+    def add_account(account)
+      @lock.synchronize do
+        list = accounts
+        earlier = list.all.find { |a| a.id == account.id }
+        account = account.with(added_at: earlier.added_at) if earlier&.added_at
+        list.save(account)
+        list.select(account.id)
+        account_data(account, account.id)
+      end
+    end
+
+    # Polls until the player has signed in in the browser. Raises
+    # CancelledError if accounts.cancel_login says so, AuthError if the code
+    # expires first.
+    def wait_for_browser(connect, code, login)
+      interval = code["interval"]
+      waited = 0
+      loop do
+        (interval / CANCEL_CHECK_SECONDS).ceil.times do
+          raise CancelledError, "the sign-in was cancelled" if @lock.synchronize { @logins[login] }
+
+          @sleeper.call(CANCEL_CHECK_SECONDS)
+        end
+        waited += interval
+        raise AuthError, "the code expired before you signed in; try again" if waited > code["expires_in"]
+
+        case (result = connect.poll(code["device_code"]))
+        when :pending then next
+        when :slow_down then interval += 5
+        else return result
+        end
+      end
+    end
+
+    # The account params ask for: nil to play offline.
+    def chosen_account(params)
+      id = params.key?("account") ? params["account"] : accounts.selected_id
+      return nil if id.nil? || id == Accounts::OFFLINE
+      raise InvalidRequestError, "\"account\" must be an account id or \"offline\"" unless id.is_a?(String)
+
+      accounts.find(id)
+    end
+
+    # Makes +account+ ready to play: its sign-in checked (and refreshed if
+    # needed), the server's metadata fetched again and authlib-injector
+    # downloaded. Without a connection, plays with what was saved.
+    def playing_account(account, context)
+      context.progress(stage: "account")
+      account = @account_lock.synchronize { fresh(account) }
+      source = settings.download_source
+      jar = AuthlibInjector.new(layout: layout, http: SourcedHttp.new(@http, source), downloader: @downloader.with_source(source))
+                           .jar(progress: ->(**data) { context.progress(**data) })
+      SkinServerAccount.for(account, jar)
+    end
+
+    def fresh(account)
+      updated = account.method == "browser" ? fresh_browser_sign_in(account) : fresh_password_sign_in(account)
+      metadata = begin
+        response = @http.fetch(account.server)
+        response.success? && response.json.is_a?(Hash) ? response.json : nil
+      rescue Error
+        nil
+      end
+      updated = updated.with(metadata: metadata) if metadata
+      return updated if updated == account
+
+      @lock.synchronize do
+        list = accounts
+        list.save(updated) if list.all.any? { |a| a.id == updated.id } # unless it was removed meanwhile
+      end
+      updated
+    end
+
+    def fresh_password_sign_in(account)
+      client = Yggdrasil::Client.new(@http, account.server)
+      return account if client.valid?(account.access_token, account.client_token)
+
+      auth = client.refresh(account.access_token, account.client_token)
+      token = auth["accessToken"]
+      raise BadResponseError, "#{account.server_name} sent no token" unless token.is_a?(String) && !token.empty?
+
+      account.with(access_token: token, profile_name: profile_of(auth["selectedProfile"])&.dig("name") || account.profile_name)
+    rescue AuthError
+      raise expired(account)
+    rescue HttpError
+      account # offline: the saved sign-in still works in singleplayer
+    end
+
+    def fresh_browser_sign_in(account)
+      return account if account.expires_at.is_a?(Integer) && account.expires_at > Time.now.to_i + TOKEN_MARGIN_SECONDS
+      raise expired(account) unless account.refresh_token && account.client_id && account.token_endpoint
+
+      connect = Yggdrasil::Connect.new(@http, issuer: account.issuer, client_id: account.client_id,
+                                              device_endpoint: nil, token_endpoint: account.token_endpoint)
+      tokens = connect.refresh(account.refresh_token)
+      account.with(access_token: tokens["access_token"], refresh_token: tokens["refresh_token"] || account.refresh_token,
+                   expires_at: tokens["expires_at"])
+    rescue AccountExpiredError, AuthError
+      raise expired(account)
+    rescue HttpError
+      account
+    end
+
+    def expired(account)
+      AccountExpiredError.new("#{account.profile_name}'s sign-in to #{account.server_name} has expired: " \
+                              "sign in again in Accounts (More features)")
+    end
+
+    # Downloads the account's skin to +path+. Returns false if the player
+    # has the default skin.
+    def download_skin(account, path)
+      url = Yggdrasil::Client.skin_url(Yggdrasil::Client.new(@http, account.server).profile(account.profile_id))
+      return false unless url
+      unless account.yggdrasil_server.skin_allowed?(url)
+        raise BadResponseError, "#{account.server_name} sent a skin from #{URI(url).host}, which isn't one of its skin domains"
+      end
+
+      response = @http.fetch(url, max_bytes: MAX_SKIN_BYTES)
+      raise HttpError, "could not download the skin: HTTP #{response.status}" unless response.success?
+
+      JsonFile.write_file(path, response.body)
+      true
+    end
+
+    # mp-helper's picture of the face of the skin at +skin+, as PNG bytes.
+    def face_png(skin)
+      @helper.call("skin.head", { path: skin, size: AVATAR_SIZE })["png"].to_s.unpack1("m0")
+    rescue ArgumentError
+      raise HelperError.new("mp-helper sent a picture that can't be read", code: "internal_error")
     end
 
     def start_running(id)
