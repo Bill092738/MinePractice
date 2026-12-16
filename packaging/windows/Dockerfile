@@ -1,6 +1,6 @@
 # Build environment for the Windows MSI: wixl (from msitools) builds Windows
 # Installer packages on Linux; 7-Zip unpacks the portable Ruby; ImageMagick
-# makes the .ico; xz unpacks LDC, which cross-compiles mp-helper.
+# makes the icons (packaging/icons/make-icons.sh); xz unpacks LDC, which cross-compiles mp-helper.
 FROM ubuntu:22.04
 
 ENV DEBIAN_FRONTEND=noninteractive

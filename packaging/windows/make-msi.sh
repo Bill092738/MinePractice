@@ -103,14 +103,11 @@ tar -xzf "$ruby_tarball" -C "$licenses/Ruby" --strip-components=1 \
 find "$stage/backend/ruby" -maxdepth 1 -iname 'LICENSE*' -exec cp {} "$licenses/RubyInstaller/" \;
 [[ -n "$(ls "$licenses/RubyInstaller")" ]] || { echo "RubyInstaller license not found" >&2; exit 1; }
 
-step "Making the icon"
-convert /src/packaging/icons/minepractice.png -define icon:auto-resize=256,48,32,16 /tmp/minepractice.ico
-
 step "Building the MSI"
 # wixl resolves file paths relative to the .wxs files, and can't take absolute
 # ones, so everything it reads sits together in /tmp.
 cd /tmp
-cp /src/packaging/windows/MinePractice.wxs /tmp/MinePractice.wxs
+cp /src/packaging/windows/MinePractice.wxs /src/packaging/icons/minepractice.ico /tmp/
 find stage -type f | sort | wixl-heat -p stage/ --component-group AppFiles \
   --var var.StageDir --directory-ref INSTALLDIR > /tmp/files.wxs
 out="/dist/MinePractice-$VERSION-x64.msi"

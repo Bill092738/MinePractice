@@ -112,6 +112,14 @@ The MSI installs for the current user only, into
 adds a Start menu shortcut. `UpgradeCode` in `packaging/windows/MinePractice.wxs`
 must never change: it is how a new version replaces an old one.
 
+### The logo
+
+The pictures in `packaging/icons/source/` are the logo: the blue tile, the
+mark without it, and a pixel art version. `packaging/icons/make-icons.sh`
+makes every size from them, for both packages, the launcher and the landing
+page (`site/public/`). The results are committed, so builds don't need it:
+run it by hand after changing a picture.
+
 ### Pinned downloads
 
 Updated by hand, with the new checksum:
