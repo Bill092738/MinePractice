@@ -97,8 +97,15 @@ path is one click and no version arithmetic.
 At the bottom of the dialog is one underlined link, **more
 versions**. Clicking it opens a list popup, styled like the home
 screen's version list, containing every loader version of every
-framework in a single table, sorted by release time, newest first.
-Each row names its framework and version; picking a row installs
+framework in a single table. The frameworks take turns, one row each,
+in alphabetical order: the newest Fabric, the newest Forge, the newest
+Quilt, then the second newest of each, and so on; a framework that runs
+out of versions drops out and the others go on. (The loader APIs give
+no release dates, so the list can't be sorted by them; and since most
+players want the newest, the newest of every framework is at the top.)
+Each row names its framework and version, and its number: 1 for that
+framework's newest, 2 for the one before, which makes a version easy
+to find by its place. Picking a row installs
 that exact combination. This is the escape hatch for players who
 need a specific older loader (a mod that has not updated, a server
 that pins one), kept one click away instead of in everyone's face.
@@ -153,6 +160,8 @@ lot of data, so it is a real file operation, not a settings flip:
   above either, the player deserves a progress bar and a cancel
   button. The numbers are a starting point to tune against real
   hardware, not a promise.
+- Moving to a custom folder comes in a 0.5.x patch release, after
+  0.5.0 has the rest; it uses the same copy, then removes the source.
 - The popup is one reusable component for every folder operation
   (prepare, merge back, custom folder), not a one-off: it owns the
   progress display, cancellation, warnings, and conflict questions
@@ -231,8 +240,9 @@ The profile file (from `ProfileHandler.buildProfileJson`):
 Things that matter for us:
 
 - `releaseTime` is the time of the request, not of the loader. **Neither
-  Fabric's nor Quilt's API says when a loader version came out.** See
-  "Decisions needed" for what this means for the "more versions" list.
+  Fabric's nor Quilt's API says when a loader version came out.** The
+  "more versions" list therefore takes turns between the frameworks
+  instead (see "The loader dialog").
 - The loader and intermediary entries have only `name` and `url`, no
   checksum. The other libraries come from the loader's own installer file
   and carry `sha1` and `size` at the top level of the entry, not under
@@ -253,8 +263,10 @@ are not "latest".
 **BMCLAPI** mirrors Fabric (HMCL's rules: `https://meta.fabricmc.net` to
 `<root>/fabric-meta`, `https://maven.fabricmc.net` to `<root>/maven`). HMCL
 has no rule for Quilt, so with the mirror on, Quilt's own files still come
-from Quilt's servers, which may be slow in mainland China. Intermediary
-comes from Fabric's maven and is mirrored either way.
+from Quilt's servers. Intermediary comes from Fabric's maven and is
+mirrored either way. The mirror stays an option, as it is today; how fast
+each loader downloads in a given country is not something MinePractice
+tries to solve.
 
 ### Backend
 
@@ -290,7 +302,8 @@ module MinePractice
     TYPES = %w[fabric quilt].freeze
 
     def initialize(http:)              # a SourcedHttp
-    def list(minecraft)                # => [{type:, name:, available:, reason:, latest:, versions: [Build]}]
+    def list(minecraft)                # => {loaders: [{type:, name:, available:, reason:, latest:, versions: [Build]}],
+                                       #     all: [Build]}  (taking turns, see below)
     def profile(type, minecraft, loader)  # => Hash, the profile JSON
   end
 end
@@ -302,6 +315,14 @@ end
   build, `available: false` and `reason` "Fabric has no build for 1.8.9
   yet." `latest` is the first `stable` entry (Quilt: the first without
   `-beta`).
+- Fabric and Quilt loaders don't depend on the Minecraft version, so the
+  light list is the full list of builds for every version they support.
+- `all` is the "more versions" list in its final order, so the UI only
+  shows it: the available loaders take turns in alphabetical order of
+  their names (Fabric, Forge, NeoForge, Quilt once those exist), one
+  build each, newest first within each loader, until every list runs
+  out. Each entry also gets `rank`, its place in its own loader's list
+  (1 is the newest). Unavailable loaders are left out.
 - Both lists are saved to `versions/loaders-<type>.json` after each fetch,
   so the dialog works offline with `cached: true`, like `versions.list`.
 - `profile` fetches the profile JSON, checks it has `id`, `inheritsFrom`
@@ -392,7 +413,7 @@ class WorldCopy
   World = Data.define(:name, :bytes, :files, :conflict, :played_with_mods)
 
   def self.plan(from_game_dir, to_game_dir, played_with_mods:)  # => Plan
-  def run(plan, resolutions:, progress:, cancelled:)            # => {copied:, skipped:, renamed: {}}
+  def run(plan, resolutions:, progress:, cancelled:)            # => {copied:, skipped:, renamed: {}, backups: [{world:, path:}]}
 end
 ```
 
@@ -421,10 +442,11 @@ end
     folder name changes; the name in the game's list comes from
     `level.dat` and stays the same, which is fine for now (renaming it
     means writing NBT, which only mp-helper can, and that is optional);
-  - `replace`: the existing world is moved to
-    `<to>/saves/.minepractice-replaced/<name>-<time>/` first, not deleted.
-    The game ignores folders without a `level.dat` at their top, so these
-    don't show up in its list;
+  - `replace`: the existing world is first moved to
+    `<to>/minepractice-backups/<name> <date time>/`, not deleted. That
+    folder is next to `saves`, not in it, so the game doesn't list the
+    backups, and its name says what it is to a player who finds it. The
+    launcher never deletes backups; the player does, when they want;
   - `skip`: not copied (already left out while copying).
 - Cancelled, failed or out of disk space: the staging folder is deleted
   and nothing in `<to>` has changed. Ruby's standard library can't ask
@@ -439,10 +461,10 @@ New methods, all compatible additions (protocol stays 2):
 
 | Method | Params | Result |
 | --- | --- | --- |
-| `loaders.list` | `minecraft` | `{minecraft, loaders: [{type, name, available, reason, latest, versions: [{version, stable}]}], cached}` |
+| `loaders.list` | `minecraft` | `{minecraft, loaders: [{type, name, available, reason, latest, versions: [{version, stable}]}], all: [{type, name, version, stable, rank}], cached}` |
 | `instances.folder_plan` | `id`, `folder`, `custom_folder` (optional) | The `WorldCopy::Plan` for moving to that folder: `{worlds: [{name, bytes, files, conflict, played_with_mods}], bytes, files, large}` |
-| `instances.change_folder` | `id`, `folder`, `custom_folder`, `resolutions` (`{world name: "keep_both" / "replace" / "skip"}`), `operation` (optional name) | Copies the worlds, then saves the folder. Progress: `copying`. Returns the instance |
-| `instances.prepare_mods` | `id`, `loader`, `loader_version` (optional: the latest), `resolutions`, `operation` | Installs the loader, copies the worlds if the instance used the shared folder, then saves `loader` and `folder: "own"`. Returns the instance |
+| `instances.change_folder` | `id`, `folder` (`"shared"` or `"own"` in 0.5.0; `"custom"` in a 0.5.x), `resolutions` (`{world name: "keep_both" / "replace" / "skip"}`), `operation` (optional name) | Copies the worlds, then saves the folder. Progress: `copying`. Returns `{instance, backups: [{world, path}]}` |
+| `instances.prepare_mods` | `id`, `loader`, `loader_version` (optional: the latest), `resolutions`, `operation` | Installs the loader, copies the worlds if the instance used the shared folder, then saves `loader` and `folder: "own"`. Returns `{instance, backups}`, like `change_folder` |
 | `operations.cancel` | `operation` | `{cancelled: true/false}`. Stops a `change_folder` or `prepare_mods` with that name (fails with `cancelled`) |
 
 `instances.prepare_mods`, step by step, in an order where a failure at
@@ -489,7 +511,7 @@ New error codes, each with a Chinese explanation in `Strings.Describe`:
 
 Opening the `mods` folder needs a new method too, because `browser.open`
 only opens web pages: `instances.open_folder` with `id` and `folder`
-(`"game"` or `"mods"`), which creates the folder if needed and opens it
+(`"game"`, `"mods"` or `"backups"`), which creates the folder if needed and opens it
 with `xdg-open` / `explorer.exe` / `open`. The backend picks the path, so
 the UI can't be used to open anything else.
 
@@ -519,9 +541,11 @@ New files and changes in `src/MinePractice/`:
     (`instances.open_folder`), **更改版本** (`LoaderDialog` again) and
     **卸载框架** (`ConfirmDialog`, then `instances.update` with
     `loader: null`);
-  - Save: when the folder choice changed, call `instances.folder_plan`
-    first; with worlds to copy, show `FolderCopyDialog`; otherwise
-    `instances.update` as today.
+  - Save: when the folder choice changed between shared and own, call
+    `instances.folder_plan` first; with worlds to copy, show
+    `FolderCopyDialog` and save through `instances.change_folder`;
+    otherwise, and for a custom folder until the 0.5.x release that
+    moves it, `instances.update` as today.
   - Three columns of today's 400 px make the window about 1,300 px wide,
     too wide for a 1,280 or 1,024 px screen of the Windows 7 era. Make
     each column 320 px when the third is shown.
@@ -533,8 +557,10 @@ New files and changes in `src/MinePractice/`:
   link (a `Button` styled as underlined text; alpha2 has no hyperlink
   control) opens `LoaderVersionsDialog`.
 - `LoaderVersionsDialog.cs` (new): a `ListBox` with a `DataTemplate`, like
-  the version list in `NewInstanceDialog`, one row per build: type,
-  version, "stable" or "beta". Picking one returns it to `LoaderDialog`.
+  the version list in `NewInstanceDialog`, showing `all` from
+  `loaders.list` in the order the backend sends it. One row per build:
+  the loader's name, the version, its `rank` ("#1", "#2", ...) and
+  "beta" when it isn't stable. Picking one returns it to `LoaderDialog`.
 - `FolderCopyDialog.cs` (new), the reusable popup. It gets the plan and a
   function that sends the request (`prepare_mods` or `change_folder`)
   with given resolutions and operation name:
@@ -547,7 +573,10 @@ New files and changes in `src/MinePractice/`:
      `ProgressBar`, the percentage, speed and time left (worked out from
      `bytes_done` over time in the UI: that is display, not a decision)
      and Cancel, which sends `operations.cancel`. If not large, the
-     dialog stays hidden and only the main window's progress bar moves.
+     dialog stays hidden and only the main window's progress bar moves;
+  4. if the result has `backups`, a message saying which worlds were
+     replaced and where the old ones are now, with the full path and an
+     **打开备份文件夹** button (`instances.open_folder`, `"backups"`).
 - `Strings.cs`: every new text in both languages. Suggested Chinese, in
   the UI's Microsoft style:
 
@@ -565,6 +594,9 @@ New files and changes in `src/MinePractice/`:
   | `TimeLeft(t)` | About {t} left | 大约剩余 {t} |
   | `ModdedWorldWarning` | These worlds were played with mods. Without the mods, they may not open, or blocks and items from mods will be gone. | 这些世界曾在有模组的情况下游玩。如果没有这些模组，它们可能无法打开，或者来自模组的方块和物品将会消失。 |
   | `KeepBoth` / `Replace` / `Skip` | Keep both / Replace / Skip | 保留两者 / 替换 / 跳过 |
+  | `BackupSaved(world, path)` | We replaced {world}. The old copy is saved in {path}. | 我们已替换 {world}。旧的副本已保存在 {path}。 |
+  | `OpenBackupFolder` | Open the backup folder | 打开备份文件夹 |
+  | `FolderHint(inUse)` (changed) | ... Now in use: {inUse}. When you change this, your worlds are copied to the new folder. | ……当前正在使用：{inUse}。当您更改此项时，您的世界将被复制到新的文件夹。 |
 
   The error codes above need their `Describe` entries too.
 
@@ -584,7 +616,8 @@ Backend (minitest, offline, through `FakeHttp`):
   libraries and the vanilla jar once, main class is Knot, the profile is
   saved and the second install is offline.
 - `world_copy_test.rb` (new), in a temporary folder: plan sizes and
-  conflicts; `keep_both`, `replace` (old world in `.minepractice-replaced`),
+  conflicts; `keep_both`, `replace` (old world in `minepractice-backups`,
+  and listed in `backups`),
   `skip`; cancel half way leaves the destination as it was; a changed
   plan fails with `folder_conflict`; symbolic links skipped; ENOSPC (by
   stubbing `write`) cleans up.
@@ -633,39 +666,38 @@ One topic per pull request, as CONTRIBUTING.md asks:
    `prepare_mods`, `operations.cancel`, `open_folder`, the new error codes
    and PROTOCOL.md.
 3. **UI.** Everything in the UI section.
-4. **Release 0.5.** Changelog, README feature list, roadmap.
+4. **Release 0.5.0.** Changelog, README feature list, roadmap.
+5. **0.5.x patch releases.** Moving to a custom folder with the copy
+   (`change_folder` with `"custom"`, removing the source after the copy
+   is checked). Until then, choosing a custom folder works as today and
+   copies nothing.
 
 NeoForge and Forge come after 0.5 and fit the same model (`loader.type`
 `"neoforge"`, its own version id), but their installer's processors are a
 separate design.
 
-## Decisions needed
+## Decisions
 
-- **Order of "more versions".** The design says newest first by release
-  time across all loaders, but neither API gives release times, only an
-  order. Options: (a) group by loader, each newest first, with the loader
-  in a column; (b) a switch at the top (Fabric / Quilt); (c) get dates by
-  asking Maven for each version, a few hundred extra requests. This plan
-  assumes (a).
-- **Folder changes without mods.** Today, switching between the shared
-  and an own folder moves no files ("a folder of its own starts empty").
-  With `FolderCopyDialog` in place, should every switch in Advanced
-  options copy worlds, or only preparing for mods and going back? This
-  plan copies on every switch made in the window, and keeps
-  `instances.update` (and `mp`) as they are.
-- **Replace keeps a backup.** "Replace" moves the old world to
-  `saves/.minepractice-replaced/` instead of deleting it, so nothing is
-  ever lost by one click. Those backups are never cleaned up by the
-  launcher; is that acceptable?
-- **Moving to a custom folder** (with the source removed afterwards) is
-  in the design but not needed for 0.5. This plan leaves it out; the
-  same `WorldCopy` can do it later.
-- **Quilt in mainland China.** BMCLAPI doesn't mirror Quilt, so Quilt
-  downloads there may be slow or fail. Ship Quilt anyway, or ship Fabric
-  first?
+Made by Bill on 2026-12-17, and already worked into the plan above:
+
+- **Order of "more versions":** the loaders take turns, one row each,
+  newest first, rather than one loader after another. Most players are
+  after the newest; everyone else opened Advanced options on purpose and
+  knows what they're looking for, and the numbers make a version easy
+  to find by its place.
+- **Folder changes without mods copy worlds too.** Every folder switch in
+  Advanced options goes through the copy and the popup. The `FolderHint`
+  text changes to say so. `instances.update` keeps its old meaning (no
+  copy) for other programs.
+- **Replace keeps a backup,** in `minepractice-backups` next to `saves`,
+  and the popup says where it is afterwards.
+- **Moving to a custom folder** comes in a 0.5.x patch release.
+- **Download speed is out of scope.** Quilt ships with Fabric in 0.5.0.
+  The BMCLAPI mirror stays an option for what it mirrors; nothing more is
+  done about how fast a loader downloads in any one country.
 
 ## Open questions
 
-None blocking beyond the decisions above. Snapshot instances get loaders too: if the loader
+None blocking. Snapshot instances get loaders too: if the loader
 meta API lists a build for that Minecraft version, it is offered;
 if not, the dialog says so for that instance.
