@@ -52,6 +52,26 @@ class VersionDetailsTest < Minitest::Test
     assert_equal paths.uniq, paths
   end
 
+  # As in 1.13 to 1.18: the same jar twice, the second time with natives.
+  def test_a_duplicate_library_keeps_its_natives
+    artifact = { "path" => "org/lwjgl/lwjgl/3.2.2/lwjgl-3.2.2.jar", "url" => "https://l/lwjgl.jar", "sha1" => "a", "size" => 1 }
+    natives = { "path" => "org/lwjgl/lwjgl/3.2.2/lwjgl-3.2.2-natives-linux.jar", "url" => "https://l/n.jar", "sha1" => "n", "size" => 2 }
+    v = MinePractice::VersionDetails.new(
+      "id" => "1.16.5", "mainClass" => "M",
+      "libraries" => [
+        { "name" => "org.lwjgl:lwjgl:3.2.2", "downloads" => { "artifact" => artifact } },
+        { "name" => "org.lwjgl:lwjgl:3.2.2", "natives" => { "linux" => "natives-linux" }, "extract" => { "exclude" => ["META-INF/"] },
+          "downloads" => { "artifact" => artifact, "classifiers" => { "natives-linux" => natives } } },
+      ]
+    )
+    libs = v.libraries(LINUX)
+
+    assert_equal 1, libs.size
+    assert_equal "org/lwjgl/lwjgl/3.2.2/lwjgl-3.2.2.jar", libs.first.artifact.path
+    assert_equal "org/lwjgl/lwjgl/3.2.2/lwjgl-3.2.2-natives-linux.jar", libs.first.natives.path
+    assert_equal ["META-INF/"], libs.first.exclude
+  end
+
   def test_old_style_library_without_downloads
     v = MinePractice::VersionDetails.new(
       "id" => "x", "mainClass" => "M",

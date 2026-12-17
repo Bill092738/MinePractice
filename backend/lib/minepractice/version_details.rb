@@ -106,18 +106,25 @@ module MinePractice
     end
 
     # The libraries that apply on +platform+, in file order, without duplicates.
+    # Versions 1.13 to 1.18 list LWJGL's jars twice, the second time with the
+    # natives for each system; a duplicate's natives are kept.
     def libraries(platform)
-      seen = {}
-      data.fetch("libraries", []).filter_map do |lib|
+      found = {}
+      data.fetch("libraries", []).each do |lib|
         next unless Rules.allows?(lib["rules"], platform: platform)
 
         library = build_library(lib, platform)
         key = library.artifact&.path || library.natives&.path
-        next if key.nil? || seen[key]
+        next if key.nil?
 
-        seen[key] = true
-        library
+        earlier = found[key]
+        if earlier.nil?
+          found[key] = library
+        elsif earlier.natives.nil? && library.natives
+          found[key] = earlier.with(natives: library.natives, exclude: library.exclude)
+        end
       end
+      found.values
     end
 
     private
