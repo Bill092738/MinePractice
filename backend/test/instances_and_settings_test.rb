@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require_relative "installer_test"
 
 class SettingsTest < Minitest::Test
   def test_defaults_without_a_file
@@ -168,6 +169,60 @@ class InstancesTest < Minitest::Test
     end
   end
 
+  def test_old_instance_files_load_without_a_loader
+    with_instances do |instances, layout|
+      FileUtils.mkdir_p(layout.instance_dir("old"))
+      File.write(layout.instance_file("old"), JSON.generate("name" => "Old", "version" => "1.21.4", "folder" => "own"))
+      old = instances.find("old")
+
+      assert_nil old.loader
+      refute old.played_with_mods
+      assert_equal "1.21.4", old.launch_version_id(layout)
+    end
+  end
+
+  def test_a_saved_loader_that_cant_be_read_is_ignored
+    with_instances do |instances, layout|
+      FileUtils.mkdir_p(layout.instance_dir("a"))
+      File.write(layout.instance_file("a"), JSON.generate("name" => "A", "version" => "1", "loader" => { "type" => "forge" }))
+
+      assert_nil instances.find("a").loader
+    end
+  end
+
+  def test_loader_rules
+    with_instances do |instances, layout|
+      instances.create(name: "A", version: "1.21.4")
+      assert_raises(MinePractice::InvalidRequestError) { instances.set_loader("a", { "type" => "fabric", "version" => "1" }, folder: "shared") }
+      modded = instances.set_loader("a", { "type" => "fabric", "version" => "0.20.1" }, folder: "own")
+
+      assert_equal({ "type" => "fabric", "version" => "0.20.1" }, modded.loader)
+      assert_equal "1.21.4-fabric-0.20.1", modded.launch_version_id(layout)
+      assert_equal({ "type" => "fabric", "version" => "0.20.1" }, JSON.parse(File.read(layout.instance_file("a")))["loader"])
+      error = assert_raises(MinePractice::InvalidRequestError) { instances.update("a", { "folder" => "shared" }) }
+      assert_match(/need a game folder of their own/, error.message)
+      assert_raises(MinePractice::InvalidRequestError) { instances.update("a", { "version" => "1.21.1" }) }
+      assert_raises(MinePractice::InvalidRequestError) { instances.update("a", { "loader" => { "type" => "quilt" } }) }
+      assert_equal "1.21.4", instances.update("a", { "version" => "1.21.4", "name" => "B" }).version
+      assert_equal "/srv/mc", instances.update("a", { "folder" => "custom", "custom_folder" => "/srv/mc" }).custom_folder
+
+      # Removing the loader and going back to the shared folder at once is fine.
+      plain = instances.update("a", { "loader" => nil, "folder" => "shared", "version" => "1.21.1" })
+      assert_nil plain.loader
+      assert_equal %w[shared 1.21.1], [plain.folder, plain.version]
+    end
+  end
+
+  def test_playing_with_a_loader_is_remembered
+    with_instances do |instances|
+      instances.create(name: "A", version: "1.21.4")
+      refute instances.played(instances.find("a")).played_with_mods
+      modded = instances.set_loader("a", { "type" => "quilt", "version" => "0.30.2" }, folder: "own")
+      assert instances.played(modded).played_with_mods
+      assert instances.update("a", { "loader" => nil }).played_with_mods
+    end
+  end
+
   def test_skips_broken_instance_files
     with_instances do |instances, layout|
       FileUtils.mkdir_p(layout.instance_dir("broken"))
@@ -194,6 +249,9 @@ class DownloadSourceTest < Minitest::Test
       "https://libraries.minecraft.net/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar" =>
         "https://bmclapi2.bangbang93.com/maven/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar",
       "https://resources.download.minecraft.net/ab/abcd" => "https://bmclapi2.bangbang93.com/assets/ab/abcd",
+      "https://meta.fabricmc.net/v2/versions/loader" => "https://bmclapi2.bangbang93.com/fabric-meta/v2/versions/loader",
+      "https://maven.fabricmc.net/net/fabricmc/fabric-loader/0.20.1/fabric-loader-0.20.1.jar" =>
+        "https://bmclapi2.bangbang93.com/maven/net/fabricmc/fabric-loader/0.20.1/fabric-loader-0.20.1.jar",
     }.each do |url, mirror|
       assert_equal [mirror, url], BMCLAPI.candidates(url)
     end
@@ -201,6 +259,8 @@ class DownloadSourceTest < Minitest::Test
 
   def test_bmclapi_leaves_other_urls_alone
     assert_equal ["https://example.com/x"], BMCLAPI.candidates("https://example.com/x")
+    quilt = "https://maven.quiltmc.org/repository/release/org/quiltmc/quilt-loader/0.30.2/quilt-loader-0.30.2.jar"
+    assert_equal [quilt], BMCLAPI.candidates(quilt)
     assert_equal ["https://libraries.minecraft.net.evil.com/x"], BMCLAPI.candidates("https://libraries.minecraft.net.evil.com/x")
   end
 
@@ -211,6 +271,18 @@ class DownloadSourceTest < Minitest::Test
     assert_equal ["https://bmclapi2.bangbang93.com/x.json", url], http.requested
 
     assert_raises(MinePractice::HttpError) { MinePractice::SourcedHttp.new(FakeHttp.new, BMCLAPI).get_json(url) }
+  end
+
+  # BMCLAPI's maven has no .sha1 files: its 404 must not be the answer.
+  def test_sourced_fetch_tries_the_original_after_a_mirror_error_status
+    url = "https://maven.fabricmc.net/x.jar.sha1"
+    mirror = "https://bmclapi2.bangbang93.com/maven/x.jar.sha1"
+    http = FakeHttp.new(mirror => FakeHttp::Reply.new(404, "Not Found"), url => "abc")
+    response = MinePractice::SourcedHttp.new(http, BMCLAPI).fetch(url)
+
+    assert_equal [200, "abc"], [response.status, response.body]
+    assert_equal 404, MinePractice::SourcedHttp.new(FakeHttp.new(url => FakeHttp::Reply.new(404)), BMCLAPI).fetch(url).status
+    assert_raises(MinePractice::HttpError) { MinePractice::SourcedHttp.new(FakeHttp.new, BMCLAPI).fetch(url) }
   end
 
   def test_unknown_source
@@ -274,6 +346,56 @@ class InstanceCLITest < Minitest::Test
     assert_match(/^survival\s+Survival\s+1\.21\.4/, run_cli(api, "instances")[1])
 
     assert_equal [0, "Deleted Survival\n", ""], run_cli(api, "instances", "delete", "survival")
+  end
+
+  def loader_api
+    http = FakeHttp.new(LoaderInstallTest.new("x").responses)
+    MinePractice::Api.new(http: http, platform: LINUX, env: { "MINEPRACTICE_HOME" => temp_data_dir },
+                          downloader: make_downloader(http))
+  end
+
+  def test_loaders
+    status, out, = run_cli(loader_api, "loaders", "1.21.4")
+
+    assert_equal 0, status
+    assert_match(/^Fabric: latest 0\.20\.1; 2 versions, newest 0\.20\.1, 0\.20\.0$/, out)
+    assert_match(/^Quilt: Quilt has no build for 1\.21\.4 yet\.$/, out)
+    assert_equal "1.21.4", JSON.parse(run_cli(loader_api, "loaders", "1.21.4", "--json")[1])["minecraft"]
+    assert_equal 2, run_cli(loader_api, "loaders").first
+  end
+
+  def test_prepare_mods_and_remove_the_loader
+    api = loader_api
+    run_cli(api, "instances", "create", "1.21.4", "--name", "My Mods")
+    status, out, = run_cli(api, "instances", "prepare-mods", "My Mods")
+
+    assert_equal 0, status
+    assert_match(/My Mods has Fabric 0\.20\.1 and plays in .*my-mods.game\./, out)
+    assert_match(/^my-mods\s+My Mods\s+1\.21\.4 \(Fabric 0\.20\.1\)/, run_cli(api, "instances")[1])
+
+    status, out, = run_cli(api, "instances", "remove-loader", "my-mods")
+    assert_equal 0, status
+    assert_match(/Removed the mod loader from My Mods; it still plays in .*my-mods.game/, out)
+  end
+
+  def test_prepare_mods_stops_at_conflicts_without_an_answer
+    api = loader_api
+    run_cli(api, "instances", "create", "1.21.4", "--name", "My Mods")
+    dirs = api.call("paths")
+    own = File.join(dirs[:data_dir], "instances", "my-mods", "game", "saves", "W")
+    [File.join(dirs[:game_dir], "saves", "W"), own].each do |world|
+      FileUtils.mkdir_p(world)
+      File.write(File.join(world, "level.dat"), world)
+    end
+    status, _, err = run_cli(api, "instances", "prepare-mods", "my-mods")
+
+    assert_equal 1, status
+    assert_match(/already has worlds called W/, err)
+    assert_nil api.call("instances.list")[:instances].first[:loader]
+
+    status, _, err = run_cli(api, "instances", "prepare-mods", "my-mods", "--on-conflict", "keep-both")
+    assert_equal 0, status
+    assert_match(/Copied W as W \(2\)/, err)
   end
 
   def test_settings

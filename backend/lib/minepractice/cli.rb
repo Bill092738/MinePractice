@@ -4,6 +4,7 @@ require "json"
 require "optparse"
 require_relative "api"
 require_relative "errors"
+require_relative "loaders"
 require_relative "server"
 require_relative "version"
 
@@ -20,6 +21,12 @@ module MinePractice
         instances [--json]                           List instances
         instances create VERSION [--name NAME]       Make an instance that plays VERSION
         instances delete INSTANCE                    Delete an instance (and its own game folder, if any)
+        instances prepare-mods INSTANCE [--loader fabric|quilt] [--loader-version V]
+                  [--on-conflict keep-both|replace|skip]
+                                                     Install a mod loader (default Fabric, its latest version);
+                                                     an instance on the shared folder gets its own, with its worlds
+        instances remove-loader INSTANCE             Remove the mod loader (the instance keeps its folder)
+        loaders VERSION [--json]                     List the Fabric and Quilt versions for a Minecraft version
         launch INSTANCE [--name NAME] [--memory MB]  Install if needed, then play (offline account NAME)
         launch INSTANCE --account ACCOUNT            Play with a skin-server account (or "offline")
         accounts [--json]                            List skin-server accounts (* plays)
@@ -57,6 +64,7 @@ module MinePractice
       when "install" then install(args)
       when "launch" then launch(args)
       when "instances" then instances(args)
+      when "loaders" then loaders(args)
       when "accounts" then accounts(args)
       when "settings" then settings(args)
       when "servers" then servers(args)
@@ -130,6 +138,11 @@ module MinePractice
         id = args[1] or return usage_error("instances delete needs an instance")
         deleted = @api.call("instances.delete", { "id" => id })
         say("Deleted #{deleted[:name]}")
+      when "prepare-mods" then prepare_mods(args.drop(1))
+      when "remove-loader"
+        id = args[1] or return usage_error("instances remove-loader needs an instance")
+        updated = @api.call("instances.update", { "id" => id, "loader" => nil })
+        say("Removed the mod loader from #{updated[:name]}; it still plays in #{updated[:game_dir]}")
       else list_instances(args)
       end
     end
@@ -142,9 +155,76 @@ module MinePractice
       return say("No instances yet. Make one with `mp instances create VERSION`.") if data[:instances].empty?
 
       data[:instances].each do |i|
-        @out.puts(format("%-20s %-24s %-12s %s", i[:id], i[:name], i[:version], i[:game_dir]))
+        version = i[:loader] ? "#{i[:version]} (#{i[:loader]['name']})" : i[:version]
+        @out.puts(format("%-20s %-24s %-12s %s", i[:id], i[:name], version, i[:game_dir]))
       end
       0
+    end
+
+    def loaders(args)
+      json = false
+      OptionParser.new { |o| o.on("--json") { json = true } }.parse!(args)
+      version = args.shift or return usage_error("loaders needs a Minecraft version, e.g. `mp loaders 1.21.4`")
+      data = @api.call("loaders.list", { "minecraft" => version })
+      return print_json(data) if json
+
+      @err.puts("(no connection: these are the lists saved last time)") if data[:cached]
+      data[:loaders].each do |l|
+        next @out.puts("#{l[:name]}: #{l[:reason]}") unless l[:available]
+
+        newest = l[:versions].first(5).map { |b| b[:stable] ? b[:version] : "#{b[:version]} (beta)" }
+        @out.puts("#{l[:name]}: latest #{l[:latest]}; #{l[:versions].size} versions, newest #{newest.join(', ')}")
+      end
+      0
+    end
+
+    CONFLICTS = { "keep-both" => "keep_both", "replace" => "replace", "skip" => "skip" }.freeze
+
+    def prepare_mods(args)
+      options = { loader: "fabric" }
+      OptionParser.new do |o|
+        o.on("--loader LOADER", Loaders::IDS) { |l| options[:loader] = l }
+        o.on("--loader-version VERSION") { |v| options[:version] = v }
+        o.on("--on-conflict ANSWER", CONFLICTS.keys) { |c| options[:conflict] = CONFLICTS.fetch(c) }
+      end.parse!(args)
+      id = args.shift or return usage_error("instances prepare-mods needs an instance")
+
+      list = @api.call("instances.list")[:instances]
+      instance = list.find { |i| i[:id] == id } || list.find { |i| i[:name] == id } or
+        raise InvalidRequestError, "there is no instance #{id.inspect}"
+      resolutions = {}
+      unless instance[:loader] || instance[:folder] != "shared"
+        plan = @api.call("instances.folder_plan", { "id" => instance[:id], "folder" => "own" })
+        conflicts = plan[:worlds].select { |w| w[:conflict] }.map { |w| w[:name] }
+        if conflicts.any? && options[:conflict].nil?
+          @err.puts("#{instance[:name]}'s own folder already has worlds called #{conflicts.join(', ')}.",
+                    "Say what to do with them: --on-conflict keep-both, replace (the old one is kept " \
+                    "in minepractice-backups) or skip.")
+          return 1
+        end
+        resolutions = conflicts.to_h { |name| [name, options[:conflict]] }
+      end
+
+      params = { "id" => instance[:id], "loader" => options[:loader], "resolutions" => resolutions,
+                 "operation" => "cli-#{Process.pid}" }
+      params["loader_version"] = options[:version] if options[:version]
+      reporter = Reporter.new(@out, @err)
+      result = with_cancel_on_interrupt(params["operation"]) { @api.call("instances.prepare_mods", params, reporter) }
+      reporter.done
+      updated = result[:instance]
+      result[:backups].each { |b| @err.puts("Replaced #{b[:world]}; the old one is in #{b[:path]}") }
+      result[:renamed].each { |from, to| @err.puts("Copied #{from} as #{to}") }
+      say("#{updated[:name]} has #{updated[:loader]['name']} and plays in #{updated[:game_dir]}. " \
+          "Put mods in its mods folder.")
+    end
+
+    # Ctrl+C cancels the operation instead of ending mp in the middle of it.
+    def with_cancel_on_interrupt(operation)
+      api = @api
+      previous = trap("INT") { Thread.new { api.call("operations.cancel", { "operation" => operation }) } }
+      yield
+    ensure
+      trap("INT", previous || "DEFAULT")
     end
 
     def create_instance(args)
@@ -347,6 +427,9 @@ module MinePractice
       def progress(stage:, **data)
         text = if stage == "downloading"
                  format("Downloading: %d/%d files, %.1f/%.1f MB", data[:files_done], data[:files_total],
+                        data[:bytes_done] / MB, data[:bytes_total] / MB)
+               elsif stage == "copying"
+                 format("Copying worlds: %d/%d files, %.1f/%.1f MB", data[:files_done], data[:files_total],
                         data[:bytes_done] / MB, data[:bytes_total] / MB)
                else
                  "#{stage.capitalize}..."

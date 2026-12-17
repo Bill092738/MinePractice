@@ -42,7 +42,7 @@ module MinePractice
     def classpath
       layout = @installed.layout
       entries = @installed.libraries.filter_map { |lib| lib.artifact && File.join(layout.libraries, lib.artifact.path) }
-      entries << layout.client_jar(@installed.details.id)
+      entries << layout.client_jar(@installed.details.jar_id)
       entries.join(@platform.classpath_separator)
     end
 

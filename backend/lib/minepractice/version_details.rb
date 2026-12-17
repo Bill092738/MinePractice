@@ -9,6 +9,10 @@ module MinePractice
   # download and how to start it. Handles both the modern format ("arguments",
   # natives as ordinary libraries) and the old one ("minecraftArguments",
   # separate "natives" jars that have to be unpacked).
+  #
+  # A mod loader's version file (Fabric's or Quilt's profile) is a patch on
+  # top of a vanilla one ("inheritsFrom"); VersionDetails.merge puts the two
+  # together into one that launches like any other.
   class VersionDetails
     LIBRARIES_URL = "https://libraries.minecraft.net/"
 
@@ -22,6 +26,38 @@ module MinePractice
 
     attr_reader :data
 
+    # +child+ (a loader's version file) on top of +parent+ (the vanilla one
+    # it inherits from): the parent's data with the child's id and main
+    # class, the parent's arguments followed by the child's, and the child's
+    # libraries followed by the parent's (a parent library the child also has,
+    # in any version, is left out: the loader's copy wins). Everything else
+    # (client jar, assets, Java, logging) is the parent's; "jar" names the
+    # parent, whose client jar is used.
+    def self.merge(parent, child)
+      unless parent.modern_arguments?
+        raise BadResponseError, "#{child.id} builds on #{parent.id}, whose version file is too old to add a mod loader to"
+      end
+
+      child_libraries = child.data.fetch("libraries", [])
+      taken = child_libraries.map { |lib| library_key(lib) }.compact.to_h { |key| [key, true] }
+      libraries = child_libraries + parent.data.fetch("libraries", []).reject { |lib| taken[library_key(lib)] }
+      arguments = %w[game jvm].to_h do |kind|
+        [kind, Array(parent.data.dig("arguments", kind)) + Array(child.data.dig("arguments", kind))]
+      end
+      new(parent.data.merge("id" => child.id, "inheritsFrom" => parent.id, "jar" => parent.jar_id,
+                            "mainClass" => child.main_class, "arguments" => arguments, "libraries" => libraries))
+    end
+
+    # "group:artifact[:classifier]" of a library entry, the part that names
+    # the library whatever its version; nil for an entry without a name.
+    def self.library_key(lib)
+      name = lib.is_a?(Hash) ? lib["name"] : nil
+      return nil unless name.is_a?(String)
+
+      group, artifact, _version, classifier = name.split("@", 2).first.split(":")
+      [group, artifact, classifier].compact.join(":")
+    end
+
     def initialize(data)
       raise BadResponseError, "a version file must be a JSON object" unless data.is_a?(Hash)
 
@@ -30,6 +66,9 @@ module MinePractice
     end
 
     def id = data.fetch("id")
+    # The version whose client jar this one plays: its own, or for a loader
+    # version, the vanilla version it builds on.
+    def jar_id = data["jar"] || id
     def type = data["type"] || "release"
     def main_class = data.fetch("mainClass")
     def modern_arguments? = data.key?("arguments")
@@ -46,7 +85,7 @@ module MinePractice
 
     def client_jar
       client = data.dig("downloads", "client") or raise BadResponseError, "version #{id} has no client download"
-      FileRef.new(path: "#{id}/#{id}.jar", url: client.fetch("url"), sha1: client["sha1"], size: client["size"])
+      FileRef.new(path: "#{jar_id}/#{jar_id}.jar", url: client.fetch("url"), sha1: client["sha1"], size: client["size"])
     end
 
     def asset_index
@@ -101,14 +140,17 @@ module MinePractice
     end
 
     # From a "downloads" entry when there is one, otherwise from the Maven name
-    # and the library's repository URL.
+    # and the library's repository URL. Loaders' version files put the
+    # checksum and size of such a library in the entry itself.
     def file_ref(download, maven_name, lib)
       if download
         FileRef.new(path: download["path"] || Maven.path(maven_name), url: download.fetch("url"),
                     sha1: download["sha1"], size: download["size"])
       else
         path = Maven.path(maven_name)
-        FileRef.new(path: path, url: (lib["url"] || LIBRARIES_URL).chomp("/") + "/" + path, sha1: nil, size: nil)
+        own = maven_name == lib["name"]
+        FileRef.new(path: path, url: (lib["url"] || LIBRARIES_URL).chomp("/") + "/" + path,
+                    sha1: own ? lib["sha1"] : nil, size: own ? lib["size"] : nil)
       end
     end
   end

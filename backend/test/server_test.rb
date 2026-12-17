@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require_relative "installer_test"
 
 class ServerTest < Minitest::Test
   # Runs the server over the given request lines and returns every message it wrote.
@@ -64,5 +65,33 @@ class ServerTest < Minitest::Test
     ids = messages.select { |m| m.key?("result") }.map { |m| m["id"] }.sort
 
     assert_equal [1, 2], ids
+  end
+
+  def test_loader_and_folder_methods_message_shapes
+    responses = LoaderInstallTest.new("x").responses
+    http = FakeHttp.new(responses)
+    dir = temp_data_dir
+    api = MinePractice::Api.new(http: http, env: { "MINEPRACTICE_HOME" => dir }, platform: LINUX,
+                                downloader: make_downloader(http), folder_opener: ->(_) {})
+    api.call("instances.create", { "name" => "M", "version" => "1.21.4" })
+    messages = serve('{"id": 1, "method": "loaders.list", "params": {"minecraft": "1.21.4"}}',
+                     '{"id": 2, "method": "instances.folder_plan", "params": {"id": "m", "folder": "own"}}',
+                     '{"id": 3, "method": "operations.cancel", "params": {"operation": "nope"}}',
+                     '{"id": 4, "method": "instances.open_folder", "params": {"id": "m", "folder": "mods"}}',
+                     api: api)
+    # Alone: requests run at the same time, and this one changes the instance's folder.
+    messages += serve('{"id": 5, "method": "instances.prepare_mods", "params": {"id": "m", "loader": "fabric", "operation": "p"}}',
+                      api: api)
+    result = ->(id) { messages.find { |m| m["id"] == id && m.key?("result") }&.fetch("result") }
+
+    assert_equal %w[minecraft loaders all cached], result.(1).keys
+    assert_equal %w[type name available reason latest versions], result.(1)["loaders"].first.keys
+    assert_equal %w[type name version stable rank], result.(1)["all"].first.keys
+    assert_equal({ "worlds" => [], "bytes" => 0, "files" => 0, "large" => false }, result.(2))
+    assert_equal({ "cancelled" => false }, result.(3))
+    assert_equal File.join(dir, "game", "mods"), result.(4)["path"]
+    assert_equal %w[instance backups renamed], result.(5).keys
+    assert_equal({ "type" => "fabric", "version" => "0.20.1", "name" => "Fabric 0.20.1" }, result.(5)["instance"]["loader"])
+    assert(messages.any? { |m| m["id"] == 5 && m["event"] == "progress" && m["data"]["stage"] == "loader" })
   end
 end

@@ -39,4 +39,27 @@ module MinePractice
 
     attr_reader :code
   end
+
+  # The player cancelled something that was waiting or running: a sign-in
+  # waiting for the browser, or copying worlds (operations.cancel).
+  class CancelledError < Error
+    def code = "cancelled"
+  end
+
+  # The worlds to copy changed since the player saw the plan, or a world
+  # whose name is taken in the destination has no answer: ask again.
+  class FolderConflictError < Error
+    def code = "folder_conflict"
+  end
+
+  # The disk ran out of space while copying worlds. Nothing was changed.
+  class DiskFullError < Error
+    def code = "disk_full"
+  end
+
+  # Copying worlds failed for another reason (a file couldn't be read or
+  # written). Nothing was changed.
+  class CopyError < Error
+    def code = "copy_failed"
+  end
 end
