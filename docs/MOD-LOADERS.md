@@ -138,10 +138,19 @@ lot of data, so it is a real file operation, not a settings flip:
   the Windows 8 file-transfer dialog: one progress bar, percentage,
   speed, time remaining, and a cancel button. No other interaction
   is blocked behind it than the instance being moved.
-- What counts as "large" (show the popup) versus instant is a
-  threshold to pick during implementation; total size is known
-  before copying starts, so the decision is made up front, not
-  mid-copy.
+- What counts as "large" is decided up front from the copy plan
+  (total bytes and file count are known before copying starts).
+  The floor hardware is a 5400 rpm 2.5" laptop drive with a small
+  cache, since the launcher is headed for Windows 7 era machines;
+  anything slower (running from a USB stick) is out of scope. Such
+  a drive copies sequentially at roughly 50-80 MB/s but far slower
+  across the many small files a world contains, where seeks
+  dominate. So the popup appears when the plan exceeds **64 MB or
+  1,000 files**, whichever comes first: below both, even the floor
+  drive finishes in about two seconds, which reads as instant;
+  above either, the player deserves a progress bar and a cancel
+  button. The numbers are a starting point to tune against real
+  hardware, not a promise.
 - The popup is one reusable component for every folder operation
   (prepare, merge back, custom folder), not a one-off: it owns the
   progress display, cancellation, warnings, and conflict questions
@@ -179,6 +188,6 @@ every question up front and then just watches the progress bar.
 
 ## Open questions
 
-- Snapshot Minecraft versions: Fabric supports some snapshots. Offer
-  loaders for snapshots, or releases only for 0.5?
-- The size threshold for showing the transfer popup.
+None blocking. Snapshot instances get loaders too: if the loader
+meta API lists a build for that Minecraft version, it is offered;
+if not, the dialog says so for that instance.
