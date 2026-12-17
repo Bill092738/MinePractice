@@ -55,7 +55,8 @@ Planned features. Checked ones work today.
 - [x] **Instances.** Each instance has its own version. They share your worlds, or get a game folder of their own for mods.
 - [x] **Server status.** See which of your multiplayer servers are online, with their players and message of the day, or check any address. In **More features**.
 - [x] **Reliable downloads.** Parallel downloads with checksum checks and resume, and an optional [BMCLAPI](https://bmclapidoc.bangbang93.com) mirror for faster downloads in mainland China.
-- [ ] **Mods and modpacks.** Fabric, Quilt, NeoForge and Forge; mods and `.mrpack` modpacks from [Modrinth](https://modrinth.com).
+- [x] **Mod loaders.** Fabric or Quilt for an instance, from **Prepare for mods** in Advanced options. The instance gets a game folder of its own, and your worlds are copied there. Coming in 0.5.
+- [ ] **Mods and modpacks.** NeoForge and Forge; mods and `.mrpack` modpacks from [Modrinth](https://modrinth.com).
 - [ ] **Simple packages.** An AppImage on Linux. An MSI on Windows that installs for your user only, so it needs no admin rights.
 
 ## Download

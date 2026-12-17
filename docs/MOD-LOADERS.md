@@ -1,10 +1,13 @@
 # Mod loaders: design for 0.5
 
-Status: design proposal, written by 圆头耄耋 at Bill's request on
-2026-12-17. No code yet; this document is the plan to argue with before
-anyone implements M4 (see [ROADMAP.md](ROADMAP.md)). The
-[Implementation](#implementation) section, added the same day, says how
-to build it, file by file.
+Status: implemented for 0.5.0 (steps 1 to 3 of the
+[order of work](#order-of-work)). Designed by 圆头耄耋 at Bill's request on
+2026-12-17, as the plan to argue with before anyone implemented M4 (see
+[ROADMAP.md](ROADMAP.md)). The [Implementation](#implementation) section,
+added the same day, says how to build it, file by file;
+[What the real servers said](#what-the-real-servers-said) records where the
+code differs from it, after checking against meta.fabricmc.net and
+meta.quiltmc.org.
 
 ## The guiding constraint
 
@@ -259,6 +262,38 @@ from `https://maven.quiltmc.org/repository/release/` (group `org.quiltmc`) and
 Fabric's maven (`net.fabricmc`). Quilt's "hashed" mappings are no longer
 used; HMCL ignores them and so do we. Quilt versions with `-beta` in them
 are not "latest".
+
+### What the real servers said
+
+Checked on 2026-12-17, when both meta servers could be reached. The
+fixtures in `backend/test/fixtures/loaders/` are their answers, trimmed.
+
+- **Fabric's library checksums:** confirmed. `sha1` and `size` are at the
+  top of the entry; the loader and intermediary have neither, and their
+  maven has `.sha1` files.
+- **Fabric's `stable`** marks only the newest release: 0.20.1 is stable,
+  0.20.0 and everything older is not, although they were releases. So a
+  Fabric version counts as stable when it is the stable one or older, and
+  only versions newer than it are betas.
+- **Quilt's profile** is at `/v3/versions/loader/<mc>/<loader>/profile/json`
+  as expected, but none of its libraries has a checksum: all of them are
+  fetched from the mavens' `.sha1` files (11 small requests, four at a
+  time). It also lists `org.quiltmc:hashed`; it is kept, as Quilt's own
+  installer does.
+- **Quilt ignores `?limit=1`**: `/v3/versions/loader/1.21.4?limit=1` is 900
+  KB. Whether a loader has a build for a Minecraft version therefore comes
+  from `/versions/game` (about 30 KB, the versions it has mappings for),
+  for both loaders. It is the same for every Minecraft version, so it is
+  saved whole and the dialog works offline for any version.
+- **No build** is status 400 and `[]` for Fabric, 404 for Quilt. Quilt has
+  no build for 26.x yet; Fabric does, without intermediary.
+- **BMCLAPI's maven has no `.sha1` files** (404) and its copy of Fabric's
+  meta server was very slow. Both fall back to Fabric's own servers.
+- An instance on a **custom folder** keeps it when prepared for mods: it is
+  already not the shared folder, and the launcher doesn't move the player's
+  own folder. Only shared becomes own.
+- One more error code, `copy_failed`, for a copy that fails for another
+  reason than a full disk (a file that can't be read, say).
 
 **BMCLAPI** mirrors Fabric (HMCL's rules: `https://meta.fabricmc.net` to
 `<root>/fabric-meta`, `https://maven.fabricmc.net` to `<root>/maven`). HMCL

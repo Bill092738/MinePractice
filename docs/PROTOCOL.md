@@ -12,6 +12,12 @@ version. Launcher 0.2.3 added `features.list`, `servers.list` and
 isn't affected. Launcher 0.4 added skin-server accounts (the `accounts.*`
 methods, `browser.open`, the `device_code` event, the `account` parameter of
 `game.launch` and three error codes), all of them compatible additions.
+Launcher 0.5 added mod loaders: `loaders.list`, `instances.prepare_mods`,
+copying worlds between game folders (`instances.folder_plan`,
+`instances.change_folder`, `operations.cancel`), `instances.open_folder`,
+the instance fields `loader` and `played_with_mods`, the progress stages
+`loader` and `copying`, and four error codes. Those are compatible additions
+too.
 
 ## Messages
 
@@ -70,13 +76,17 @@ and sends events the whole time it runs.
 | `download_failed` | Files couldn't be downloaded or failed their checksum, even after retries. |
 | `bad_archive` | A downloaded archive (a natives jar) couldn't be unpacked. |
 | `unsupported` | Not possible on this platform, e.g. Mojang has no Java runtime for it. |
-| `instance_running` | The instance's game is running, so it can't be deleted or started again. |
+| `instance_running` | The instance's game is running, so it can't be deleted or started again; or the instance is busy (being prepared for mods, its worlds being copied), or a game plays in a folder that is being copied. The message says which. |
 | `helper_unavailable` | mp-helper, which this needs, is missing, couldn't start or has another version. The message says which. |
 | `server_unreachable` | A Minecraft server couldn't be found or connected to, or didn't answer in time. |
 | `bad_file` | A file of the game (such as `servers.dat`) couldn't be read or is damaged, or a skin isn't a valid skin. |
 | `auth_failed` | A skin server refused to sign in: a wrong password, a player who said no in the browser, or a code that expired. The message is the server's, when it gives one. |
 | `account_expired` | A saved sign-in no longer works; the player has to sign in again. |
-| `cancelled` | A sign-in waiting for the browser was cancelled (`accounts.cancel_login`). |
+| `cancelled` | A sign-in waiting for the browser was cancelled (`accounts.cancel_login`), or an operation was (`operations.cancel`). |
+| `no_loader_build` | The mod loader has no build for this Minecraft version (yet), or no such loader version. |
+| `folder_conflict` | The worlds to copy changed since `instances.folder_plan`, or a world whose name is taken has no answer in `resolutions`. Plan again and ask the player. |
+| `disk_full` | The disk ran out of space while copying worlds. Nothing was changed. |
+| `copy_failed` | Copying worlds failed for another reason (a file couldn't be read or written). Nothing was changed. |
 | `internal_error` | A bug in the backend (or in mp-helper). Details are on its stderr. |
 
 The UI adds one code of its own, `backend_not_running`: the backend couldn't
@@ -131,6 +141,7 @@ Progress, in this order:
 | `stage` | Meaning |
 | --- | --- |
 | `version` | Fetching the version file |
+| `loader` | Only with a mod loader (`game.launch` of a prepared instance, `instances.prepare_mods`): its version file, fetched the first time and then kept |
 | `java` | Checking the Java runtime |
 | `assets` | Fetching the asset index |
 | `downloading` | Downloading; also `files_done`, `files_total`, `bytes_done`, `bytes_total`. Sent a few times a second. |
@@ -181,6 +192,8 @@ Returns `{"instances": [...]}`, most recently played first. Each instance:
 | `installed` | boolean | Whether its version is installed |
 | `has_own_folder` | boolean | Whether `instances/<id>/game` exists, so deleting the instance deletes worlds |
 | `running` | boolean | Whether its game is running |
+| `loader` | object or null | Its mod loader, once prepared for mods (`instances.prepare_mods`): `{"type": "fabric", "version": "0.20.1", "name": "Fabric 0.20.1"}`. `name` is for showing |
+| `played_with_mods` | boolean | Set the first time it plays with a loader, and never cleared: its worlds may need mods from then on |
 | `created_at`, `last_played_at` | string or null | ISO 8601, UTC |
 
 ### `instances.create`
@@ -192,16 +205,177 @@ downloaded until the instance is played. Returns the new instance.
 ### `instances.update`
 
 Params: `id`, plus any of `name`, `version`, `folder`, `custom_folder`,
-`java_path`. An empty string or `null` clears `custom_folder` or `java_path`.
-Paths must be full paths, `java_path` must exist, and `"custom"` needs a
-`custom_folder`. Changing the folder moves no files. Returns the instance.
+`java_path`, `loader`. An empty string or `null` clears `custom_folder` or
+`java_path`. Paths must be full paths, `java_path` must exist, and `"custom"`
+needs a `custom_folder`. Changing the folder here moves no files (to copy the
+worlds, use `instances.change_folder`). Returns the instance.
+
+`loader` can only be `null`: that removes the mod loader. The instance keeps
+its folder; nothing is moved. A loader is added with
+`instances.prepare_mods`. While the instance has a loader, `folder:
+"shared"` and a different `version` are refused (`invalid_request`): mods
+live in the game folder and are made for one Minecraft version.
 
 ### `instances.delete`
 
 Params: `id`. Deletes `instances/<id>/`, which includes the instance's own
 game folder if it has one. The shared folder and custom folders are never
-touched. Fails with `instance_running` while its game runs. Returns the
-deleted instance.
+touched. Fails with `instance_running` while its game runs or it is busy.
+Returns the deleted instance.
+
+## Mod loaders and game folders
+
+An instance is prepared for mods with `instances.prepare_mods`: the launcher
+installs a mod loader (Fabric or Quilt) and, if the instance played in the
+shared folder, gives it its own folder and copies the shared folder's worlds
+there. Adding mods themselves isn't part of the protocol yet; players put
+them in the `mods` folder (`instances.open_folder`).
+
+Moving an instance between the shared folder and its own copies its worlds
+(only the worlds: options, screenshots and resource packs stay behind). A
+copy is planned first, so the player can answer every question up front,
+then run. The source is never changed. A world whose name is taken in the
+destination needs an answer:
+
+| Answer | What happens |
+| --- | --- |
+| `keep_both` | The copy gets a free name, `My World (2)`. Only the folder name changes; the game's list still shows the name inside the world |
+| `replace` | The world already there is moved to `minepractice-backups/<name> <date> <time>` in that game folder (next to `saves`, so the game doesn't list it) and the copy takes its place. The launcher never deletes backups |
+| `skip` | That world isn't copied |
+
+Copies go to a staging folder in the destination first and are only moved
+into place once everything was copied and has the right size. Cancelled,
+failed (`copy_failed`) or out of space (`disk_full`), the destination is as
+it was. While copying, `progress` events have:
+
+```json
+{"stage": "copying", "files_done": 120, "files_total": 2400, "bytes_done": 7340032,
+ "bytes_total": 268435456, "current": "My World/region/r.0.0.mca"}
+```
+
+A copy is refused (`instance_running`) while a game plays in either folder,
+and no game can start in them while it runs. The instance itself is busy
+during `instances.prepare_mods` and `instances.change_folder`: `game.launch`,
+`instances.update`, `instances.delete` and another of these fail with
+`instance_running`.
+
+### `loaders.list`
+
+Params: `minecraft`, a Minecraft version. Progress: `{"stage":
+"fetching_loaders"}`. Returns the mod loaders, in alphabetical order, and
+their versions for it:
+
+```json
+{
+  "minecraft": "1.21.4",
+  "loaders": [
+    {"type": "fabric", "name": "Fabric", "available": true, "reason": null, "latest": "0.20.1",
+     "versions": [{"version": "0.20.1", "stable": true}, {"version": "0.20.0", "stable": true}]},
+    {"type": "quilt", "name": "Quilt", "available": false,
+     "reason": "Quilt has no build for 1.21.4 yet.", "latest": null, "versions": []}
+  ],
+  "all": [
+    {"type": "fabric", "name": "Fabric", "version": "0.20.1", "stable": true, "rank": 1},
+    {"type": "fabric", "name": "Fabric", "version": "0.20.0", "stable": true, "rank": 2}
+  ],
+  "cached": false
+}
+```
+
+- `versions` is newest first, as the loader's server lists them (neither
+  server says when a version came out). `stable` is false for test versions
+  (Quilt's `-beta` and `-pre`; Fabric's versions newer than its latest
+  release). `latest` is the newest stable one.
+- `available` is false when the loader has no build for that Minecraft
+  version, or its server can't be reached and nothing was saved; `reason`
+  says which, for the player.
+- `all` is the "more versions" list, ready to show: the available loaders
+  take turns, one version each, newest first, until every list runs out.
+  `rank` is a version's place in its own loader's list, 1 for the newest.
+- The lists are saved in `versions/loaders-<type>.json`. If a server can't
+  be reached, the saved list is used and `cached` is true. Fails with
+  `http_error` only if no loader's server can be reached and nothing was
+  saved.
+
+With the `bmclapi` download source, Fabric's meta server and maven come from
+the mirror first. Quilt's aren't mirrored.
+
+### `instances.prepare_mods`
+
+Params:
+
+| Name | Type | Notes |
+| --- | --- | --- |
+| `id` | string | Instance id |
+| `loader` | string | `"fabric"` or `"quilt"` |
+| `loader_version` | string | Optional: the loader's `latest` for the instance's version |
+| `resolutions` | object | Optional: world name to `"keep_both"`, `"replace"` or `"skip"`, for every world whose name is taken in the instance's own folder (see `instances.folder_plan`) |
+| `operation` | string | Optional: a name for `operations.cancel` |
+
+In this order, so that a failure at any step leaves the instance as it was:
+
+1. Checks that the instance isn't running or busy, and that the loader has a
+   build for its version (`no_loader_build` otherwise).
+2. Installs the loader on top of the Minecraft version, with the progress of
+   `version.install` (`loader` comes after `version`). The loader's version
+   file is saved as `versions/<mc>-<type>-<loader>/` (for example
+   `1.21.4-fabric-0.20.1`), so a prepared instance starts offline.
+3. If the instance used the shared folder: copies the worlds into its own
+   folder (`copying`). A custom folder is kept as it is.
+4. Saves `loader`, and `folder: "own"` if it was shared.
+
+On an instance that already has a loader, it changes the loader or its
+version; no worlds are copied. Cancelling (`operations.cancel`) takes effect
+after the download and during the copy. Returns:
+
+```json
+{"instance": {...}, "backups": [{"world": "My World", "path": ".../minepractice-backups/My World 2026-12-17 18-30-05"}],
+ "renamed": {"Other World": "Other World (2)"}}
+```
+
+### `instances.folder_plan`
+
+Params: `id`, `folder` (`"shared"`, `"own"` or `"custom"`), `custom_folder`
+(for `"custom"`, optional: the instance's). Says what moving the instance to
+that folder would copy, without changing anything:
+
+```json
+{"worlds": [{"name": "My World", "bytes": 52428800, "files": 640, "conflict": true, "played_with_mods": false}],
+ "bytes": 52428800, "files": 640, "large": false}
+```
+
+A world is a folder in `saves` with a `level.dat`. `conflict`: a world of
+that name is already in the destination. `played_with_mods`: the instance
+played with a mod loader and the world is in its own (or custom) folder, so
+it may not open without the mods; warn before copying it to the shared
+folder. `large` is true above 64 MB or 1,000 files: show a progress window
+with a cancel button. Below both, even a slow laptop drive copies it in about
+two seconds. Moving to the folder the instance already uses copies nothing.
+
+### `instances.change_folder`
+
+Params: `id`, `folder` (`"shared"` or `"own"`), `resolutions` and
+`operation` (as for `instances.prepare_mods`). Copies the instance's worlds
+into that folder, then saves it. With a loader, `"shared"` is refused.
+`"custom"` is refused for now: copying to a folder the player chooses comes
+in a later version, and `instances.update` changes to one without copying.
+Progress: `copying`. Returns `{"instance", "backups", "renamed"}`, like
+`instances.prepare_mods`.
+
+### `instances.open_folder`
+
+Params: `id`, `folder`: `"game"` (the instance's game folder), `"mods"` or
+`"backups"` (`minepractice-backups`), both inside it. Makes the folder if
+needed and opens it in the file manager (`xdg-open`, `explorer.exe`). The
+backend picks the path, so nothing else can be opened. Returns `{"path":
+"..."}`. Fails with `unsupported` if no file manager can be started.
+
+### `operations.cancel`
+
+Params: `operation`, as given to `instances.prepare_mods` or
+`instances.change_folder`. That operation stops and fails with `cancelled`,
+leaving everything as it was. Returns `{"cancelled": true}`, or false if no
+such operation is running.
 
 ### `game.launch`
 
@@ -224,7 +398,9 @@ with authlib-injector as a Java agent, the server's metadata prefetched, and
 the account's player name, UUID and access token.
 
 Then it installs the instance's version like `version.install` (same progress events;
-no Java is downloaded if the instance has a `java_path`), sends
+no Java is downloaded if the instance has a `java_path`), with its mod loader
+if it has one (the `loader` stage; the game then starts through the loader,
+and `played_with_mods` is set), sends
 `{"stage": "starting"}`, starts the game and sends `started`. Then it sends a
 `log` event for every log entry until the game exits. The `jvm_args` setting
 goes on the Java command line after `-Xmx`.
@@ -232,7 +408,7 @@ goes on the Java command line after `-Xmx`.
 The game plays in the instance's game folder and writes its output to
 `logs/<instance id>.log` in the data dir. It runs in its own process group, so
 it keeps running if the launcher closes. One instance can't run twice at once
-(`instance_running`).
+(`instance_running`), and a busy instance can't start.
 
 Returns `{"exit_code": 0, "signal": null, "log_file": "..."}`. `exit_code` is
 `null` if the game was killed by a signal.
