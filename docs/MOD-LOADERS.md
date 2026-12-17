@@ -75,32 +75,66 @@ password sign-in while browser sign-in waits on LittleSkin.
 
 ## UI plan
 
-UI work is with Opus 5.5; this is the shape it needs to fit:
+UI work is with Opus 5.5; this is the shape it needs to fit. The UI is
+code-built (no XAML), so a column that only exists for prepared
+instances is just a conditional in the layout code; nothing about
+Perspex blocks any of this.
 
 - Home screen and instance creation: unchanged.
 - Advanced options, per instance: the **为添加模组作准备** button.
   Clicking it opens the loader dialog (framework, then version;
   default to the latest stable loader version so most players just
   confirm).
-- After preparation: the folder setting shows the instance's own
-  folder selected, with the shared option greyed out and a short
-  explanation. The instance shows its loader somewhere quiet (for
-  example next to the version in Advanced options), not on the home
-  screen.
-- Removing a loader later (back to vanilla) should be possible from
-  the same place; whether the folder then stays separate or can be
-  shared again is an open question below.
+- After preparation, selecting that instance and opening Advanced
+  options unlocks a **third column** on the right, which only
+  prepared instances have. It holds the mod-side controls:
+  - open the instance's `mods/` folder;
+  - the installed loader and its version, shown plainly;
+  - **卸载框架** (uninstall the loader).
+- While a loader is installed, the folder setting shows the
+  instance's own folder selected, with the shared option greyed out
+  and a short explanation of why it is unavailable.
+
+### Uninstalling the loader
+
+Uninstalling only removes the loader; it does not move anything. The
+folder choice stays on the instance's own folder, and the shared
+option simply stops being greyed out next time Advanced options
+opens. If the player wants the shared folder back, they switch it
+themselves. This is deliberate: worlds and settings already live in
+the own folder, and silently moving them back could overwrite or
+strand data. The launcher never relocates a player's files without
+being asked.
+
+### Moving an instance folder, with progress
+
+Switching folders (shared to own during preparation, own back to
+shared after uninstall, or to a custom folder) can mean copying a
+lot of data, so it is a real file operation, not a settings flip:
+
+- The backend does the copy and reports progress through the
+  protocol, the same way downloads already report progress
+  (bytes copied / total bytes, current file). The copy must be
+  cancellable, and the source is only removed after the copy
+  finishes and verifies; a cancelled or failed move leaves the
+  instance pointing at the original folder, untouched.
+- Small moves (or same-volume renames, which are instant) just
+  happen. For a large copy, the UI shows a small popup modelled on
+  the Windows 8 file-transfer dialog: one progress bar, percentage,
+  speed, time remaining, and a cancel button. No other interaction
+  is blocked behind it than the instance being moved.
+- What counts as "large" (show the popup) versus instant is a
+  threshold to pick during implementation; total size is known
+  before copying starts, so the decision is made up front, not
+  mid-copy.
 
 ## Open questions
 
-- When a player removes the loader, does the instance keep its own
-  folder (worlds and settings already live there), or offer to move
-  back to the shared folder? Keeping it is safer; offering the move
-  is friendlier.
 - Loader version choice: latest stable by default with the full list
   in the dialog (assumed above), or pinned choices only?
 - Snapshot Minecraft versions: Fabric supports some snapshots. Offer
   loaders for snapshots, or releases only for 0.5?
-- Where do mod files go in 0.5, before M5? The instance folder will
-  have a `mods/` directory; a button to open it would help early
-  testers without promising a mod manager.
+- The size threshold for showing the transfer popup, and whether
+  preparation's automatic switch to the own folder copies the
+  shared folder's contents (worlds carry over, but so does
+  everything else) or starts empty.
