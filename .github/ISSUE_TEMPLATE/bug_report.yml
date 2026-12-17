@@ -1,0 +1,78 @@
+name: Bug report
+description: Something in MinePractice doesn't work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Please check the [open issues](https://github.com/Bill092738/MinePractice/issues) first, and the [Limitations](https://github.com/Bill092738/MinePractice#limitations) in the README.
+        A security problem goes in a [private report](https://github.com/Bill092738/MinePractice/security/advisories/new), not here.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Create an instance for 1.20.1
+        2. Press Play
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: MinePractice version
+      description: In Advanced options → About MinePractice, or `mp version`.
+      placeholder: "0.4.2"
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: How you run it
+      options:
+        - Linux, AppImage
+        - Windows, MSI
+        - Built from source
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: "Ubuntu 24.04, Fedora 41, Windows 11, ..."
+    validations:
+      required: true
+  - type: input
+    id: minecraft
+    attributes:
+      label: Minecraft version
+      description: If the bug is about a version or starting the game.
+      placeholder: "1.21.4"
+  - type: dropdown
+    id: account
+    attributes:
+      label: Account
+      options:
+        - Offline
+        - LittleSkin
+        - Another skin server
+        - Doesn't matter
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: |
+        The last lines of the launcher's log in the main window (a screenshot is fine), or the game's output in `logs/<instance>.log` in the data folder (`~/.local/share/minepractice` on Linux, `%APPDATA%\.minepractice` on Windows). Remove anything private first.
+      render: text
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: For anything you can see in the window.

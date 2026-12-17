@@ -159,6 +159,9 @@ and [CONTRIBUTING.md](CONTRIBUTING.md) for where each kind of change goes.
 | --- | --- |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to contribute: where each kind of change goes (Ruby backend, D helper, C# UI, protocol) |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each release |
+| [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | How we treat each other, and how to report a problem |
+| [SECURITY.md](SECURITY.md) | Which versions get security fixes, and how to report a vulnerability privately |
+| [ACCESSIBILITY.md](ACCESSIBILITY.md) | What works with assistive technology today, and how to report a barrier |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Releases, milestones and progress |
 | [docs/RELEASING.md](docs/RELEASING.md) | How releases and packages are made |
 | [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) | Third-party software in the packages, and its licenses |

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/Bill092738/MinePractice/security/advisories/new
+    about: Report it privately, not in a public issue. See SECURITY.md.
+  - name: Download MinePractice
+    url: https://bill092738.github.io/MinePractice/
+    about: The website, with the latest release.
