@@ -85,7 +85,7 @@ class ServerTest < Minitest::Test
     result = ->(id) { messages.find { |m| m["id"] == id && m.key?("result") }&.fetch("result") }
 
     assert_equal %w[minecraft loaders all cached], result.(1).keys
-    assert_equal %w[type name available reason latest versions], result.(1)["loaders"].first.keys
+    assert_equal %w[type name available reason reason_code latest versions], result.(1)["loaders"].first.keys
     assert_equal %w[type name version stable rank], result.(1)["all"].first.keys
     assert_equal({ "worlds" => [], "bytes" => 0, "files" => 0, "large" => false }, result.(2))
     assert_equal({ "cancelled" => false }, result.(3))

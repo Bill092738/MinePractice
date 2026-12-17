@@ -70,6 +70,8 @@ class LoadersTest < Minitest::Test
     assert fabric[:available]
     refute quilt[:available]
     assert_equal "Quilt has no build for 26.4.1 yet.", quilt[:reason]
+    assert_equal "no_build", quilt[:reason_code]
+    assert_nil fabric[:reason_code]
     assert_empty quilt[:versions]
     assert_nil quilt[:latest]
     assert_equal %w[fabric], data[:all].map { |b| b[:type] }.uniq
@@ -115,6 +117,7 @@ class LoadersTest < Minitest::Test
 
     refute quilt[:available]
     assert_match(/Quilt's server can't be reached/, quilt[:reason])
+    assert_equal "unreachable", quilt[:reason_code]
     assert_equal %w[fabric], data[:all].map { |b| b[:type] }.uniq
   end
 

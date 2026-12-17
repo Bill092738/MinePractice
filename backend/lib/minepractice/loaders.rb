@@ -44,11 +44,12 @@ module MinePractice
 
     # Every loader and its versions for Minecraft +minecraft+:
     #
-    #   {loaders: [{type:, name:, available:, reason:, latest:, versions: [Build]}],
+    #   {loaders: [{type:, name:, available:, reason:, reason_code:, latest:, versions: [Build]}],
     #    all: [{type:, name:, version:, stable:, rank:}], cached:}
     #
     # +available+ is false when the loader has no build for that version
-    # (+reason+ says so) or its server can't be reached and nothing was saved.
+    # (+reason+ says so, +reason_code+ "no_build") or its server can't be
+    # reached and nothing was saved ("unreachable").
     # +all+ is the "more versions" list in its final order: the available
     # loaders take turns, in alphabetical order of their names, one version
     # each, newest first, until every list runs out. +rank+ is a version's
@@ -67,7 +68,7 @@ module MinePractice
       rescue HttpError => e
         errors << e
         { type: type.id, name: type.name, available: false, latest: nil, versions: [],
-          reason: "#{type.name}'s server can't be reached: #{e.message}" }
+          reason: "#{type.name}'s server can't be reached: #{e.message}", reason_code: "unreachable" }
       end
       raise errors.first if errors.size == TYPES.size
 
@@ -109,8 +110,8 @@ module MinePractice
       versions = has_build ? builds : []
       latest = (versions.find(&:stable) || versions.first)&.version
       reason = has_build ? nil : "#{type.name} has no build for #{minecraft} yet."
-      { type: type.id, name: type.name, available: has_build, reason: reason, latest: latest,
-        versions: versions, cached: cached }
+      { type: type.id, name: type.name, available: has_build, reason: reason,
+        reason_code: has_build ? nil : "no_build", latest: latest, versions: versions, cached: cached }
     end
 
     # [builds, whether there's one for +minecraft+, cached]. Online, both

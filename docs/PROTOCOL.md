@@ -269,10 +269,10 @@ their versions for it:
 {
   "minecraft": "1.21.4",
   "loaders": [
-    {"type": "fabric", "name": "Fabric", "available": true, "reason": null, "latest": "0.20.1",
+    {"type": "fabric", "name": "Fabric", "available": true, "reason": null, "reason_code": null, "latest": "0.20.1",
      "versions": [{"version": "0.20.1", "stable": true}, {"version": "0.20.0", "stable": true}]},
     {"type": "quilt", "name": "Quilt", "available": false,
-     "reason": "Quilt has no build for 1.21.4 yet.", "latest": null, "versions": []}
+     "reason": "Quilt has no build for 1.21.4 yet.", "reason_code": "no_build", "latest": null, "versions": []}
   ],
   "all": [
     {"type": "fabric", "name": "Fabric", "version": "0.20.1", "stable": true, "rank": 1},
@@ -287,8 +287,9 @@ their versions for it:
   (Quilt's `-beta` and `-pre`; Fabric's versions newer than its latest
   release). `latest` is the newest stable one.
 - `available` is false when the loader has no build for that Minecraft
-  version, or its server can't be reached and nothing was saved; `reason`
-  says which, for the player.
+  version (`reason_code: "no_build"`), or its server can't be reached and
+  nothing was saved (`"unreachable"`); `reason` says which, for the player,
+  in English.
 - `all` is the "more versions" list, ready to show: the available loaders
   take turns, one version each, newest first, until every list runs out.
   `rank` is a version's place in its own loader's list, 1 for the newest.
