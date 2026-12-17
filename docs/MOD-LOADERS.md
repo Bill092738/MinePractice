@@ -82,9 +82,24 @@ Perspex blocks any of this.
 
 - Home screen and instance creation: unchanged.
 - Advanced options, per instance: the **为添加模组作准备** button.
-  Clicking it opens the loader dialog (framework, then version;
-  default to the latest stable loader version so most players just
-  confirm).
+  Clicking it opens the loader dialog, described next.
+
+### The loader dialog
+
+The default view is a row of framework blocks, like the More
+features popup: each block shows the framework name on top and its
+latest version below it. Clicking a block installs that framework at
+that version. Most players never need anything else, so the common
+path is one click and no version arithmetic.
+
+At the bottom of the dialog is one underlined link, **more
+versions**. Clicking it opens a list popup, styled like the home
+screen's version list, containing every loader version of every
+framework in a single table, sorted by release time, newest first.
+Each row names its framework and version; picking a row installs
+that exact combination. This is the escape hatch for players who
+need a specific older loader (a mod that has not updated, a server
+that pins one), kept one click away instead of in everyone's face.
 - After preparation, selecting that instance and opening Advanced
   options unlocks a **third column** on the right, which only
   prepared instances have. It holds the mod-side controls:
@@ -164,8 +179,6 @@ every question up front and then just watches the progress bar.
 
 ## Open questions
 
-- Loader version choice: latest stable by default with the full list
-  in the dialog (assumed above), or pinned choices only?
 - Snapshot Minecraft versions: Fabric supports some snapshots. Offer
   loaders for snapshots, or releases only for 0.5?
 - The size threshold for showing the transfer popup.
