@@ -127,6 +127,33 @@ lot of data, so it is a real file operation, not a settings flip:
   threshold to pick during implementation; total size is known
   before copying starts, so the decision is made up front, not
   mid-copy.
+- The popup is one reusable component for every folder operation
+  (prepare, merge back, custom folder), not a one-off: it owns the
+  progress display, cancellation, warnings, and conflict questions
+  below, so each flow only supplies what is being copied where.
+
+### Worlds follow the instance
+
+Preparation copies the shared folder's worlds into the instance's
+own folder, so the player's worlds come with them; from then on the
+worlds belong to the instance and evolve independently of the shared
+folder. (Copy, not move: the shared folder keeps its copies for the
+instances still using it.)
+
+The reverse direction needs care. After uninstalling the loader, if
+the player switches back to the shared folder, the instance's worlds
+would merge into it, and two things can go wrong:
+
+- A world that was played with mods may not open in vanilla, or may
+  open damaged (missing blocks and items become air or vanish). The
+  popup must warn about this before merging, in plain language, and
+  let the player back out.
+- A world name may already exist in the shared folder. The popup
+  asks per conflict (or once for all): keep both under a new name,
+  replace, or skip. Nothing is overwritten silently.
+
+Both checks happen before any copying starts, so the player answers
+every question up front and then just watches the progress bar.
 
 ## Open questions
 
@@ -134,7 +161,7 @@ lot of data, so it is a real file operation, not a settings flip:
   in the dialog (assumed above), or pinned choices only?
 - Snapshot Minecraft versions: Fabric supports some snapshots. Offer
   loaders for snapshots, or releases only for 0.5?
-- The size threshold for showing the transfer popup, and whether
-  preparation's automatic switch to the own folder copies the
-  shared folder's contents (worlds carry over, but so does
-  everything else) or starts empty.
+- The size threshold for showing the transfer popup.
+- Besides worlds, what else preparation copies from the shared
+  folder: options and keybinds almost certainly; screenshots,
+  resource packs, and shader packs are judgement calls.
