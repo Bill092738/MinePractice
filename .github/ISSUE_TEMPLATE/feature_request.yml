@@ -1,0 +1,34 @@
+name: Feature request
+description: An idea for something MinePractice should do.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please look at the [roadmap](https://github.com/Bill092738/MinePractice/blob/main/docs/ROADMAP.md) first: it may be planned already.
+        Out of scope: macOS, rewriting the backend or the UI in another language, and anything a player has to install first ([CONTRIBUTING.md](https://github.com/Bill092738/MinePractice/blob/main/CONTRIBUTING.md#before-you-start)).
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you want to do
+      description: What you are trying to do as a player, and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: How it could work. Where would you look for it in the launcher?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Other ways
+      description: Other ways to do it, or how other launchers do it.
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Helping
+      options:
+        - label: I'd like to work on this myself.
