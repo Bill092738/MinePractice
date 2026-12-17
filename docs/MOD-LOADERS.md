@@ -140,6 +140,13 @@ worlds belong to the instance and evolve independently of the shared
 folder. (Copy, not move: the shared folder keeps its copies for the
 instances still using it.)
 
+Worlds are the only thing copied. Options, keybinds, screenshots,
+resource packs, and the rest stay behind: the launcher offers no way
+to edit those today (players use the in-game UI), so copying them
+would be invisible state the player cannot inspect or manage from
+the launcher. If the launcher grows settings surfaces later, this
+can be revisited.
+
 The reverse direction needs care. After uninstalling the loader, if
 the player switches back to the shared folder, the instance's worlds
 would merge into it, and two things can go wrong:
@@ -162,6 +169,3 @@ every question up front and then just watches the progress bar.
 - Snapshot Minecraft versions: Fabric supports some snapshots. Offer
   loaders for snapshots, or releases only for 0.5?
 - The size threshold for showing the transfer popup.
-- Besides worlds, what else preparation copies from the shared
-  folder: options and keybinds almost certainly; screenshots,
-  resource packs, and shader packs are judgement calls.
