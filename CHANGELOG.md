@@ -35,6 +35,14 @@ Mods: Fabric and Quilt.
   on the command line.
 - With the BMCLAPI mirror on, Fabric comes from the mirror too.
 
+### Fixed
+
+- Minecraft 1.13 to 1.18 start on Linux and Windows: their native
+  libraries weren't unpacked, so the game stopped with "Failed to locate
+  library".
+- A long question in a confirmation window (deleting an instance with its
+  own folder, for one) no longer runs under its buttons.
+
 ## [0.4.2] - 2026-12-16
 
 A new logo, and a page about the launcher. (0.4.1 was never released: building

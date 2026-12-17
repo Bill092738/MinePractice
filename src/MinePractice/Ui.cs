@@ -50,6 +50,10 @@ namespace MinePractice
                 Style(x => x.OfType<Button>().Class("danger"), TemplatedControl.BackgroundProperty, danger, TemplatedControl.BorderBrushProperty, danger, TemplatedControl.ForegroundProperty, White),
                 Style(x => x.OfType<Button>().Class("danger").Class(":pointerover").Template().Name("border"), TemplatedControl.BorderBrushProperty, dangerHover),
 
+                // Text that acts as a link: no box, the accent colour, an underline.
+                Style(x => x.OfType<Button>().Class("link"), TemplatedControl.BackgroundProperty, White, TemplatedControl.BorderBrushProperty, White, TemplatedControl.BorderThicknessProperty, 0.0, TemplatedControl.ForegroundProperty, Accent),
+                Style(x => x.OfType<Button>().Class("link").Class(":pointerover").Template().Name("border"), TemplatedControl.BackgroundProperty, flat),
+
                 // The small boxed "文" in the corner, like the input-method indicator of Windows 8/10.
                 Style(x => x.OfType<Button>().Class("glyph"), TemplatedControl.BackgroundProperty, White, TemplatedControl.BorderBrushProperty, White, TemplatedControl.BorderThicknessProperty, 0.0),
                 Style(x => x.OfType<Button>().Class("glyph").Class(":pointerover").Template().Name("border"), TemplatedControl.BackgroundProperty, flat),
@@ -76,6 +80,30 @@ namespace MinePractice
                 button.Classes.Add(style);
             }
 
+            return button;
+        }
+
+        /// <summary>
+        /// A button that looks like an underlined link. alpha2's text has no
+        /// underline and there is no hyperlink control, so the line is drawn
+        /// under the text.
+        /// </summary>
+        public static Button LinkButton(string text)
+        {
+            var label = new TextBlock { Text = text, Foreground = Accent };
+            var button = new Button
+            {
+                Padding = new Thickness(2, 2),
+                Content = new StackPanel
+                {
+                    Children = new Controls
+                    {
+                        label,
+                        new Perspex.Controls.Shapes.Rectangle { Height = 1, Fill = Accent },
+                    },
+                },
+            };
+            button.Classes.Add("link");
             return button;
         }
 

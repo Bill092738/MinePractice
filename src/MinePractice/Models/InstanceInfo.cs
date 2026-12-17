@@ -4,7 +4,8 @@ namespace MinePractice.Models
 {
     /// <summary>
     /// An instance as listed by the backend's "instances.list": a name, a
-    /// Minecraft version and the game folder it plays in.
+    /// Minecraft version, the game folder it plays in and, once prepared for
+    /// mods, its mod loader.
     /// </summary>
     public sealed class InstanceInfo
     {
@@ -19,6 +20,15 @@ namespace MinePractice.Models
             GameDir = (string?)data["game_dir"] ?? string.Empty;
             IsInstalled = (bool?)data["installed"] ?? false;
             HasOwnFolder = (bool?)data["has_own_folder"] ?? false;
+            PlayedWithMods = (bool?)data["played_with_mods"] ?? false;
+            var loader = data["loader"];
+            if (loader != null && loader.Type == JTokenType.Object)
+            {
+                Loader = new LoaderInfo(
+                    (string?)loader["type"] ?? string.Empty,
+                    (string?)loader["version"] ?? string.Empty,
+                    (string?)loader["name"] ?? string.Empty);
+            }
         }
 
         public string Id { get; }
@@ -44,6 +54,30 @@ namespace MinePractice.Models
         /// <summary>Whether a folder of its own exists (which deleting the instance removes).</summary>
         public bool HasOwnFolder { get; }
 
+        /// <summary>Its mod loader, or null if it isn't prepared for mods.</summary>
+        public LoaderInfo? Loader { get; }
+
+        /// <summary>Whether it has ever played with a mod loader (its worlds may need mods).</summary>
+        public bool PlayedWithMods { get; }
+
         public static InstanceInfo FromJson(JToken data) => new InstanceInfo(data);
+    }
+
+    /// <summary>An instance's mod loader: "fabric" or "quilt", its version, and a name to show.</summary>
+    public sealed class LoaderInfo
+    {
+        public LoaderInfo(string type, string version, string name)
+        {
+            Type = type;
+            Version = version;
+            Name = name;
+        }
+
+        public string Type { get; }
+
+        public string Version { get; }
+
+        /// <summary>For example "Fabric 0.20.1".</summary>
+        public string Name { get; }
     }
 }

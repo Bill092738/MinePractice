@@ -295,6 +295,22 @@ fixtures in `backend/test/fixtures/loaders/` are their answers, trimmed.
 - One more error code, `copy_failed`, for a copy that fails for another
   reason than a full disk (a file that can't be read, say).
 
+What building the UI showed, in Perspex alpha2:
+
+- A window is sized to its content once, when it opens. So Advanced
+  options **opens again** at its new size after preparing for mods or
+  uninstalling the loader (keeping what was typed), instead of growing a
+  third column in place; and the loader dialog, the progress window and the
+  error line keep fixed room for text that only arrives later.
+- A window opened from a progress callback isn't drawn until the request
+  ends. The copy's progress window therefore opens **before** the request,
+  since the plan already says whether the copy is large; while preparing for
+  mods it shows the download first, then the copy.
+- Text that wraps needs a width to be measured with all its lines; radio
+  buttons, labels and the confirm dialog's message get one.
+- A disabled radio button looks like any other, so the shared folder is
+  also drawn faded while a loader is installed.
+
 **BMCLAPI** mirrors Fabric (HMCL's rules: `https://meta.fabricmc.net` to
 `<root>/fabric-meta`, `https://maven.fabricmc.net` to `<root>/maven`). HMCL
 has no rule for Quilt, so with the mirror on, Quilt's own files still come
