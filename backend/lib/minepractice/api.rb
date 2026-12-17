@@ -774,6 +774,8 @@ module MinePractice
       target = instance.with(folder: folder, custom_folder: custom).game_dir(layout)
       WorldCopy.plan(instance.game_dir(layout), target,
                      played_with_mods: instance.played_with_mods && instance.folder != "shared")
+    rescue SystemCallError => e
+      raise CopyError, "The worlds in #{instance.game_dir(layout)} can't be read (#{e.message})"
     end
 
     # Copies the worlds of +plan+ for +instance+. Refused while a game plays

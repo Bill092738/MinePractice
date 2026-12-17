@@ -168,6 +168,21 @@ class WorldCopyTest < Minitest::Test
     assert_equal ["Old"], Dir.children(File.join(@to, "saves"))
   end
 
+  def test_an_unreadable_world_fails_to_plan_through_the_api
+    skip "root reads everything" if Process.uid.zero?
+    dir = File.join(@dir, "data")
+    api = fake_api(dir: dir)
+    api.call("instances.create", { "version" => "1.21.4" })
+    region = File.dirname(world(File.join(dir, "game"), "A"))
+    locked = File.join(region, "A", "region")
+    File.chmod(0o000, locked)
+    error = assert_raises(MinePractice::CopyError) { api.call("instances.folder_plan", { "id" => "1.21.4", "folder" => "own" }) }
+
+    assert_equal "copy_failed", error.code
+  ensure
+    File.chmod(0o755, locked) if locked
+  end
+
   def test_progress_is_rate_limited
     world(@from, "A", files: 50)
     time = 0.0

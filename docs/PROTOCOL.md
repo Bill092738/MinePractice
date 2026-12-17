@@ -352,6 +352,7 @@ it may not open without the mods; warn before copying it to the shared
 folder. `large` is true above 64 MB or 1,000 files: show a progress window
 with a cancel button. Below both, even a slow laptop drive copies it in about
 two seconds. Moving to the folder the instance already uses copies nothing.
+Fails with `copy_failed` if the worlds can't be read.
 
 ### `instances.change_folder`
 
