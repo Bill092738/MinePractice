@@ -12,6 +12,7 @@
 #   backend\helper\mp-helper.exe                 mp-helper, cross-compiled here with LDC
 #   backend\helper\vcruntime140.dll              the Visual C++ runtime mp-helper needs, app-local
 #   backend\java\                                Temurin, the Java runtime for current Minecraft
+#   bin\mp.cmd                                   the `mp` command; mp offers to put bin\ on the user's PATH
 set -euo pipefail
 source /src/packaging/ldc.sh
 source /src/packaging/temurin.sh
@@ -49,6 +50,9 @@ cp -r /src/backend/bin /src/backend/lib "$stage/backend/"
 7z x -y -o/tmp/ruby "$ruby_archive" >/dev/null
 mv /tmp/ruby/rubyinstaller-$RUBY_RELEASE-x64 "$stage/backend/ruby"
 rm -rf "$stage/backend/ruby/"{include,share}
+# A folder of its own, so putting it on PATH adds mp and nothing else.
+mkdir -p "$stage/bin"
+cp /src/packaging/windows/mp.cmd "$stage/bin/"
 
 step "Adding Temurin ${TEMURIN_RELEASE#jdk-}"
 temurin_unpack windows "$stage/backend/java"
