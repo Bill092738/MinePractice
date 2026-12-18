@@ -167,9 +167,41 @@ the same situation and offer to do the work, with consent:
   (docs/MACOS-CLI.md, issue #17): its install script puts `mp` in
   `~/.local/bin`, and the same first-run check covers PATH there.
 
+## Shell and terminal coverage
+
+The first-run PATH setup and the arrow-key lists have to work in
+the shells players actually have: cmd, old and new PowerShell,
+bash, and whatever terminal a Mac happens to run. They can, because
+the hard parts are not per-shell:
+
+- **Windows: cmd and both PowerShells share one PATH.** There is no
+  per-shell config to edit; the per-user PATH lives in the registry
+  (`HKCU\Environment`) and every new cmd, Windows PowerShell 5.1,
+  and PowerShell 7 window reads it. One write covers all three.
+  Their differences only matter for completions (5.1 and 7 have
+  different profile paths) and for the guide's examples.
+- **macOS: the terminal app does not matter, the shell does.**
+  Terminal, iTerm2, and the rest all run the user's shell, zsh by
+  default since Catalina, bash on older or migrated accounts. The
+  check reads `$SHELL` and edits that shell's config (`~/.zshrc`
+  or `~/.bash_profile`); it never needs to know which terminal
+  window it is in. The same holds on Linux for bash, zsh, and fish.
+- **Arrow keys are read from the console, not the shell.** On
+  Unix-like systems they arrive as escape sequences on stdin, which
+  `io/console` raw mode reads the same way in every terminal. On
+  Windows the console API reports key events directly, including
+  in a plain cmd window. The one real limit is the Windows 7 era
+  console: no ANSI color or cursor movement, so the list redraws
+  by repainting lines instead of moving the cursor, and color is
+  simply absent. That is the graceful-degradation rule above,
+  applied; the interaction itself (up/down/Enter/Esc) is unchanged.
+
+So coverage is: one PATH write per platform, shell detection by
+`$SHELL` on Unix-like systems, and a console layer with two
+rendering modes (ANSI where available, repaint where not).
+
 ## Open questions
 
-None blocking. The remaining unknowns are implementation details:
-which shell configs to support beyond bash/zsh/fish, and whether
-the AppImage shim should also be offered from the UI's Advanced
-options for players who never open a terminal.
+None blocking. The remaining unknown is an implementation detail:
+whether the AppImage shim should also be offered from the UI's
+Advanced options for players who never open a terminal.
