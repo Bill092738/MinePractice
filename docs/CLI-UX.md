@@ -1,7 +1,10 @@
 # The `mp` command line: interaction design
 
-Status: design proposal, written by 圆头耄耋 at Bill's request on
-2026-12-18. No code yet. The goal: bring `mp` up to the interaction
+Status: implemented in 0.5.3 (steps 1 to 8, the protocol's 2.1
+handshake and the Python package in `python/`); written as a design
+proposal by 圆头耄耋 at Bill's request on 2026-12-18. The player's guide is
+[CLI.md](CLI.md). "Where `mp` stands today" below describes 0.5.1, before
+the work. The goal: bring `mp` up to the interaction
 standard of [Bun](https://bun.sh), the JavaScript runtime and package
 manager whose CLI is the current reference for how a developer tool
 feels to use. This document says what that standard consists of,

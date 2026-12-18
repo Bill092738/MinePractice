@@ -110,8 +110,13 @@ echo '{"id":1,"method":"hello"}' | bin/mp serve
 2. Add tests, through `Api#call` like the existing ones.
 3. Document it in [docs/PROTOCOL.md](docs/PROTOCOL.md) (see
    [Protocol](#protocol-ui--backend--helper)).
-4. If a player could want it in a terminal, add a `mp` command in `cli.rb`
-   with a test in `cli_and_paths_test.rb`.
+4. If a player could want it in a terminal, add a `mp` command: describe it
+   in `cli/commands.rb`, which the help, the suggestions and the tab
+   completions are made from, and give it a handler in `cli.rb`, with
+   tests. Follow [docs/CLI-UX.md](docs/CLI-UX.md): results on stdout, talk on
+   stderr, one line for success, `--json` for anything a script reads,
+   never a question when stdin or stdout isn't a terminal, and a flag for
+   every question. Its words go in `cli/text.rb`, in English and Chinese.
 
 **Adding a setting:** add it to `Settings::DEFAULTS` with a check in
 `Settings#valid?`, test that bad values are refused, add it to the settings
@@ -324,8 +329,11 @@ both. Keep what the page promises true for the latest release.
   Microsoft's machine translations (微软式中文): literal, with 您 and 我们,
   for example 请坐和放宽. Standard terms stay standard (实例, 高级选项, 启动游戏),
   and anything about deleting files says exactly what happens. The landing
-  page uses plain, normal Chinese instead. The game's log, the `mp` command
-  line and the backend's messages stay in English.
+  page uses plain, normal Chinese instead. The `mp` command line speaks the
+  UI's Chinese too: its words are in `backend/lib/minepractice/cli/text.rb`,
+  and a missing translation fails a test. The game's log, `--json` and the
+  backend's own messages stay in English; `mp`, like the UI, puts a Chinese
+  explanation of the error code in front of them.
 
 ## Commits and pull requests
 

@@ -25,6 +25,7 @@ finishes one or two milestones below and goes all the way to the packages:
 | 0.4 | M3: Optional Third party accounts. Signing in to LittleSkin with a password works; through the browser waits for LittleSkin's approval | Pending |
 | 0.4.2 | Side quest: new logo, and About MinePractice in Advanced options | Released |
 | 0.5 | M4: Fabric and Quilt, then NeoForge and Forge | 0.5.0 released with Fabric and Quilt; NeoForge and Forge are next |
+| 0.5.3 | Side quest: the `mp` command line to the standard in [CLI-UX.md](CLI-UX.md), and the Python package | Ready to release |
 | 0.6 | M5: Modrinth mods and modpacks | |
 | later | M7: Microsoft accounts | |
 
@@ -196,6 +197,10 @@ Anything here can be picked up between milestones:
 
 - [x] Simplified Chinese UI (in the style of "微软式中文"), switched with the 文
       button in the corner. All UI text lives in `src/MinePractice/Strings.cs`.
+- [x] The `mp` command line, made pleasant to use ([CLI-UX.md](CLI-UX.md)):
+      help per command, suggestions, confirmations, arrow-key lists,
+      Chinese, completions and PATH setup; and `minepractice` for Python,
+      over the protocol's 2.1 handshake.
 - [x] More features menu, for extras kept off the main window. First entry:
       server status (the instance's multiplayer list, or any address), done
       by mp-helper, a native helper in D ([D-HELPERS.md](D-HELPERS.md)).

@@ -197,6 +197,11 @@ mono TestApplication.exe        # from this folder: it loads images by relative 
 | `MINEPRACTICE_RUBY` | `ruby` | Ruby interpreter used for backend scripts |
 | `MINEPRACTICE_BUNDLED_JAVA` | `backend/java` (the MSI); the AppImage sets it | A Java home (with a `release` file) to use as the bundled Java. From the source tree there is none, and every Java is downloaded from Mojang |
 | `MINEPRACTICE_HELPER` | found automatically | mp-helper to use. Otherwise the backend looks in `backend/helper/` (the packages), then `helpers/d/bin/` (the source tree) |
+| `MINEPRACTICE_CLI_DIR` | the MSI's `mp.cmd` sets it | The folder `mp` is in, which `mp` offers to put on PATH on its first run in a terminal. Unset in a source checkout, so nothing is offered there |
+| `MINEPRACTICE_APPIMAGE_MP` | AppRun sets it for `MinePractice.AppImage mp` | Tells `mp` it runs from the AppImage (`APPIMAGE`), so it offers a `~/.local/bin/mp` that starts it |
+| `NO_COLOR` | unset | Set to anything: `mp` prints no colors ([no-color.org](https://no-color.org)); so does `--no-color` |
+| `LANG`, `LC_ALL`, `LC_MESSAGES` | the system's | `mp` speaks Chinese for `zh*` locales; without one, the language chosen in the window; `--lang` overrides both |
+| `MINEPRACTICE_MP` | `mp` on PATH | The Python package: the `mp` command to start |
 
 Without `MINEPRACTICE_BACKEND`, the UI looks for a packaged `backend/mp(.exe)`
 next to itself, then for `backend/bin/mp` in any folder above it.
