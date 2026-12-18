@@ -161,10 +161,21 @@ the same situation and offer to do the work, with consent:
   run, so PATH cannot point inside it. First run from an AppImage
   instead offers to place a small `mp` shim in `~/.local/bin` that
   re-invokes the AppImage, and then the same PATH check applies to
-  `~/.local/bin`. The MSI installs per-user already, so its folder
+  `~/.local/bin`. The shim holds the AppImage's path (from
+  `$APPIMAGE`), so it breaks when the player moves or renames the
+  file, which players do (out of Downloads, or to a newer version).
+  Two rules cover that: every start of the AppImage, UI or `mp`,
+  rewrites the shim if it points elsewhere, so it follows the last
+  AppImage that ran; and when the file it points to is gone, the
+  shim prints one plain line naming the old path and saying to start
+  the AppImage once from its new place, instead of a shell's bare
+  "No such file or directory". The MSI installs per-user already, so its folder
   is stable and can go on PATH directly.
 - This also settles the macOS CLI proposal's assumption
-  (docs/MACOS-CLI.md, issue #17): its install script puts `mp` in
+  ([issue #17](https://github.com/Bill092738/MinePractice/issues/17);
+  the proposal itself, docs/MACOS-CLI.md, is still on the
+  `docs/macos-cli-proposal` branch, so link it once that is merged):
+  its install script puts `mp` in
   `~/.local/bin`, and the same first-run check covers PATH there.
 
 ## Shell and terminal coverage
@@ -180,6 +191,16 @@ the hard parts are not per-shell:
   and PowerShell 7 window reads it. One write covers all three.
   Their differences only matter for completions (5.1 and 7 have
   different profile paths) and for the guide's examples.
+  Two details make the write work. Windows only rereads the
+  registry when told to: without a `WM_SETTINGCHANGE` broadcast
+  (`SendMessageTimeout` to `HWND_BROADCAST` with `"Environment"`),
+  a cmd window opened from Explorer keeps the old PATH until the
+  player signs out, which is exactly the "command not found" this
+  feature exists to prevent. And the value must keep its type:
+  `Path` is usually `REG_EXPAND_SZ` with `%USERPROFILE%`-style
+  entries, so read it raw, append, and write it back as the same
+  type, never as an expanded string. Both are standard library:
+  `win32/registry` for the value, `fiddle` for the broadcast.
 - **macOS: the terminal app does not matter, the shell does.**
   Terminal, iTerm2, and the rest all run the user's shell, zsh by
   default since Catalina, bash on older or migrated accounts. The
@@ -189,8 +210,16 @@ the hard parts are not per-shell:
 - **Arrow keys are read from the console, not the shell.** On
   Unix-like systems they arrive as escape sequences on stdin, which
   `io/console` raw mode reads the same way in every terminal. On
-  Windows the console API reports key events directly, including
-  in a plain cmd window. The one real limit is the Windows 7 era
+  Windows the console reports key events directly, including in a
+  plain cmd window, but they reach Ruby differently: `IO#getch`
+  returns a two-byte sequence, `"\xE0"` (or `"\x00"`) followed by
+  `H`, `P`, `K` or `M` for up, down, left and right, not an ANSI
+  escape sequence. Esc is a single `"\e"` on both, but on Unix-like
+  systems it is also how an arrow key's sequence starts, so a lone
+  Esc is only an Esc when no more bytes follow within a few tens of
+  milliseconds. The key reader therefore has two decoders, chosen by
+  platform, behind one interface that yields `:up`, `:down`,
+  `:enter` and `:cancel`, and gets tests for both byte streams. The one real limit is the Windows 7 era
   console: no ANSI color or cursor movement, so the list redraws
   by repainting lines instead of moving the cursor, and color is
   simply absent. That is the graceful-degradation rule above,
@@ -262,6 +291,30 @@ mp.launch("1.21.4", on_progress=lambda p: print(p))
     and the macOS CLI after it. The protocol is young and has one
     frontend today, which is when this discipline is cheapest to
     adopt.
+  - **Fitting this to the rules that exist today.** PROTOCOL.md and
+    CONTRIBUTING.md already define the protocol version, differently:
+    one integer (now 2), bumped only for breaking changes, with
+    compatible additions written down per launcher release ("Launcher
+    0.2.3 added `features.list` ...") but not numbered. Both documents
+    change in the same pull request as this, so there is only ever
+    one set of rules. To stay compatible with readers that exist:
+    - `protocol` stays an integer and becomes the major part;
+      turning it into a string like `"2.3"` would itself be a
+      breaking change. The minor part is a new field,
+      `protocol_minor`, in `hello` and the `ready` event. Version 2
+      as it is today is 2.0 plus the additions already listed, so
+      the first minor bump is whatever comes next.
+    - The capability list doesn't need a new handshake: `hello`
+      gains a `methods` field, the names in `Api::METHODS`, which
+      costs one line. `features.list` stays what it is, which of
+      the methods *work here* (mp-helper present or not); the two
+      answer different questions.
+    - Tolerant reading is partly written down already: CONTRIBUTING
+      calls a new value of something readers must treat as unknown
+      (a new `progress` stage) a compatible change. The new rule
+      extends that to unknown fields and events in so many words,
+      and PROTOCOL.md says it once, near the top, for every
+      frontend.
 - No HTTP API and no FFI: an HTTP server would duplicate the
   protocol and open a local port anyone can call, and there is no
   native library to link against. The protocol is the API.
