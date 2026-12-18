@@ -234,10 +234,34 @@ mp.launch("1.21.4", on_progress=lambda p: print(p))
   (Bundling would mean a wheel per platform carrying a Ruby
   runtime, for no benefit.)
 - Prerequisite, and the only backend change: protocol version
-  negotiation. The package declares the protocol version it speaks,
-  `mp serve` answers with its own at handshake, and a mismatch is a
-  clear error instead of a silently changed field. This is worth
-  having for the UI's sake too.
+  negotiation with backward compatibility, so the package and the
+  launcher can release independently. A newer backend serves an
+  older package; that is the normal case, not an error. The rules:
+  - The protocol version has a major and a minor part. Minor
+    changes are additive only: new methods, new optional fields,
+    new event types. Breaking changes (removing a method, changing
+    a field's meaning, making an optional field required) need a
+    major bump.
+  - At handshake the package declares the protocol version it
+    speaks and the backend answers with the range it supports. The
+    package's version inside that range means go; outside it is a
+    clear error naming which side to upgrade, never a silently
+    changed field.
+  - Both sides read tolerantly: unknown fields and unknown event
+    types are ignored, unknown enum values pass through as plain
+    strings. This is protocol discipline for PROTOCOL.md, not a
+    courtesy; without it the compatibility promise breaks the first
+    time a field is added.
+  - The handshake also carries a capability list (which methods
+    this backend supports), so a new package on an old launcher
+    fails with "your launcher is too old for prepare_mods, please
+    upgrade" instead of an opaque unknown-method error.
+  - The UI ships in the same package as the backend and is always
+    the same version, so it is unaffected; this machinery exists
+    for frontends distributed separately, the Python package first
+    and the macOS CLI after it. The protocol is young and has one
+    frontend today, which is when this discipline is cheapest to
+    adopt.
 - No HTTP API and no FFI: an HTTP server would duplicate the
   protocol and open a local port anyone can call, and there is no
   native library to link against. The protocol is the API.
