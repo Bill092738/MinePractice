@@ -1,6 +1,6 @@
 # Mod loaders: design for 0.5
 
-Status: implemented for 0.5.0 (steps 1 to 3 of the
+Status: released in 0.5.0 (steps 1 to 4 of the
 [order of work](#order-of-work)). Designed by 圆头耄耋 at Bill's request on
 2026-12-17, as the plan to argue with before anyone implemented M4 (see
 [ROADMAP.md](ROADMAP.md)). The [Implementation](#implementation) section,
