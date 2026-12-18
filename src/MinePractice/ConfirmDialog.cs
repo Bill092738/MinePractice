@@ -34,8 +34,8 @@ namespace MinePractice
                 },
                 Children = new Controls
                 {
-                    Ui.Heading(title),
-                    Ui.At(new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12) }, 1),
+                    Fit(Ui.Heading(title)),
+                    Ui.At(Fit(new TextBlock { Text = message, Margin = new Thickness(0, 12) }), 1),
                     Ui.At(new StackPanel
                     {
                         Orientation = Orientation.Horizontal,
@@ -46,6 +46,14 @@ namespace MinePractice
                     }, 2),
                 },
             };
+        }
+
+        // A width, so that long text is measured with all its lines.
+        private static TextBlock Fit(TextBlock text)
+        {
+            text.Width = 412;
+            text.TextWrapping = TextWrapping.Wrap;
+            return text;
         }
 
         /// <summary>Completes with true if the player confirmed.</summary>

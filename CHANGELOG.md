@@ -9,6 +9,40 @@ milestone; patch versions bring fixes and smaller additions
 
 ## [Unreleased]
 
+Mods: Fabric and Quilt.
+
+### Added
+
+- **Prepare for mods**, in Advanced options: choose Fabric or Quilt, and the
+  launcher installs it for that instance. Most players just click the
+  loader, which installs its latest version; **More versions** lists every
+  version of every loader, for a mod or server that needs an older one.
+  Put your mods in the instance's mods folder (**Open the mods folder**); a
+  Fabric instance with Fabric API starts. Change the loader's version or
+  uninstall it from the same place.
+- An instance with mods plays in a game folder of its own, so its mods
+  don't reach your other instances. When you prepare an instance that
+  shared your worlds, the launcher copies them into its own folder; the
+  shared folder keeps its copies. Only worlds are copied.
+- Changing an instance's folder between shared and its own copies your
+  worlds too, with a progress window and a Cancel button for large copies.
+  If a world of the same name is already there, you choose: keep both,
+  replace (the old world is kept in `minepractice-backups`) or skip.
+  Nothing is overwritten without asking, and a cancelled copy changes
+  nothing. Worlds played with mods come with a warning before they go to
+  the shared folder.
+- `mp loaders`, `mp instances prepare-mods` and `mp instances remove-loader`
+  on the command line.
+- With the BMCLAPI mirror on, Fabric comes from the mirror too.
+
+### Fixed
+
+- Minecraft 1.13 to 1.18 start on Linux and Windows: their native
+  libraries weren't unpacked, so the game stopped with "Failed to locate
+  library".
+- A long question in a confirmation window (deleting an instance with its
+  own folder, for one) no longer runs under its buttons.
+
 ## [0.4.2] - 2026-12-16
 
 A new logo, and a page about the launcher. (0.4.1 was never released: building

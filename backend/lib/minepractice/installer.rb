@@ -9,6 +9,8 @@ require_relative "downloader"
 require_relative "errors"
 require_relative "http"
 require_relative "java_runtime"
+require_relative "json_file"
+require_relative "loaders"
 require_relative "platform"
 require_relative "version_details"
 require_relative "version_manifest"
@@ -36,14 +38,22 @@ module MinePractice
     end
 
     # +progress+ is called with keyword arguments: always +stage+ ("version",
-    # "java", "assets", "downloading", "natives", "done"), plus file and byte
-    # counts while downloading. +game_dir+ is where very old versions get
-    # their resources/ copied. With +java_path+, that Java is used and no
+    # "loader", "java", "assets", "downloading", "natives", "done"), plus file
+    # and byte counts while downloading. +game_dir+ is where very old versions
+    # get their resources/ copied. With +java_path+, that Java is used and no
     # Java runtime is downloaded; so is the bundled Java, if it has the major
     # version the version file asks for.
-    def install(version_id, game_dir: @layout.game_dir, java_path: nil, progress: ->(**) {})
+    #
+    # With +loader+ ({"type" => "fabric", "version" => "0.16.9"}), the mod
+    # loader's version of +version_id+ is installed too, and is what the
+    # result launches. Its version file is fetched once and kept.
+    def install(version_id, game_dir: @layout.game_dir, java_path: nil, loader: nil, progress: ->(**) {})
       progress.call(stage: "version")
-      details = version_details(version_id)
+      vanilla = details = version_details(version_id)
+      if loader
+        progress.call(stage: "loader")
+        details = VersionDetails.merge(vanilla, VersionDetails.new(loader_profile(loader, version_id)))
+      end
 
       progress.call(stage: "java")
       java = JavaRuntime.new(layout: @layout, http: @http, platform: @platform)
@@ -65,7 +75,8 @@ module MinePractice
       extract_natives(details, libraries)
       index.place_legacy_files(@layout, game_dir)
 
-      write_marker(details)
+      write_marker(vanilla)
+      write_marker(details) if loader
       progress.call(stage: "done")
       Installed.new(details: details, libraries: libraries, asset_index: index,
                     java_path: java_path || java.java_path(details.java[:component]), layout: @layout)
@@ -88,6 +99,22 @@ module MinePractice
 
       @downloader.fetch_all([Download.new(url: entry.url, path: path, sha1: entry.sha1)])
       VersionDetails.new(JSON.parse(File.read(path)))
+    end
+
+    # The loader's version file for +minecraft+, saved under our own id
+    # (Layout#loader_version_id) the first time. A given loader version for a
+    # given Minecraft version never changes, so a saved one is used as it is.
+    def loader_profile(loader, minecraft)
+      type = loader.fetch("type")
+      version = loader.fetch("version")
+      id = @layout.loader_version_id(type, minecraft, version)
+      path = @layout.version_json(id)
+      saved = JsonFile.read(path)
+      return saved if saved.is_a?(Hash) && saved["id"] == id
+
+      profile = Loaders.new(http: @http).profile(type, minecraft, version).merge("id" => id)
+      JsonFile.write(path, profile)
+      profile
     end
 
     # The bundled Java, copied into the data dir, if this version wants its
@@ -119,7 +146,7 @@ module MinePractice
 
     def game_downloads(details, libraries)
       client = details.client_jar
-      downloads = [Download.new(url: client.url, path: @layout.client_jar(details.id), sha1: client.sha1,
+      downloads = [Download.new(url: client.url, path: @layout.client_jar(details.jar_id), sha1: client.sha1,
                                 size: client.size)]
       libraries.each do |lib|
         [lib.artifact, lib.natives].compact.each do |ref|
@@ -136,6 +163,7 @@ module MinePractice
 
     # Marks the version as completely installed, so the UI can show it.
     def write_marker(details)
+      FileUtils.mkdir_p(@layout.version_dir(details.id))
       File.write(@layout.installed_marker(details.id),
                  JSON.generate(java: details.java[:component], installed_at: Time.now.utc.iso8601))
     end

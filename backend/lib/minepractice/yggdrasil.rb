@@ -17,11 +17,6 @@ module MinePractice
     def code = "account_expired"
   end
 
-  # The player cancelled a sign-in that was waiting for the browser.
-  class CancelledError < Error
-    def code = "cancelled"
-  end
-
   # Skin servers such as LittleSkin speak Yggdrasil, the protocol of Mojang's
   # old account servers, as authlib-injector describes it:
   # https://github.com/yushijinhun/authlib-injector/wiki/Yggdrasil-服务端技术规范

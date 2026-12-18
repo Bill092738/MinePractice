@@ -17,12 +17,14 @@ require_relative "http"
 require_relative "installer"
 require_relative "instances"
 require_relative "launch_command"
+require_relative "loaders"
 require_relative "offline_account"
 require_relative "paths"
 require_relative "platform"
 require_relative "settings"
 require_relative "version"
 require_relative "version_manifest"
+require_relative "world_copy"
 require_relative "yggdrasil"
 
 module MinePractice
@@ -47,6 +49,12 @@ module MinePractice
       "instances.create" => :instances_create,
       "instances.update" => :instances_update,
       "instances.delete" => :instances_delete,
+      "instances.folder_plan" => :instances_folder_plan,
+      "instances.change_folder" => :instances_change_folder,
+      "instances.prepare_mods" => :instances_prepare_mods,
+      "instances.open_folder" => :instances_open_folder,
+      "operations.cancel" => :operations_cancel,
+      "loaders.list" => :loaders_list,
       "game.launch" => :game_launch,
       "features.list" => :features_list,
       "servers.list" => :servers_list,
@@ -72,10 +80,14 @@ module MinePractice
     # A browser sign-in's access token is refreshed this long before it expires.
     TOKEN_MARGIN_SECONDS = 300
 
-    # +sleeper+ waits between polls of a browser sign-in; +opener+ opens a web page.
+    # The folders instances.open_folder opens, inside the instance's game folder.
+    OPEN_FOLDERS = { "game" => nil, "mods" => "mods", "backups" => WorldCopy::BACKUPS }.freeze
+
+    # +sleeper+ waits between polls of a browser sign-in; +opener+ opens a
+    # web page, +folder_opener+ a folder.
     def initialize(http: Http.new, env: ENV, platform: Platform.current, downloader: Downloader.new,
                    game_runner: GameProcess, helper: nil, bundled_java: :locate,
-                   sleeper: ->(seconds) { sleep(seconds) }, opener: nil)
+                   sleeper: ->(seconds) { sleep(seconds) }, opener: nil, folder_opener: nil)
       @http = http
       @env = env
       @platform = platform
@@ -85,10 +97,18 @@ module MinePractice
       @bundled_java = bundled_java == :locate ? BundledJava.locate(env) : bundled_java
       @sleeper = sleeper
       @opener = opener || ->(url) { Browser.open(url, platform: platform, env: env) }
+      @folder_opener = folder_opener || ->(path) { Browser.open_folder(path, platform: platform, env: env) }
       @lock = Mutex.new
       @account_lock = Mutex.new
       @running = Set.new
       @logins = {}
+      # Instances in the middle of a long operation (preparing for mods,
+      # copying worlds), and the game folders being copied from or to: id or
+      # folder => what is going on, for the message that refuses them.
+      @busy = {}
+      @busy_dirs = {}
+      # Operations that can be cancelled: name => whether they were.
+      @operations = {}
     end
 
     def call(method, params = {}, context = NullContext)
@@ -150,7 +170,10 @@ module MinePractice
     # params: "id", plus any of "name", "version", "folder", "custom_folder", "java_path"
     def instances_update(params, _context)
       id = string_param(params, "id")
-      @lock.synchronize { instance_data(instances.update(id, params.except("id"))) }
+      @lock.synchronize do
+        refuse_busy(instances.find(id))
+        instance_data(instances.update(id, params.except("id")))
+      end
     end
 
     # params: "id". Refused while the instance is running.
@@ -161,6 +184,7 @@ module MinePractice
         if @running.include?(instance.id)
           raise InvalidRequestError.new("#{instance.name} is running; close the game first", code: "instance_running")
         end
+        refuse_busy(instance)
 
         instances.delete(instance.id).to_h
       end
@@ -180,7 +204,8 @@ module MinePractice
       begin
         account ||= playing_account(skin_account, context)
         game_dir = instance.game_dir(layout)
-        installed = install(instance.version, context, game_dir: game_dir, java_path: instance.java_path)
+        installed = install(instance.version, context, game_dir: game_dir, java_path: instance.java_path,
+                                                       loader: instance.loader)
         command = LaunchCommand.new(installed: installed, account: account, game_dir: game_dir, memory_mb: memory,
                                     extra_jvm_args: config.jvm_argument_list, platform: @platform)
         log_path = layout.game_log(instance.id)
@@ -194,6 +219,104 @@ module MinePractice
         { exit_code: status.exitstatus, signal: status.termsig, log_file: log_path }
       ensure
         @lock.synchronize { @running.delete(instance.id) }
+      end
+    end
+
+    # params: "minecraft", a Minecraft version. The mod loaders and their
+    # versions for it; see Loaders#list.
+    def loaders_list(params, context)
+      minecraft = string_param(params, "minecraft")
+      context.progress(stage: "fetching_loaders")
+      data = Loaders.new(http: http, layout: layout).list(minecraft)
+      loaders = data[:loaders].map do |l|
+        l.merge(versions: l[:versions].map { |b| { version: b.version, stable: b.stable } })
+      end
+      { minecraft: minecraft, loaders: loaders, all: data[:all], cached: data[:cached] }
+    end
+
+    # params: "id", "folder" ("shared", "own" or "custom"), "custom_folder"
+    # (for "custom"; defaults to the instance's). What moving the instance to
+    # that folder would copy: its worlds, their sizes, and which names are
+    # taken there. Nothing is changed.
+    def instances_folder_plan(params, _context)
+      instance = instances.find(string_param(params, "id"))
+      folder_plan(instance, folder_param(params), params["custom_folder"]).to_h
+    end
+
+    # params: "id", "folder" ("shared" or "own"), "resolutions" (world name
+    # => "keep_both", "replace" or "skip", for every world whose name is
+    # taken), "operation" (optional, a name for operations.cancel). Copies
+    # the instance's worlds into the new folder, then saves the folder.
+    def instances_change_folder(params, context)
+      folder = folder_param(params)
+      if folder == "custom"
+        raise InvalidRequestError, "Moving worlds to a folder you choose comes in a later version; " \
+                                   "use instances.update to change the folder without copying"
+      end
+
+      operation(params, "id", "'s worlds are being copied") do |instance, cancelled|
+        raise InvalidRequestError, Instances::SHARED_WITH_MODS if instance.loader && folder == "shared"
+
+        result = copy_worlds(instance, folder_plan(instance, folder, nil), params, context, cancelled)
+        updated = @lock.synchronize { instances.update(instance.id, { "folder" => folder }) }
+        { instance: instance_data(updated), backups: result[:backups], renamed: result[:renamed] }
+      end
+    end
+
+    # params: "id", "loader" ("fabric" or "quilt"), "loader_version"
+    # (optional: the latest), "resolutions" and "operation" (as for
+    # instances.change_folder). Installs the loader, copies the worlds into
+    # the instance's own folder if it used the shared one, then saves the
+    # loader and the folder. A failure or cancel at any step leaves the
+    # instance as it was.
+    def instances_prepare_mods(params, context)
+      type = string_param(params, "loader")
+      Loaders.type(type)
+      wanted = params["loader_version"]
+      unless wanted.nil? || (wanted.is_a?(String) && !wanted.empty?)
+        raise InvalidRequestError, "\"loader_version\" must be a loader version"
+      end
+
+      operation(params, "id", " is being prepared for mods") do |instance, cancelled|
+        version = wanted || Loaders.new(http: http, layout: layout).latest(type, instance.version)
+        loader = { "type" => type, "version" => version }
+        folder = instance.folder == "shared" ? "own" : instance.folder
+        install(instance.version, context, loader: loader, game_dir: instance.with(folder: folder).game_dir(layout),
+                                           java_path: instance.java_path)
+        raise CancelledError, "Preparing #{instance.name} for mods was cancelled. Nothing was changed." if cancelled.call
+
+        result = { backups: [], renamed: {} }
+        result = copy_worlds(instance, folder_plan(instance, folder, nil), params, context, cancelled) if folder != instance.folder
+        updated = @lock.synchronize { instances.set_loader(instance.id, loader, folder: folder) }
+        { instance: instance_data(updated), backups: result[:backups], renamed: result[:renamed] }
+      end
+    end
+
+    # params: "id", "folder": "game" (the instance's game folder), "mods" or
+    # "backups" (inside it). Makes the folder if needed and opens it in the
+    # file manager. Returns {path}.
+    def instances_open_folder(params, _context)
+      instance = instances.find(string_param(params, "id"))
+      which = params["folder"]
+      unless OPEN_FOLDERS.key?(which)
+        raise InvalidRequestError, "\"folder\" must be one of #{OPEN_FOLDERS.keys.join(', ')}"
+      end
+
+      path = [instance.game_dir(layout), OPEN_FOLDERS[which]].compact.then { |parts| File.join(*parts) }
+      FileUtils.mkdir_p(path)
+      @folder_opener.call(path)
+      { path: path }
+    end
+
+    # params: "operation", as given to instances.change_folder or
+    # instances.prepare_mods. That operation stops and fails with
+    # "cancelled". Returns {cancelled: false} if it isn't running.
+    def operations_cancel(params, _context)
+      name = string_param(params, "operation")
+      @lock.synchronize do
+        running = @operations.key?(name)
+        @operations[name] = true if running
+        { cancelled: running }
       end
     end
 
@@ -592,16 +715,106 @@ module MinePractice
         if @running.include?(instance.id)
           raise InvalidRequestError.new("#{instance.name} is already running", code: "instance_running")
         end
+        refuse_busy(instance)
+        if (what = @busy_dirs[File.expand_path(instance.game_dir(layout))])
+          raise InvalidRequestError.new("#{what}, in the game folder #{instance.name} plays in; wait until that's done",
+                                        code: "instance_running")
+        end
 
         @running << instance.id
         instance
       end
     end
 
+    def refuse_busy(instance)
+      what = @busy[instance.id] or return
+
+      raise InvalidRequestError.new("#{what}; wait until that's done", code: "instance_running")
+    end
+
+    # Runs a long operation on the instance params[+key+] names: refused
+    # while the instance runs or is busy, which it is until the block
+    # returns. The block gets the instance and a lambda that says whether
+    # operations.cancel was called for params["operation"].
+    def operation(params, key, doing)
+      id = string_param(params, key)
+      name = params.fetch("operation") { SecureRandom.hex(8) }
+      raise InvalidRequestError, "\"operation\" must be a string" unless name.is_a?(String) && !name.empty?
+
+      instance = @lock.synchronize do
+        found = instances.find(id)
+        if @running.include?(found.id)
+          raise InvalidRequestError.new("#{found.name} is running; close the game first", code: "instance_running")
+        end
+        refuse_busy(found)
+        raise InvalidRequestError, "an operation named #{name.inspect} is already running" if @operations.key?(name)
+
+        @busy[found.id] = "#{found.name}#{doing}"
+        @operations[name] = false
+        found
+      end
+      begin
+        yield instance, -> { @lock.synchronize { @operations[name] } }
+      ensure
+        @lock.synchronize do
+          @busy.delete(instance.id)
+          @operations.delete(name)
+        end
+      end
+    end
+
+    # The game folder +instance+ would play in with +folder+ ("custom":
+    # +custom_folder+, or the one it has), and what copying its worlds there takes.
+    def folder_plan(instance, folder, custom_folder)
+      custom = custom_folder.nil? || custom_folder == "" ? instance.custom_folder : custom_folder
+      if folder == "custom" && !(custom.is_a?(String) && File.absolute_path?(custom))
+        raise InvalidRequestError, "Type the game folder to use, e.g. #{Instances::EXAMPLES.fetch('custom_folder')}"
+      end
+
+      target = instance.with(folder: folder, custom_folder: custom).game_dir(layout)
+      WorldCopy.plan(instance.game_dir(layout), target,
+                     played_with_mods: instance.played_with_mods && instance.folder != "shared")
+    rescue SystemCallError => e
+      raise CopyError, "The worlds in #{instance.game_dir(layout)} can't be read (#{e.message})"
+    end
+
+    # Copies the worlds of +plan+ for +instance+. Refused while a game plays
+    # in either folder; while copying, no game can start in them.
+    def copy_worlds(instance, plan, params, context, cancelled)
+      resolutions = params.fetch("resolutions", {})
+      raise InvalidRequestError, "\"resolutions\" must be an object" unless resolutions.is_a?(Hash)
+      return { backups: [], renamed: {} } if plan.worlds.empty?
+
+      dirs = [plan.from, plan.to]
+      @lock.synchronize do
+        playing = instances.all.find { |i| @running.include?(i.id) && dirs.include?(File.expand_path(i.game_dir(layout))) }
+        if playing
+          raise InvalidRequestError.new("#{playing.name} is playing in #{File.expand_path(playing.game_dir(layout))}; " \
+                                        "close the game first", code: "instance_running")
+        end
+
+        dirs.each { |d| @busy_dirs[d] = "#{instance.name}'s worlds are being copied" }
+      end
+      begin
+        WorldCopy.new.run(plan, resolutions: resolutions, progress: ->(**data) { context.progress(**data) },
+                                cancelled: cancelled)
+      ensure
+        @lock.synchronize { dirs.each { |d| @busy_dirs.delete(d) } }
+      end
+    end
+
+    def folder_param(params)
+      folder = params["folder"]
+      return folder if Instances::FOLDERS.include?(folder)
+
+      raise InvalidRequestError, "\"folder\" must be one of #{Instances::FOLDERS.join(', ')}"
+    end
+
     def instance_data(instance)
       dirs = layout
-      instance.to_h.merge(game_dir: instance.game_dir(dirs),
-                          installed: File.file?(dirs.installed_marker(instance.version)),
+      loader = instance.loader&.merge("name" => "#{Loaders.name(instance.loader['type'])} #{instance.loader['version']}")
+      instance.to_h.merge(game_dir: instance.game_dir(dirs), loader: loader,
+                          installed: File.file?(dirs.installed_marker(instance.launch_version_id(dirs))),
                           has_own_folder: File.directory?(dirs.instance_game_dir(instance.id)),
                           running: @running.include?(instance.id))
     end

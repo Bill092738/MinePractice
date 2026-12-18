@@ -118,6 +118,54 @@ namespace MinePractice
         public abstract string Save { get; }
         public abstract string MemoryNotANumber { get; }
 
+        // Mods (Advanced options and the loader dialogs)
+        public abstract string PrepareForMods { get; }
+        public abstract string PrepareForModsHint { get; }
+        public abstract string SharedNeedsNoMods { get; }
+        public abstract string Mods { get; }
+        public abstract string LoaderInstalled(string loader);
+        public abstract string ModsHint(string version);
+        public abstract string OpenModsFolder { get; }
+        public abstract string ChangeLoaderVersion { get; }
+        public abstract string UninstallLoader { get; }
+        public abstract string UninstallLoaderTitle(string loader);
+        public abstract string UninstallLoaderMessage(string folder);
+        public abstract string ChooseLoader { get; }
+        public abstract string ChooseLoaderHint(string version);
+        public abstract string LoadingLoaders { get; }
+        public abstract string OfflineLoaderList { get; }
+        public abstract string CouldNotLoadLoaders(string error);
+        public abstract string NoBuildFor(string version);
+        public abstract string LoaderUnreachable(string loader);
+        public abstract string MoreVersions { get; }
+        public abstract string Installing(string loader);
+        public abstract string CheckingLoader { get; }
+        public abstract string AllLoaderVersions { get; }
+        public abstract string AllLoaderVersionsHint { get; }
+        public abstract string Beta { get; }
+        public abstract string Install { get; }
+        public abstract string PickLoaderVersionFirst { get; }
+
+        // Copying worlds
+        public abstract string CopyingWorlds { get; }
+        public abstract string CopyingWorldsProgress(string filesDone, string filesTotal, double mbDone, double mbTotal);
+        public abstract string CopyAmount(double mbDone, double mbTotal, int percent);
+        public abstract string Speed(double mbPerSecond);
+        public abstract string TimeLeft(string time);
+        public abstract string Duration(TimeSpan time);
+        public abstract string ModdedWorldWarningTitle { get; }
+        public abstract string ModdedWorldWarning { get; }
+        public abstract string Continue { get; }
+        public abstract string WorldsAlreadyThere { get; }
+        public abstract string WorldsAlreadyThereHint { get; }
+        public abstract string ApplyToAll { get; }
+        public abstract string KeepBoth { get; }
+        public abstract string Replace { get; }
+        public abstract string Skip { get; }
+        public abstract string WorldsReplaced { get; }
+        public abstract string BackupSaved(string world, string path);
+        public abstract string OpenBackupFolder { get; }
+
         // About
         public abstract string About { get; }
         public abstract string LauncherVersion(string version);
@@ -285,11 +333,60 @@ namespace MinePractice
         public override string FolderShared => "Shared with your other instances (recommended)";
         public override string FolderOwn => "Its own folder, kept apart from the others";
         public override string FolderCustom => "A folder you choose:";
-        public override string FolderHint(string inUse) => $"For example: {FolderExample}. Now in use: {inUse}. Changing this moves no files; a folder of its own starts empty.";
+        public override string FolderHint(string inUse) => $"For example: {FolderExample}. Now in use: {inUse}. When you switch between the shared folder and its own, your worlds are copied to the new folder; a folder you choose is used as it is.";
         public override string Java => "Java";
         public override string JavaHint => $"Leave empty and the launcher picks and downloads the right Java. For example: {JavaExample}";
         public override string Save => "Save";
         public override string MemoryNotANumber => "Memory must be a whole number of MB, for example 4096.";
+
+        public override string PrepareForMods => "Prepare for mods";
+        public override string PrepareForModsHint => "Installs a mod loader (Fabric or Quilt) for this instance. It then plays in a folder of its own, and your worlds are copied there.";
+        public override string SharedNeedsNoMods => "Instances with mods need a folder of their own.";
+        public override string Mods => "Mods";
+        public override string LoaderInstalled(string loader) => $"Mod loader: {loader}";
+        public override string ModsHint(string version) => $"Put mods made for this loader and Minecraft {version} in the mods folder.";
+        public override string OpenModsFolder => "Open the mods folder";
+        public override string ChangeLoaderVersion => "Change version";
+        public override string UninstallLoader => "Uninstall the loader";
+        public override string UninstallLoaderTitle(string loader) => $"Uninstall {loader}?";
+        public override string UninstallLoaderMessage(string folder) => $"The instance stops loading mods. Its mods, worlds and folder stay where they are, in {folder}. Nothing is deleted.";
+        public override string ChooseLoader => "Choose a mod loader";
+        public override string ChooseLoaderHint(string version) => $"Click a loader to install its latest version for Minecraft {version}.";
+        public override string LoadingLoaders => "Getting the loaders' versions…";
+        public override string OfflineLoaderList => "No connection: these are the versions saved last time.";
+        public override string CouldNotLoadLoaders(string error) => $"Couldn't get the mod loaders: {error}";
+        public override string NoBuildFor(string version) => $"No build for {version} yet";
+        public override string LoaderUnreachable(string loader) => $"{loader}'s server can't be reached";
+        public override string MoreVersions => "More versions";
+        public override string Installing(string loader) => $"Installing {loader}…";
+        public override string CheckingLoader => "Checking the mod loader…";
+        public override string AllLoaderVersions => "All versions of the mod loaders";
+        public override string AllLoaderVersionsHint => "The loaders take turns, newest first. #1 is a loader's newest version, #2 the one before it.";
+        public override string Beta => "beta";
+        public override string Install => "Install";
+        public override string PickLoaderVersionFirst => "Pick a version first.";
+
+        public override string CopyingWorlds => "Copying your worlds";
+        public override string CopyingWorldsProgress(string filesDone, string filesTotal, double mbDone, double mbTotal) =>
+            $"Copying your worlds: {filesDone}/{filesTotal} files ({mbDone:0.0} of {mbTotal:0.0} MB)";
+        public override string CopyAmount(double mbDone, double mbTotal, int percent) => $"{percent}% · {mbDone:0.0} of {mbTotal:0.0} MB";
+        public override string Speed(double mbPerSecond) => $"{mbPerSecond:0.0} MB/s";
+        public override string TimeLeft(string time) => $"About {time} left";
+        public override string Duration(TimeSpan time) => time.TotalSeconds < 60
+            ? $"{Math.Max(1, (int)Math.Ceiling(time.TotalSeconds))} s"
+            : $"{(int)Math.Ceiling(time.TotalMinutes)} min";
+        public override string ModdedWorldWarningTitle => "Worlds played with mods";
+        public override string ModdedWorldWarning => "These worlds were played with mods. Without the mods, they may not open, or blocks and items from mods will be gone.";
+        public override string Continue => "Continue";
+        public override string WorldsAlreadyThere => "Some worlds are already there";
+        public override string WorldsAlreadyThereHint => "The new folder already has worlds with these names. Choose what to do with each one. Replace keeps the old world in minepractice-backups.";
+        public override string ApplyToAll => "For all:";
+        public override string KeepBoth => "Keep both";
+        public override string Replace => "Replace";
+        public override string Skip => "Skip";
+        public override string WorldsReplaced => "Worlds replaced";
+        public override string BackupSaved(string world, string path) => $"We replaced {world}. The old copy is saved in {path}.";
+        public override string OpenBackupFolder => "Open the backup folder";
 
         public override string About => "About MinePractice";
         public override string LauncherVersion(string version) => $"Version {version}";
@@ -467,11 +564,60 @@ namespace MinePractice
         public override string FolderShared => "与您的其他实例共用（推荐的）";
         public override string FolderOwn => "独立文件夹，与其他的保持分开";
         public override string FolderCustom => "一个由您选择的文件夹：";
-        public override string FolderHint(string inUse) => $"例如：{FolderExample}。现在正在使用中：{inUse}。更改这个不会移动任何文件；独立文件夹从空的开始。";
+        public override string FolderHint(string inUse) => $"例如：{FolderExample}。当前正在使用：{inUse}。当您在共享文件夹和其自己的文件夹之间切换时，您的世界将被复制到新的文件夹；您选择的文件夹将按原样被使用。";
         public override string Java => "Java";
         public override string JavaHint => $"将它保留为空，启动器会为您挑选并下载正确的 Java。例如：{JavaExample}";
         public override string Save => "保存";
         public override string MemoryNotANumber => "内存必须是一个以 MB 为单位的整数，例如 4096。";
+
+        public override string PrepareForMods => "为添加模组作准备";
+        public override string PrepareForModsHint => "为这个实例安装一个模组加载器（Fabric 或 Quilt）。它然后在其自己的文件夹中游玩，并且您的世界将被复制到那里。";
+        public override string SharedNeedsNoMods => "具有模组的实例需要其自己的文件夹。";
+        public override string Mods => "模组";
+        public override string LoaderInstalled(string loader) => $"模组加载器：{loader}";
+        public override string ModsHint(string version) => $"请将为这个加载器和 Minecraft {version} 制作的模组放入模组文件夹。";
+        public override string OpenModsFolder => "打开模组文件夹";
+        public override string ChangeLoaderVersion => "更改版本";
+        public override string UninstallLoader => "卸载框架";
+        public override string UninstallLoaderTitle(string loader) => $"卸载 {loader}？";
+        public override string UninstallLoaderMessage(string folder) => $"该实例将停止加载模组。它的模组、世界和文件夹将保持在它们所在的位置，在 {folder} 中。没有任何东西会被删除。";
+        public override string ChooseLoader => "选择模组加载器";
+        public override string ChooseLoaderHint(string version) => $"单击一个加载器以安装其适用于 Minecraft {version} 的最新版本。";
+        public override string LoadingLoaders => "正在获取加载器的版本…";
+        public override string OfflineLoaderList => "没有连接：这些是上次被保存的版本。";
+        public override string CouldNotLoadLoaders(string error) => $"无法获取模组加载器：{error}";
+        public override string NoBuildFor(string version) => $"尚无适用于 {version} 的版本";
+        public override string LoaderUnreachable(string loader) => $"我们无法到达 {loader} 的服务器";
+        public override string MoreVersions => "更多版本";
+        public override string Installing(string loader) => $"正在安装 {loader}…";
+        public override string CheckingLoader => "正在检查模组加载器…";
+        public override string AllLoaderVersions => "模组加载器的所有版本";
+        public override string AllLoaderVersionsHint => "加载器轮流排列，最新的在前。#1 是一个加载器的最新版本，#2 是它之前的那一个。";
+        public override string Beta => "测试版";
+        public override string Install => "安装";
+        public override string PickLoaderVersionFirst => "请首先挑选一个版本。";
+
+        public override string CopyingWorlds => "正在复制您的世界";
+        public override string CopyingWorldsProgress(string filesDone, string filesTotal, double mbDone, double mbTotal) =>
+            $"正在复制您的世界 {filesDone}/{filesTotal} 个文件（{mbTotal:0.0} MB 中的 {mbDone:0.0} MB）";
+        public override string CopyAmount(double mbDone, double mbTotal, int percent) => $"{percent}% · {mbTotal:0.0} MB 中的 {mbDone:0.0} MB";
+        public override string Speed(double mbPerSecond) => $"{mbPerSecond:0.0} MB/秒";
+        public override string TimeLeft(string time) => $"大约剩余 {time}";
+        public override string Duration(TimeSpan time) => time.TotalSeconds < 60
+            ? $"{Math.Max(1, (int)Math.Ceiling(time.TotalSeconds))} 秒"
+            : $"{(int)Math.Ceiling(time.TotalMinutes)} 分钟";
+        public override string ModdedWorldWarningTitle => "曾有模组的世界";
+        public override string ModdedWorldWarning => "这些世界曾在有模组的情况下游玩。如果没有这些模组，它们可能无法打开，或者来自模组的方块和物品将会消失。";
+        public override string Continue => "继续";
+        public override string WorldsAlreadyThere => "一些世界已经在那里了";
+        public override string WorldsAlreadyThereHint => "新的文件夹已经具有这些名称的世界。请为每一个选择要做什么。替换会将旧的世界保留在 minepractice-backups 中。";
+        public override string ApplyToAll => "对于所有：";
+        public override string KeepBoth => "保留两者";
+        public override string Replace => "替换";
+        public override string Skip => "跳过";
+        public override string WorldsReplaced => "世界已被替换";
+        public override string BackupSaved(string world, string path) => $"我们已替换 {world}。旧的副本已保存在 {path}。";
+        public override string OpenBackupFolder => "打开备份文件夹";
 
         public override string About => "关于 MinePractice";
         public override string LauncherVersion(string version) => $"版本 {version}";
@@ -559,13 +705,17 @@ namespace MinePractice
                 "bad_response" => "服务器用我们不理解的数据回答了。",
                 "bad_archive" => "一个被下载的存档无法被解包。",
                 "unsupported" => "这在您的平台上不被支持。",
-                "instance_running" => "该实例正在运行。请首先关闭游戏。",
+                "instance_running" => "该实例正在运行或正忙。请首先关闭游戏，或等待它完成。",
                 "helper_unavailable" => "一个被需要的部件（mp-helper）不是可用的。",
                 "server_unreachable" => "我们无法到达该服务器。",
                 "bad_file" => "一个文件无法被读取。它可能是损坏的。",
                 "auth_failed" => "皮肤服务器拒绝了登录。",
                 "account_expired" => "您的登录已经过期。请在“更多功能”中的“账户”里再次登录。",
-                "cancelled" => "登录被取消了。",
+                "cancelled" => "它被取消了。",
+                "no_loader_build" => "这个模组加载器尚无适用于该 Minecraft 版本的版本。",
+                "folder_conflict" => "要复制的世界已经更改了，或者有一个世界还没有答案。请再试一次。",
+                "disk_full" => "磁盘已满。没有任何东西被更改。",
+                "copy_failed" => "复制您的世界失败了。没有任何东西被更改。",
                 BackendException.NotRunning => "后端没有在运行。",
                 _ => null,
             };

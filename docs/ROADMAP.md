@@ -159,7 +159,11 @@ Accounts with skins, without needing Microsoft or Mojang.
 
 ## M4: Mod loaders
 
-- [ ] Fabric and Quilt (simple: their meta APIs give a ready-made version JSON).
+- [x] Fabric and Quilt (simple: their meta APIs give a ready-made version JSON).
+      Opt-in per instance (**为添加模组作准备** in Advanced options), with
+      the instance's worlds copied into a game folder of its own. Design and
+      plan: [MOD-LOADERS.md](MOD-LOADERS.md).
+- [ ] Moving an instance to a custom folder with its worlds (0.5.x).
 - [ ] NeoForge, then Forge (hard: their installers run "processors" that differ
       between versions).
 

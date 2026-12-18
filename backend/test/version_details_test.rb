@@ -52,6 +52,26 @@ class VersionDetailsTest < Minitest::Test
     assert_equal paths.uniq, paths
   end
 
+  # As in 1.13 to 1.18: the same jar twice, the second time with natives.
+  def test_a_duplicate_library_keeps_its_natives
+    artifact = { "path" => "org/lwjgl/lwjgl/3.2.2/lwjgl-3.2.2.jar", "url" => "https://l/lwjgl.jar", "sha1" => "a", "size" => 1 }
+    natives = { "path" => "org/lwjgl/lwjgl/3.2.2/lwjgl-3.2.2-natives-linux.jar", "url" => "https://l/n.jar", "sha1" => "n", "size" => 2 }
+    v = MinePractice::VersionDetails.new(
+      "id" => "1.16.5", "mainClass" => "M",
+      "libraries" => [
+        { "name" => "org.lwjgl:lwjgl:3.2.2", "downloads" => { "artifact" => artifact } },
+        { "name" => "org.lwjgl:lwjgl:3.2.2", "natives" => { "linux" => "natives-linux" }, "extract" => { "exclude" => ["META-INF/"] },
+          "downloads" => { "artifact" => artifact, "classifiers" => { "natives-linux" => natives } } },
+      ]
+    )
+    libs = v.libraries(LINUX)
+
+    assert_equal 1, libs.size
+    assert_equal "org/lwjgl/lwjgl/3.2.2/lwjgl-3.2.2.jar", libs.first.artifact.path
+    assert_equal "org/lwjgl/lwjgl/3.2.2/lwjgl-3.2.2-natives-linux.jar", libs.first.natives.path
+    assert_equal ["META-INF/"], libs.first.exclude
+  end
+
   def test_old_style_library_without_downloads
     v = MinePractice::VersionDetails.new(
       "id" => "x", "mainClass" => "M",
@@ -92,5 +112,87 @@ class AssetIndexTest < Minitest::Test
       assert_equal "abc", File.read(File.join(dir, "assets/virtual/legacy/sound/a.ogg"))
       assert_equal l.virtual_assets("legacy"), index.game_assets_dir(l)
     end
+  end
+
+  def fabric(name = "fabric-profile-1.21.4")
+    MinePractice::VersionDetails.new(fixture_json("loaders/#{name}.json"))
+  end
+
+  def test_merge_puts_the_loader_on_top
+    vanilla = fixture_version("26.4")
+    merged = MinePractice::VersionDetails.merge(vanilla, fabric)
+
+    assert_equal "fabric-loader-0.20.1-1.21.4", merged.id
+    assert_equal "26.4", merged.jar_id
+    assert_equal "net.fabricmc.loader.impl.launch.knot.KnotClient", merged.main_class
+    assert_equal vanilla.java, merged.java
+    assert_equal vanilla.asset_index_id, merged.asset_index_id
+    assert_equal "26.4/26.4.jar", merged.client_jar.path
+    assert_equal vanilla.data.dig("downloads", "client", "url"), merged.client_jar.url
+  end
+
+  def test_merge_appends_arguments
+    vanilla = fixture_version("26.4")
+    merged = MinePractice::VersionDetails.merge(vanilla, fabric)
+
+    assert_equal vanilla.jvm_arguments + fabric.jvm_arguments, merged.jvm_arguments
+    assert_equal vanilla.game_arguments, merged.game_arguments
+    assert_equal "-DFabricMcEmu= net.minecraft.client.main.Main ", merged.jvm_arguments.last
+  end
+
+  def test_merge_puts_loader_libraries_first_and_lets_them_win
+    vanilla = fixture_version("26.4")
+    old_asm = { "name" => "org.ow2.asm:asm:9.3", "downloads" => { "artifact" => {
+      "path" => "org/ow2/asm/asm/9.3/asm-9.3.jar", "url" => "https://libraries.minecraft.net/org/ow2/asm/asm/9.3/asm-9.3.jar",
+      "sha1" => "x", "size" => 1,
+    } } }
+    vanilla = MinePractice::VersionDetails.new(vanilla.data.merge("libraries" => vanilla.data["libraries"] + [old_asm]))
+    names = MinePractice::VersionDetails.merge(vanilla, fabric).libraries(LINUX).map(&:name)
+
+    assert_equal fabric.data["libraries"].map { |l| l["name"] }, names.first(fabric.data["libraries"].size)
+    assert_includes names, "org.ow2.asm:asm:9.10.1"
+    refute_includes names, "org.ow2.asm:asm:9.3"
+    assert_equal vanilla.libraries(LINUX).size - 1 + fabric.data["libraries"].size, names.size
+  end
+
+  def test_merge_keeps_natives_of_another_classifier
+    lwjgl = { "name" => "org.lwjgl:lwjgl:3.3.3" }
+    natives = { "name" => "org.lwjgl:lwjgl:3.3.3:natives-linux" }
+    child = MinePractice::VersionDetails.new("id" => "c", "mainClass" => "M", "libraries" => [lwjgl])
+    parent = MinePractice::VersionDetails.new("id" => "p", "mainClass" => "N", "arguments" => {},
+                                              "libraries" => [natives, { "name" => "org.lwjgl:lwjgl:3.3.1" }])
+
+    assert_equal [lwjgl, natives], MinePractice::VersionDetails.merge(parent, child).data["libraries"]
+  end
+
+  def test_loader_without_intermediary
+    merged = MinePractice::VersionDetails.merge(fixture_version("26.4"), fabric("fabric-profile-26.4.1"))
+    names = merged.libraries(LINUX).map(&:name)
+
+    assert_includes names, "net.fabricmc:fabric-loader:0.20.1"
+    refute(names.any? { |n| n.start_with?("net.fabricmc:intermediary") })
+  end
+
+  def test_merge_refuses_a_legacy_parent
+    error = assert_raises(MinePractice::BadResponseError) do
+      MinePractice::VersionDetails.merge(fixture_version("1.8.9"), fabric)
+    end
+    assert_match(/too old/, error.message)
+  end
+
+  def test_jar_id_is_the_id_without_a_parent
+    assert_equal "26.4", fixture_version("26.4").jar_id
+  end
+
+  def test_checksum_and_size_from_the_library_entry
+    libs = fabric.libraries(LINUX)
+    asm = libs.find { |l| l.name == "org.ow2.asm:asm:9.10.1" }.artifact
+    loader = libs.find { |l| l.name == "net.fabricmc:fabric-loader:0.20.1" }.artifact
+
+    assert_equal "ada2141c0cc52ee8f5c48cd5fa4ce0e794f22236", asm.sha1
+    assert_equal 126_151, asm.size
+    assert_equal "https://maven.fabricmc.net/org/ow2/asm/asm/9.10.1/asm-9.10.1.jar", asm.url
+    assert_nil loader.sha1
+    assert_nil loader.size
   end
 end

@@ -50,8 +50,9 @@ const chinese = {
   "features.accounts.title": "LittleSkin 或离线游玩",
   "features.accounts.text":
     "用密码登录 LittleSkin 或其他皮肤站，带着自己的皮肤玩；也可以离线玩，取什么名字都行。已安装的版本没有网络也能启动。LittleSkin 的浏览器登录正在与 LittleSkin 协调中。",
-  "features.next.title": "接下来",
-  "features.next.text": "Fabric、Quilt、NeoForge 和 Forge，然后是 Modrinth 的模组和整合包。",
+  "features.next.title": "模组：0.5 版就来",
+  "features.next.text":
+    "0.5 版支持 Fabric 和 Quilt：在高级选项里点一下，就能为实例装好模组加载器，实例会有自己的游戏文件夹，你的存档也会复制过去。之后是 NeoForge 和 Forge，再往后是 Modrinth 的模组和整合包。",
   "features.next.link": "查看路线图",
 
   "download.title": "下载",
@@ -132,8 +133,9 @@ const hebrew: Strings = {
   "features.accounts.title": "LittleSkin או משחק לא מקוון",
   "features.accounts.text":
     "התחברו ל‑LittleSkin או לשרת סקינים אחר עם הסיסמה שלכם ושחקו עם הסקין שלכם, או שחקו במצב לא מקוון בכל שם שתבחרו. גרסאות מותקנות מופעלות גם ללא חיבור לאינטרנט. ההתחברות ל‑LittleSkin דרך הדפדפן נמצאת בתהליך תיאום מול LittleSkin.",
-  "features.next.title": "בהמשך",
-  "features.next.text": `Fabric,${rlm} Quilt,${rlm} NeoForge ו‑Forge,${rlm} ולאחר מכן מודים וערכות מודים מ‑Modrinth.`,
+  "features.next.title": "מודים, בגרסה 0.5",
+  "features.next.text":
+    `Fabric ו‑Quilt יגיעו בגרסה 0.5: לחיצה אחת ב"אפשרויות מתקדמות" מכינה עותק למודים, נותנת לו תיקיית משחק משלו ומעתיקה אליה את העולמות שלכם. אחריהם יגיעו NeoForge ו‑Forge,${rlm} ולאחר מכן מודים וערכות מודים מ‑Modrinth.`,
   "features.next.link": "למפת הדרכים",
 
   "download.title": "הורדה",
@@ -204,8 +206,9 @@ const arabic: Strings = {
   "features.accounts.title": "LittleSkin أو اللعب دون اتصال",
   "features.accounts.text":
     "سجّل الدخول إلى LittleSkin أو خادم سكنات آخر بكلمة مرورك والعب بالسكن الخاص بك، أو العب دون اتصال بأي اسم. تعمل الإصدارات المثبّتة دون اتصال بالإنترنت. أما تسجيل الدخول إلى LittleSkin عبر المتصفح فيجري ترتيبه مع LittleSkin.",
-  "features.next.title": "ما التالي",
-  "features.next.text": "Fabric وQuilt وNeoForge وForge، ثم المودات وحزم المودات من Modrinth.",
+  "features.next.title": "المودات، في الإصدار 0.5",
+  "features.next.text":
+    "يصل Fabric وQuilt في الإصدار 0.5: نقرة واحدة في «الخيارات المتقدمة» تجهّز النسخة للمودات، وتمنحها مجلد لعبة خاصًا بها، وتنسخ عوالمك إليه. ويليهما NeoForge وForge، ثم المودات وحزم المودات من Modrinth.",
   "features.next.link": "اطّلع على خارطة الطريق",
 
   "download.title": "التنزيل",

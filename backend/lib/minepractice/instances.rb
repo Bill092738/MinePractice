@@ -4,6 +4,7 @@ require "fileutils"
 require "time"
 require_relative "errors"
 require_relative "json_file"
+require_relative "loaders"
 
 module MinePractice
   # An instance: a name, a Minecraft version, and the game folder it plays in.
@@ -13,11 +14,32 @@ module MinePractice
   # launcher. An instance can instead get its own folder inside its instance
   # directory ("own"), or use any folder the player names ("custom"). It can
   # also name a Java executable to use instead of the one Mojang picks.
-  Instance = Data.define(:id, :name, :version, :folder, :custom_folder, :java_path, :created_at, :last_played_at) do
+  #
+  # An instance prepared for mods has a +loader+ ({"type" => "fabric",
+  # "version" => "0.16.9"}) and never plays in the shared folder.
+  # +played_with_mods+ is set the first time it plays with a loader and
+  # never cleared: its worlds may need mods from then on.
+  Instance = Data.define(:id, :name, :version, :folder, :custom_folder, :java_path, :created_at, :last_played_at,
+                         :loader, :played_with_mods) do
     def self.from_file(id, data)
       new(id: id, name: data.fetch("name"), version: data.fetch("version"),
           folder: data.fetch("folder", "shared"), custom_folder: data["custom_folder"],
-          java_path: data["java_path"], created_at: data["created_at"], last_played_at: data["last_played_at"])
+          java_path: data["java_path"], created_at: data["created_at"], last_played_at: data["last_played_at"],
+          loader: Instance.loader_from(data["loader"]), played_with_mods: data["played_with_mods"] == true)
+    end
+
+    # A saved loader, or nil if there is none or it can't be read.
+    def self.loader_from(value)
+      return nil unless value.is_a?(Hash) && Loaders::IDS.include?(value["type"]) &&
+                        value["version"].is_a?(String) && !value["version"].empty?
+
+      { "type" => value["type"], "version" => value["version"] }
+    end
+
+    # The id of the version this instance launches: the Minecraft version,
+    # or with a loader, our id for the loader's version of it.
+    def launch_version_id(layout)
+      loader ? layout.loader_version_id(loader["type"], version, loader["version"]) : version
     end
 
     def game_dir(layout)
@@ -38,6 +60,7 @@ module MinePractice
     MAX_NAME = 40
     # Folder names Windows doesn't allow.
     RESERVED = /\A(con|prn|aux|nul|com\d|lpt\d)\z/
+    SHARED_WITH_MODS = "Instances with mods need a game folder of their own"
     LABELS = { "java_path" => "Java path", "custom_folder" => "game folder" }.freeze
     EXAMPLES = if Gem.win_platform?
                  { "java_path" => 'C:\Program Files\Java\jdk-21\bin\javaw.exe', "custom_folder" => 'D:\Minecraft' }
@@ -68,12 +91,16 @@ module MinePractice
     def create(name:, version:)
       name = check_unique_name(name)
       instance = Instance.new(id: unique_id(name), name: name, version: version, folder: "shared",
-                              custom_folder: nil, java_path: nil, created_at: now, last_played_at: nil)
+                              custom_folder: nil, java_path: nil, created_at: now, last_played_at: nil,
+                              loader: nil, played_with_mods: false)
       save(instance)
     end
 
     # +changes+: any of "name", "version", "folder", "custom_folder",
-    # "java_path". An empty or null java_path means "the Java Mojang picks".
+    # "java_path", and "loader" (only null: removes the loader; a loader is
+    # added by Api#instances_prepare_mods). An empty or null java_path means
+    # "the Java Mojang picks". With a loader, the shared folder and another
+    # Minecraft version are refused.
     def update(id, changes)
       instance = find(id)
       values = {}
@@ -87,10 +114,15 @@ module MinePractice
           values[:folder] = value
         when "custom_folder" then values[:custom_folder] = optional_path(key, value)
         when "java_path" then values[:java_path] = optional_path(key, value)
+        when "loader"
+          raise InvalidRequestError, "A mod loader is added by preparing the instance for mods" unless value.nil?
+
+          values[:loader] = nil
         else raise InvalidRequestError, "instances can't change #{key.inspect}"
         end
       end
       updated = instance.with(**values)
+      check_loader_rules(instance, updated)
       if updated.folder == "custom" && updated.custom_folder.nil?
         raise InvalidRequestError, "Type the game folder to use, e.g. #{EXAMPLES.fetch('custom_folder')}"
       end
@@ -101,7 +133,17 @@ module MinePractice
       save(updated)
     end
 
-    def played(instance) = save(instance.with(last_played_at: now))
+    def played(instance)
+      save(instance.with(last_played_at: now, played_with_mods: instance.played_with_mods || !instance.loader.nil?))
+    end
+
+    # Saves the instance with a mod loader, and plays it in +folder+ (never
+    # the shared one).
+    def set_loader(id, loader, folder:)
+      raise InvalidRequestError, SHARED_WITH_MODS if folder == "shared"
+
+      save(find(id).with(loader: Instance.loader_from(loader) || raise(ArgumentError, "bad loader"), folder: folder))
+    end
 
     # Removes the instance and everything in its instance directory, which
     # includes its own game folder if it has one. The shared folder and custom
@@ -113,6 +155,16 @@ module MinePractice
     end
 
     private
+
+    def check_loader_rules(before, after)
+      return unless after.loader
+
+      raise InvalidRequestError, SHARED_WITH_MODS if after.folder == "shared"
+      if after.version != before.version
+        raise InvalidRequestError, "Remove the mod loader first, or prepare the instance again for the new version: " \
+                                   "mods are made for one Minecraft version"
+      end
+    end
 
     def load(id)
       data = JsonFile.read(@layout.instance_file(id))

@@ -295,4 +295,364 @@ class InstallerTest < Minitest::Test
   end
 
   def arg_after(argv, flag) = argv[argv.index(flag) + 1]
+
+  def arg_before(argv, value) = argv[argv.index(value) - 1]
+end
+
+# A Fabric instance, installed and "launched" against faked servers: the
+# vanilla version of InstallerTest with modern arguments, under the id
+# 1.21.4, and a small Fabric profile.
+class LoaderInstallTest < Minitest::Test
+  FABRIC = "https://meta.fabricmc.net/v2"
+  PROFILE_URL = "#{FABRIC}/versions/loader/1.21.4/0.20.1/profile/json"
+
+  def sha1(body) = Digest::SHA1.hexdigest(body)
+
+  def responses
+    base = InstallerTest.new("x").responses
+    version = JSON.parse(base.fetch("https://m/test-1.json"))
+    version = version.except("minecraftArguments").merge(
+      "id" => "1.21.4",
+      "arguments" => { "game" => ["--username", "${auth_player_name}", "--version", "${version_name}",
+                                  "--gameDir", "${game_directory}"],
+                       "jvm" => ["-Djava.library.path=${natives_directory}", "-cp", "${classpath}"] }
+    )
+    asm = "asm jar"
+    loader = "loader jar"
+    profile = {
+      "id" => "fabric-loader-0.20.1-1.21.4", "inheritsFrom" => "1.21.4", "type" => "release",
+      "mainClass" => "net.fabricmc.loader.impl.launch.knot.KnotClient",
+      "arguments" => { "game" => [], "jvm" => ["-DFabricMcEmu= net.minecraft.client.main.Main "] },
+      "libraries" => [
+        { "name" => "org.ow2.asm:asm:9.10.1", "url" => "https://maven.fabricmc.net/", "sha1" => sha1(asm), "size" => asm.bytesize },
+        { "name" => "net.fabricmc:fabric-loader:0.20.1", "url" => "https://maven.fabricmc.net/" },
+      ],
+    }
+    base.merge(
+      MinePractice::VersionManifest::URL => {
+        "latest" => { "release" => "1.21.4", "snapshot" => "1.21.4" },
+        "versions" => [{ "id" => "1.21.4", "type" => "release", "url" => "https://m/1.21.4.json",
+                         "sha1" => sha1(JSON.generate(version)), "releaseTime" => "2026-01-01T00:00:00+00:00" }],
+      },
+      "https://m/1.21.4.json" => JSON.generate(version),
+      "#{FABRIC}/versions/loader" => [{ "version" => "0.20.1", "stable" => true }, { "version" => "0.20.0", "stable" => false }],
+      "#{FABRIC}/versions/game" => [{ "version" => "1.21.4", "stable" => true }],
+      "https://meta.quiltmc.org/v3/versions/loader" => [],
+      "https://meta.quiltmc.org/v3/versions/game" => [],
+      PROFILE_URL => profile,
+      "https://maven.fabricmc.net/org/ow2/asm/asm/9.10.1/asm-9.10.1.jar" => asm,
+      "https://maven.fabricmc.net/net/fabricmc/fabric-loader/0.20.1/fabric-loader-0.20.1.jar" => loader,
+      "https://maven.fabricmc.net/net/fabricmc/fabric-loader/0.20.1/fabric-loader-0.20.1.jar.sha1" => sha1(loader),
+    )
+  end
+
+  def api(dir, http, runner = InstallerTest::FakeRunner.new, **options)
+    MinePractice::Api.new(http: http, env: { "MINEPRACTICE_HOME" => dir }, platform: LINUX,
+                          downloader: make_downloader(http), game_runner: runner, **options)
+  end
+
+  def prepared(dir, http = FakeHttp.new(responses), runner = InstallerTest::FakeRunner.new)
+    a = api(dir, http, runner)
+    a.call("instances.create", { "name" => "My Mods", "version" => "1.21.4" })
+    result = a.call("instances.prepare_mods", { "id" => "my-mods", "loader" => "fabric" })
+    [a, result]
+  end
+
+  def test_prepare_installs_the_loader_and_gives_the_instance_its_own_folder
+    Dir.mktmpdir do |dir|
+      events = InstallerTest::Recorder.new
+      a = api(dir, FakeHttp.new(responses))
+      a.call("instances.create", { "name" => "My Mods", "version" => "1.21.4" })
+      result = a.call("instances.prepare_mods", { "id" => "my-mods", "loader" => "fabric" }, events)
+      instance = result[:instance]
+
+      assert_equal({ "type" => "fabric", "version" => "0.20.1", "name" => "Fabric 0.20.1" }, instance[:loader])
+      assert_equal "own", instance[:folder]
+      assert_equal File.join(dir, "instances", "my-mods", "game"), instance[:game_dir]
+      assert instance[:installed]
+      refute instance[:played_with_mods]
+      assert_equal [], result[:backups]
+      stages = events.events.map { |_, d| d[:stage] }
+      assert_operator stages.index("version"), :<, stages.index("loader")
+
+      saved = JSON.parse(File.read(File.join(dir, "versions", "1.21.4-fabric-0.20.1", "1.21.4-fabric-0.20.1.json")))
+      assert_equal "1.21.4-fabric-0.20.1", saved["id"]
+      assert_equal sha1("loader jar"), saved["libraries"].last["sha1"]
+      assert File.file?(File.join(dir, "versions", "1.21.4", "installed.json"))
+      assert File.file?(File.join(dir, "libraries/net/fabricmc/fabric-loader/0.20.1/fabric-loader-0.20.1.jar"))
+    end
+  end
+
+  def test_a_prepared_instance_launches_the_loader
+    Dir.mktmpdir do |dir|
+      runner = InstallerTest::FakeRunner.new
+      a, = prepared(dir, FakeHttp.new(responses), runner)
+      a.call("game.launch", { "instance" => "my-mods", "player_name" => "Steve" })
+      argv = runner.argv
+      classpath = argv[argv.index("-cp") + 1].split(":")
+
+      assert_includes argv, "net.fabricmc.loader.impl.launch.knot.KnotClient"
+      refute_includes argv, "net.minecraft.client.main.Main"
+      assert_equal "1.21.4-fabric-0.20.1", argv[argv.index("--version") + 1]
+      assert_includes argv, "-DFabricMcEmu= net.minecraft.client.main.Main "
+      assert_equal [File.join(dir, "libraries/org/ow2/asm/asm/9.10.1/asm-9.10.1.jar"),
+                    File.join(dir, "libraries/net/fabricmc/fabric-loader/0.20.1/fabric-loader-0.20.1.jar")],
+                   classpath.first(2)
+      assert_equal [File.join(dir, "versions/1.21.4/1.21.4.jar")], classpath.grep(/1\.21\.4\.jar\z/)
+      assert_equal File.join(dir, "versions/1.21.4-fabric-0.20.1/natives"),
+                   argv.find { |x| x.start_with?("-Djava.library.path=") }.delete_prefix("-Djava.library.path=")
+      assert_equal File.join(dir, "instances", "my-mods", "game"), runner.cwd
+      assert a.call("instances.list")[:instances].first[:played_with_mods]
+    end
+  end
+
+  def test_the_loader_launches_offline_from_the_saved_profile
+    Dir.mktmpdir do |dir|
+      prepared(dir)
+      runner = InstallerTest::FakeRunner.new
+      offline = FakeHttp.new({})
+      api(dir, offline, runner).call("game.launch", { "instance" => "my-mods", "player_name" => "Steve" })
+
+      assert_includes runner.argv, "net.fabricmc.loader.impl.launch.knot.KnotClient"
+    end
+  end
+
+  def test_second_install_fetches_no_profile
+    Dir.mktmpdir do |dir|
+      http = FakeHttp.new(responses)
+      a, = prepared(dir, http)
+      before = http.requested.size
+      a.call("game.launch", { "instance" => "my-mods", "player_name" => "Steve" })
+
+      refute_includes http.requested.drop(before), PROFILE_URL
+    end
+  end
+
+  def test_an_explicit_loader_version
+    Dir.mktmpdir do |dir|
+      http = FakeHttp.new(responses.merge("#{FABRIC}/versions/loader/1.21.4/0.20.0/profile/json" => FakeHttp::Reply.new(400)))
+      a = api(dir, http)
+      a.call("instances.create", { "name" => "My Mods", "version" => "1.21.4" })
+      error = assert_raises(MinePractice::InvalidRequestError) do
+        a.call("instances.prepare_mods", { "id" => "my-mods", "loader" => "fabric", "loader_version" => "0.20.0" })
+      end
+
+      assert_equal "no_loader_build", error.code
+      instance = a.call("instances.list")[:instances].first
+      assert_nil instance[:loader]
+      assert_equal "shared", instance[:folder]
+    end
+  end
+
+  def test_no_build_for_the_version_changes_nothing
+    Dir.mktmpdir do |dir|
+      a = api(dir, FakeHttp.new(responses))
+      a.call("instances.create", { "name" => "Q", "version" => "1.21.4" })
+      error = assert_raises(MinePractice::InvalidRequestError) do
+        a.call("instances.prepare_mods", { "id" => "q", "loader" => "quilt" })
+      end
+
+      assert_equal "no_loader_build", error.code
+      assert_nil a.call("instances.list")[:instances].first[:loader]
+      assert_raises(MinePractice::InvalidRequestError) { a.call("instances.prepare_mods", { "id" => "q", "loader" => "forge" }) }
+    end
+  end
+
+  def test_preparing_copies_the_shared_worlds
+    Dir.mktmpdir do |dir|
+      shared = File.join(dir, "game", "saves", "Survival")
+      FileUtils.mkdir_p(shared)
+      File.write(File.join(shared, "level.dat"), "level")
+      File.write(File.join(dir, "game", "options.txt"), "fov:90")
+      events = InstallerTest::Recorder.new
+      a = api(dir, FakeHttp.new(responses))
+      a.call("instances.create", { "name" => "My Mods", "version" => "1.21.4" })
+      a.call("instances.prepare_mods", { "id" => "my-mods", "loader" => "fabric" }, events)
+
+      own = File.join(dir, "instances", "my-mods", "game")
+      assert_equal "level", File.read(File.join(own, "saves", "Survival", "level.dat"))
+      refute File.exist?(File.join(own, "options.txt"))
+      assert File.file?(File.join(shared, "level.dat"))
+      assert(events.events.any? { |_, d| d[:stage] == "copying" })
+    end
+  end
+
+  def test_conflicts_must_be_answered_and_a_failed_copy_changes_nothing
+    Dir.mktmpdir do |dir|
+      a = api(dir, FakeHttp.new(responses))
+      a.call("instances.create", { "name" => "My Mods", "version" => "1.21.4" })
+      FileUtils.mkdir_p([File.join(dir, "game", "saves", "W"), File.join(dir, "instances", "my-mods", "game", "saves", "W")])
+      File.write(File.join(dir, "game", "saves", "W", "level.dat"), "shared")
+      File.write(File.join(dir, "instances", "my-mods", "game", "saves", "W", "level.dat"), "own")
+
+      plan = a.call("instances.folder_plan", { "id" => "my-mods", "folder" => "own" })
+      assert_equal [{ name: "W", bytes: 6, files: 1, conflict: true, played_with_mods: false }], plan[:worlds]
+      error = assert_raises(MinePractice::FolderConflictError) do
+        a.call("instances.prepare_mods", { "id" => "my-mods", "loader" => "fabric" })
+      end
+      assert_equal "folder_conflict", error.code
+      assert_nil a.call("instances.list")[:instances].first[:loader]
+
+      result = a.call("instances.prepare_mods", { "id" => "my-mods", "loader" => "fabric", "resolutions" => { "W" => "replace" } })
+      assert_equal "W", result[:backups].first[:world]
+      assert_equal "own", File.read(File.join(result[:backups].first[:path], "level.dat"))
+      assert_equal "shared", File.read(File.join(dir, "instances", "my-mods", "game", "saves", "W", "level.dat"))
+    end
+  end
+
+  def test_loader_rules_after_preparing
+    Dir.mktmpdir do |dir|
+      a, = prepared(dir)
+      [{ "folder" => "shared" }, { "version" => "1.21.1" }, { "loader" => { "type" => "quilt", "version" => "1" } }].each do |change|
+        assert_raises(MinePractice::InvalidRequestError) { a.call("instances.update", change.merge("id" => "my-mods")) }
+      end
+      error = assert_raises(MinePractice::InvalidRequestError) do
+        a.call("instances.change_folder", { "id" => "my-mods", "folder" => "shared" })
+      end
+      assert_match(/need a game folder of their own/, error.message)
+
+      updated = a.call("instances.update", { "id" => "my-mods", "loader" => nil })
+      assert_nil updated[:loader]
+      assert_equal "own", updated[:folder]
+    end
+  end
+
+  def test_changing_the_loader_version_copies_nothing
+    Dir.mktmpdir do |dir|
+      http = FakeHttp.new(responses.merge("#{FABRIC}/versions/loader/1.21.4/0.20.0/profile/json" =>
+                                            responses[PROFILE_URL].merge("id" => "fabric-loader-0.20.0-1.21.4")))
+      a, = prepared(dir, http)
+      FileUtils.mkdir_p(File.join(dir, "game", "saves", "New"))
+      File.write(File.join(dir, "game", "saves", "New", "level.dat"), "x")
+      result = a.call("instances.prepare_mods", { "id" => "my-mods", "loader" => "fabric", "loader_version" => "0.20.0" })
+
+      assert_equal "0.20.0", result[:instance][:loader]["version"]
+      refute File.exist?(File.join(dir, "instances", "my-mods", "game", "saves", "New"))
+    end
+  end
+
+  def test_change_folder_back_to_shared_after_removing_the_loader
+    Dir.mktmpdir do |dir|
+      a, = prepared(dir)
+      a.call("game.launch", { "instance" => "my-mods", "player_name" => "Steve" })
+      world = File.join(dir, "instances", "my-mods", "game", "saves", "Modded")
+      FileUtils.mkdir_p(world)
+      File.write(File.join(world, "level.dat"), "m")
+      a.call("instances.update", { "id" => "my-mods", "loader" => nil })
+
+      plan = a.call("instances.folder_plan", { "id" => "my-mods", "folder" => "shared" })
+      assert plan[:worlds].first[:played_with_mods]
+      result = a.call("instances.change_folder", { "id" => "my-mods", "folder" => "shared" })
+
+      assert_equal "shared", result[:instance][:folder]
+      assert_equal "m", File.read(File.join(dir, "game", "saves", "Modded", "level.dat"))
+      assert File.file?(File.join(world, "level.dat"))
+      assert_raises(MinePractice::InvalidRequestError) do
+        a.call("instances.change_folder", { "id" => "my-mods", "folder" => "custom" })
+      end
+    end
+  end
+
+  def test_cancel_stops_a_copy
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, "game", "saves", "W"))
+      File.write(File.join(dir, "game", "saves", "W", "level.dat"), "x")
+      a = api(dir, FakeHttp.new(responses))
+      a.call("instances.create", { "name" => "My Mods", "version" => "1.21.4" })
+      events = Object.new
+      cancelled = []
+      events.define_singleton_method(:event) { |*| nil }
+      events.define_singleton_method(:progress) do |stage:, **|
+        cancelled << a.call("operations.cancel", { "operation" => "op" }) if stage == "copying" && cancelled.empty?
+      end
+      error = assert_raises(MinePractice::CancelledError) do
+        a.call("instances.change_folder", { "id" => "my-mods", "folder" => "own", "operation" => "op" }, events)
+      end
+
+      assert_equal "cancelled", error.code
+      assert_equal [{ cancelled: true }], cancelled
+      assert_equal "shared", a.call("instances.list")[:instances].first[:folder]
+      refute File.exist?(File.join(dir, "instances", "my-mods", "game", "saves", "W"))
+      assert_equal({ cancelled: false }, a.call("operations.cancel", { "operation" => "op" }))
+    end
+  end
+
+  def test_a_busy_instance_cannot_be_started_deleted_or_changed
+    Dir.mktmpdir do |dir|
+      a = nil
+      errors = []
+      http = FakeHttp.new(responses)
+      during = Object.new
+      during.define_singleton_method(:event) { |*| nil }
+      during.define_singleton_method(:progress) do |stage:, **|
+        next unless stage == "loader" && errors.empty?
+
+        [["game.launch", { "instance" => "my-mods", "player_name" => "Steve" }], ["instances.delete", { "id" => "my-mods" }],
+         ["instances.update", { "id" => "my-mods", "name" => "X" }],
+         ["instances.prepare_mods", { "id" => "my-mods", "loader" => "fabric" }]].each do |method, params|
+          a.call(method, params)
+        rescue MinePractice::InvalidRequestError => e
+          errors << [e.code, e.message]
+        end
+      end
+      a = api(dir, http)
+      a.call("instances.create", { "name" => "My Mods", "version" => "1.21.4" })
+      a.call("instances.prepare_mods", { "id" => "my-mods", "loader" => "fabric" }, during)
+
+      assert_equal %w[instance_running] * 4, errors.map(&:first)
+      assert_match(/My Mods is being prepared for mods/, errors.first.last)
+      a.call("instances.update", { "id" => "my-mods", "name" => "X" }) # fine once it's done
+    end
+  end
+
+  def test_no_copy_while_a_game_plays_in_the_folder
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, "game", "saves", "W"))
+      File.write(File.join(dir, "game", "saves", "W", "level.dat"), "x")
+      a = nil
+      errors = []
+      try_copy = lambda do
+        a.call("instances.change_folder", { "id" => "my-mods", "folder" => "own" })
+      rescue MinePractice::InvalidRequestError => e
+        errors << e
+      end
+      runner = InstallerTest::FakeRunner.new(during: try_copy)
+      a = api(dir, FakeHttp.new(responses), runner)
+      a.call("instances.create", { "name" => "Vanilla", "version" => "1.21.4" })
+      a.call("instances.create", { "name" => "My Mods", "version" => "1.21.4" })
+      a.call("game.launch", { "instance" => "vanilla", "player_name" => "Steve" })
+
+      assert_equal "instance_running", errors.first.code
+      assert_match(/Vanilla is playing in/, errors.first.message)
+    end
+  end
+
+  def test_open_folder
+    Dir.mktmpdir do |dir|
+      opened = []
+      a = api(dir, FakeHttp.new(responses), folder_opener: ->(path) { opened << path })
+      a.call("instances.create", { "name" => "My Mods", "version" => "1.21.4" })
+      a.call("instances.update", { "id" => "my-mods", "folder" => "own" })
+      game = File.join(dir, "instances", "my-mods", "game")
+
+      assert_equal({ path: File.join(game, "mods") }, a.call("instances.open_folder", { "id" => "my-mods", "folder" => "mods" }))
+      a.call("instances.open_folder", { "id" => "my-mods", "folder" => "backups" })
+      a.call("instances.open_folder", { "id" => "my-mods", "folder" => "game" })
+      assert_equal [File.join(game, "mods"), File.join(game, "minepractice-backups"), game], opened
+      assert File.directory?(File.join(game, "mods"))
+      assert_raises(MinePractice::InvalidRequestError) { a.call("instances.open_folder", { "id" => "my-mods", "folder" => "/etc" }) }
+    end
+  end
+
+  def test_loaders_list
+    Dir.mktmpdir do |dir|
+      data = api(dir, FakeHttp.new(responses)).call("loaders.list", { "minecraft" => "1.21.4" })
+
+      assert_equal "1.21.4", data[:minecraft]
+      assert_equal [{ version: "0.20.1", stable: true }, { version: "0.20.0", stable: true }], data[:loaders].first[:versions]
+      refute data[:loaders].last[:available]
+      assert_equal 2, data[:all].size
+      refute data[:cached]
+    end
+  end
 end

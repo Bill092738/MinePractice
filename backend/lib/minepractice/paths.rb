@@ -35,6 +35,11 @@ module MinePractice
     # anyone who knows that layout can find their way around.
     Layout = Data.define(:root) do
       def versions = File.join(root, "versions")
+      # Our own id for a mod loader's version of a Minecraft version, e.g.
+      # "1.21.4-fabric-0.16.9". Its profile is saved as that version's file.
+      def loader_version_id(type, minecraft, loader) = "#{minecraft}-#{type}-#{loader}"
+      # The loader versions a mod loader has, as last fetched.
+      def loader_cache(type) = File.join(versions, "loaders-#{type}.json")
       def version_dir(id) = File.join(versions, id)
       def version_json(id) = File.join(version_dir(id), "#{id}.json")
       def client_jar(id) = File.join(version_dir(id), "#{id}.jar")

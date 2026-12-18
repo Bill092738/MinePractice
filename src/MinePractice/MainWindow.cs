@@ -26,7 +26,6 @@ namespace MinePractice
     public sealed class MainWindow : Window
     {
         private const int MaxLogLines = 400;
-        private const double MB = 1024.0 * 1024;
         private const string FirstInstanceName = "Minecraft";
 
         private readonly BackendClient? _backend;
@@ -269,6 +268,11 @@ namespace MinePractice
         {
             var s = S;
             var details = $"Minecraft {instance.Version} · " + (instance.IsInstalled ? s.InstanceReady : s.InstanceNotDownloaded);
+            if (instance.Loader != null)
+            {
+                details += " · " + instance.Loader.Name;
+            }
+
             if (instance.Folder == "own")
             {
                 details += " · " + s.InstanceOwnFolder;
@@ -493,7 +497,18 @@ namespace MinePractice
         {
             try
             {
-                if (await AdvancedOptionsDialog.Run(_backend!, Selected))
+                // Preparing for mods and copying worlds show their progress here too.
+                var progress = new Progress<BackendEvent>(e =>
+                {
+                    if (e.Name == "progress")
+                    {
+                        ShowProgress(e.Data);
+                    }
+                });
+                var saved = await AdvancedOptionsDialog.Run(_backend!, Selected, progress);
+                SetProgressValue(0);
+                SetProgress(s => s.PickInstanceThenPlay);
+                if (saved)
                 {
                     await LoadInstances();
                 }
@@ -632,31 +647,12 @@ namespace MinePractice
 
         private void ShowProgress(JObject data)
         {
-            var stage = (string?)data["stage"];
-            if (stage == "downloading")
+            var message = ProgressMessages.Describe(data, out var fraction);
+            if (fraction != null)
             {
-                var bytesTotal = (double?)data["bytes_total"] ?? 0;
-                var bytesDone = (double?)data["bytes_done"] ?? 0;
-                var filesDone = data["files_done"]?.ToString() ?? "0";
-                var filesTotal = data["files_total"]?.ToString() ?? "0";
-                SetProgressValue(bytesTotal > 0 ? bytesDone / bytesTotal : 1);
-                SetProgress(bytesTotal > 0
-                    ? (Func<Strings, string>)(s => s.Downloading(filesDone, filesTotal, bytesDone / MB, bytesTotal / MB))
-                    : s => s.CheckingFiles);
-                return;
+                SetProgressValue(fraction.Value);
             }
 
-            Func<Strings, string>? message = stage switch
-            {
-                "version" => s => s.CheckingVersion,
-                "java" => s => s.CheckingJava,
-                "assets" => s => s.CheckingAssets,
-                "natives" => s => s.PreparingNatives,
-                "account" => s => s.CheckingAccount,
-                "authlib_injector" => s => s.GettingAuthlibInjector,
-                "starting" => s => s.StartingMinecraft,
-                _ => null,
-            };
             if (message != null)
             {
                 SetProgress(message);

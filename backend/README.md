@@ -13,6 +13,8 @@ bin/mp versions                      # releases, newest first
 bin/mp versions --all --json         # every version, as JSON
 bin/mp install 1.21.4                # download everything 1.21.4 needs, Java included
 bin/mp instances create 1.21.4       # an instance that plays 1.21.4 (id "1.21.4")
+bin/mp loaders 1.21.4                # Fabric and Quilt versions for 1.21.4
+bin/mp instances prepare-mods 1.21.4 # install Fabric; the instance gets its own folder, with your worlds
 bin/mp launch 1.21.4 --name Steve    # install if needed, then play offline as Steve
 bin/mp instances                     # list instances
 bin/mp settings set download_source bmclapi   # download from the BMCLAPI mirror
@@ -48,7 +50,8 @@ bundle exec rake test                               # or just: rake
 
 The tests never touch the network: they use `FakeHttp` and the fixtures in
 `test/fixtures/` (including two real version files, 26.4 and 1.8.9, for the
-modern and old formats). `installer_test.rb` installs and "launches" a tiny
+modern and old formats, and real answers of Fabric's and Quilt's meta servers
+in `fixtures/loaders/`). `installer_test.rb` installs and "launches" a tiny
 made-up version end to end against faked servers. `helper_test.rb` uses a
 fake mp-helper (a Ruby script); if the real one is built, `RealHelperTest`
 also runs it against a fake Minecraft server on localhost
@@ -63,12 +66,14 @@ lib/minepractice/
   server.rb                   JSON-lines server for the UI
   cli.rb                      the `mp` command
   installer.rb                makes a version ready to launch (ties the pieces below together)
-  instances.rb                instances: name, version, game folder, optional Java
+  instances.rb                instances: name, version, game folder, optional Java, mod loader
+  loaders.rb                  Fabric's and Quilt's meta servers: loader versions and their version files
+  world_copy.rb               copies worlds between game folders: planned first, cancellable, with backups
   settings.rb                 settings.json: player name, memory, JVM arguments, download source
   download_source.rb          Mojang or the BMCLAPI mirror, as URL rewriting with a fallback
   json_file.rb                reading and atomically writing the launcher's JSON files
   version_manifest.rb         Mojang's version list, saved for offline use
-  version_details.rb          one version's file: libraries, assets, Java, arguments
+  version_details.rb          one version's file: libraries, assets, Java, arguments; a loader's merged on top
   rules.rb                    the "rules" in version files (OS, architecture, features)
   asset_index.rb              game assets, including the old "virtual" layout
   java_runtime.rb             Mojang's Java runtimes, installed per version
@@ -82,7 +87,7 @@ lib/minepractice/
   yggdrasil.rb                skin servers: finding their API, signing in with a password or the browser
   accounts.rb                 accounts.json: skin-server accounts, their tokens, the one that plays
   authlib_injector.rb         downloads and checks authlib-injector, the Java agent for skin servers
-  browser.rb                  opens web pages in the player's browser
+  browser.rb                  opens web pages in the player's browser, and folders in the file manager
   platform.rb                 OS and CPU, in Mojang's terms
   maven.rb                    Maven coordinates to paths
   http.rb                     small HTTP client (timeouts, redirects, JSON, downloads, any request with fetch)

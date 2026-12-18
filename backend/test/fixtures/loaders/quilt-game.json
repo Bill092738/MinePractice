@@ -1,0 +1,22 @@
+[
+ {
+  "version": "1.21.4",
+  "stable": true
+ },
+ {
+  "version": "1.21.1",
+  "stable": true
+ },
+ {
+  "version": "24w14a",
+  "stable": false
+ },
+ {
+  "version": "1.16.5",
+  "stable": true
+ },
+ {
+  "version": "1.14.4",
+  "stable": true
+ }
+]

@@ -20,6 +20,10 @@ module MinePractice
       "https://libraries.minecraft.net" => "#{BMCLAPI_ROOT}/maven",
       "https://resources.download.minecraft.net" => "#{BMCLAPI_ROOT}/assets",
       "https://authlib-injector.yushi.moe" => "#{BMCLAPI_ROOT}/mirrors/authlib-injector",
+      # Fabric's meta server and maven (Quilt's aren't mirrored). The maven
+      # holds intermediary, which Quilt uses too.
+      "https://meta.fabricmc.net" => "#{BMCLAPI_ROOT}/fabric-meta",
+      "https://maven.fabricmc.net" => "#{BMCLAPI_ROOT}/maven",
     }.freeze
 
     attr_reader :name
@@ -48,9 +52,9 @@ module MinePractice
     end
   end
 
-  # Wraps an Http so that get and get_json go through a DownloadSource: each
-  # candidate URL is tried in turn, and the last error is raised if all fail.
-  # (The Downloader handles file downloads itself, see Downloader#source.)
+  # Wraps an Http so that get, get_json and fetch go through a DownloadSource:
+  # each candidate URL is tried in turn, and the last error is raised if all
+  # fail. (The Downloader handles file downloads itself, see Downloader#source.)
   class SourcedHttp
     def initialize(http, source)
       @http = http
@@ -59,6 +63,23 @@ module MinePractice
 
     def get(url) = first_success(url) { |u| @http.get(u) }
     def get_json(url) = first_success(url) { |u| @http.get_json(u) }
+
+    # Like Http#fetch (GET only): the first successful Response. A mirror's
+    # error status tries the next URL; the last URL's Response is returned
+    # whatever its status.
+    def fetch(url, **options)
+      urls = @source.candidates(url)
+      urls.each_with_index do |candidate, i|
+        response = begin
+          @http.fetch(candidate, **options)
+        rescue HttpError, BadResponseError
+          raise if i == urls.size - 1
+
+          next
+        end
+        return response if response.success? || i == urls.size - 1
+      end
+    end
 
     private
 
