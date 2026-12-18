@@ -1,0 +1,136 @@
+# The `mp` command line: interaction design
+
+Status: design proposal, written by 圆头耄耋 at Bill's request on
+2026-12-18. No code yet. The goal: bring `mp` up to the interaction
+standard of [Bun](https://bun.sh), the JavaScript runtime and package
+manager whose CLI is the current reference for how a developer tool
+feels to use. This document says what that standard consists of,
+where `mp` already meets it, and what to build, in what order.
+
+## What "the Bun standard" means
+
+Bun's CLI is not friendly because of any single feature. It is a set
+of habits, applied everywhere:
+
+1. **Help is a product surface.** `bun --help` and `bun <command>
+   --help` are short, structured, and example-first: usage line, the
+   handful of flags that matter, then copy-pasteable examples. Help
+   is never a dump of every internal option.
+2. **Errors teach.** A typo gets a suggestion ("did you mean
+   `install`?"), a missing argument gets an example of the correct
+   call, and the error names the fix, not just the fault. Exit codes
+   are predictable.
+3. **The terminal is used, politely.** Color and emphasis when
+   output is a terminal, plain text when piped. Progress is one
+   updating line or bar with counts, sizes, and speed; it never
+   scrolls the screen away, and it disappears cleanly when done.
+4. **Interactive when it helps, never when it blocks.** Prompts
+   appear for genuine choices (which account, confirm a delete) with
+   arrow-key selection and sensible defaults, and every prompt has a
+   flag equivalent so scripts never hang waiting for input.
+5. **Fast and quiet by default.** No banners, no chatter. Success is
+   one line. The tool feels instant; where work is slow, progress
+   reporting starts immediately.
+6. **Machine-readable on request.** `--json` (or structured output)
+   for anything a script might consume, stable enough to parse.
+7. **Discoverable.** Shell completions, a man page or equivalent,
+   and documentation that shows real sessions, not just flag lists.
+
+## Where `mp` stands today
+
+Measured against that list, the current CLI (backend/lib/minepractice/
+cli.rb) is closer than most:
+
+Already there:
+
+- Top-level help in plain language, with INSTANCE/ACCOUNT explained.
+- Errors that carry examples (`install needs a version, e.g. ...`)
+  and empty states that say what to do next.
+- One-line updating progress for downloads and world copies, on
+  stderr, degrading to plain lines when not a terminal.
+- `--json` on nearly every query command; exit codes 0/1/2 used
+  consistently; password prompts do not echo; Ctrl+C cancels an
+  operation instead of killing it mid-write.
+
+Missing, in rough order of how much a user feels it:
+
+1. **Per-command help.** `mp launch --help` does not exist; there is
+   only the one top-level page. As commands grow (loaders arrived in
+   0.5), this is the first thing that hurts.
+2. **Did-you-mean.** `mp instal` is an unknown command, full stop.
+   A suggestion costs a string-distance check against the command
+   list and saves a round trip to the help page.
+3. **Confirmation for destructive actions.** `instances delete`
+   removes the instance and its own folder with no prompt. Bun-style:
+   confirm interactively, `--yes` for scripts, and say exactly what
+   will be deleted (including the folder path and world count).
+4. **Color and emphasis.** Output is plain even on a terminal: no
+   distinction between headings, values, warnings, and errors.
+   Color must respect `NO_COLOR` and disappear when piped, and must
+   never be the only carrier of meaning (the `*` marker stays).
+5. **Interactive selection where a list already exists.** Picking an
+   instance or account by typing its id is the script way; humans
+   would rather arrow-key through `instances` or `accounts` when a
+   command needs one and none was given. Every such prompt keeps its
+   flag/argument equivalent.
+6. **Chinese output.** The UI speaks Simplified Chinese; the CLI is
+   English-only, while the BMCLAPI mirror shows Chinese players are
+   a real audience. Locale from the environment (`LANG`) with an
+   override flag, falling back to English.
+7. **Completions and a user-facing guide.** No shell completions, no
+   man page; backend/README.md documents the CLI for developers, but
+   there is no page that shows a player a real session end to end.
+
+## Design rules for the work
+
+- **Scripts are users too.** Nothing interactive may appear when
+  stdin or stdout is not a terminal, and every prompt has a flag
+  that answers it in advance. `--json` output shapes do not change
+  for cosmetic reasons.
+- **Stdout is data, stderr is talk.** Results and game logs on
+  stdout; progress, prompts, warnings, and errors on stderr. This is
+  already the convention; keep it.
+- **One line for success.** Confirmations stay a single sentence
+  naming what happened and, where useful, the next step (`Put mods
+  in its mods folder` is the model).
+- **No new dependencies.** The backend is Ruby standard library
+  only. Color is ANSI codes by hand; prompts and selection are
+  `io/console` raw-mode reads; string distance is a dozen lines.
+  If a feature seems to need a gem, it is out of scope.
+- **Windows 7 era terminals are the floor.** The launcher is headed
+  for Windows 7 adaptation, so assume a console with limited ANSI
+  support: color and cursor movement must degrade gracefully, and
+  nothing may depend on a modern terminal's features. Test the
+  plain path, not just the pretty one.
+- **Speed is a feature.** Help, lists, and errors must stay instant;
+  no network on paths that do not need it (the loaders list already
+  falls back to cache and says so).
+
+## Suggested order
+
+Each step ships alone and is visible on its own:
+
+1. Per-command help (`mp <command> --help`, `mp help <command>`),
+   example-first, generated from one table so it cannot drift from
+   the parser.
+2. Did-you-mean for commands and subcommands, plus flag suggestions
+   for near-miss options.
+3. Delete confirmation with `--yes`, naming the folder and worlds
+   at stake.
+4. Color/emphasis layer with `NO_COLOR` and pipe detection.
+5. Interactive pickers for instance/account where a command needs
+   one and got none (terminal only, Esc/Ctrl+C cancels cleanly).
+6. Chinese localization of CLI strings, locale-detected.
+7. Shell completions (bash/zsh/fish/PowerShell) and a user-facing
+   CLI guide page with real sessions.
+
+## Open questions
+
+- Does `mp` get installed onto PATH by the packages (AppImage/MSI),
+  or is it only reachable inside them? Completions and the guide
+  depend on the answer; the macOS CLI proposal (docs/MACOS-CLI.md,
+  issue #17) assumes PATH installation via an install script.
+- Interactive pickers: build the small raw-mode list ourselves
+  (stdlib only, per the rules above), or is a simpler numbered
+  prompt (`1) name  2) name`, type a number) enough for the floor
+  hardware and terminals we target?
