@@ -72,7 +72,11 @@ Missing, in rough order of how much a user feels it:
    instance or account by typing its id is the script way; humans
    would rather arrow-key through `instances` or `accounts` when a
    command needs one and none was given. Every such prompt keeps its
-   flag/argument equivalent.
+   flag/argument equivalent. Selection is an arrow-key list (up/down
+   to move, Enter to choose, Esc or Ctrl+C to cancel), not a typed
+   number: it is the interaction players already know from the
+   tools they use, and the list shows the same columns as the
+   corresponding list command.
 6. **Chinese output.** The UI speaks Simplified Chinese; the CLI is
    English-only, while the BMCLAPI mirror shows Chinese players are
    a real audience. Locale from the environment (`LANG`) with an
@@ -123,14 +127,49 @@ Each step ships alone and is visible on its own:
 6. Chinese localization of CLI strings, locale-detected.
 7. Shell completions (bash/zsh/fish/PowerShell) and a user-facing
    CLI guide page with real sessions.
+8. First-run PATH setup, as designed below. It is last only because
+   it touches packaging (AppImage shim, MSI folder); the check
+   itself is small.
+
+## First run: getting `mp` onto PATH
+
+Decided: `mp` belongs on PATH, and the first run is where that
+happens. The reference is Claude Code's installer, with one
+improvement. Claude Code installs into `~/.local/bin`, detects when
+that folder is not on PATH, and ends its output with a setup note
+naming the problem and printing the exact command that fixes it —
+but it does not apply the fix, so a player who misses the note is
+left with `command not found` and no idea why. `mp` should detect
+the same situation and offer to do the work, with consent:
+
+- On first run in a terminal, if the folder containing `mp` is not
+  on PATH, say so in plain language, including the consequence:
+  the launcher works, but typing `mp` in a new terminal will not
+  find it until the folder is added.
+- Offer an arrow-key list: **add it for me** (the default), **show
+  me the command** (print it, change nothing), **not now**. The
+  choice is remembered; "not now" is asked at most once more, and
+  never in a script or pipe.
+- "Add it for me" edits exactly one place, chosen by platform and
+  shell: the user's shell config on Linux (`~/.bashrc`, `~/.zshrc`,
+  or fish's `fish_add_path`), the per-user PATH on Windows. It
+  appends one clearly-marked line, never rewrites existing content,
+  and reports what it changed and that a new terminal picks it up.
+  If the config is not writable, it falls back to printing the
+  command, Claude Code style.
+- The AppImage is a special case: its mount path changes every
+  run, so PATH cannot point inside it. First run from an AppImage
+  instead offers to place a small `mp` shim in `~/.local/bin` that
+  re-invokes the AppImage, and then the same PATH check applies to
+  `~/.local/bin`. The MSI installs per-user already, so its folder
+  is stable and can go on PATH directly.
+- This also settles the macOS CLI proposal's assumption
+  (docs/MACOS-CLI.md, issue #17): its install script puts `mp` in
+  `~/.local/bin`, and the same first-run check covers PATH there.
 
 ## Open questions
 
-- Does `mp` get installed onto PATH by the packages (AppImage/MSI),
-  or is it only reachable inside them? Completions and the guide
-  depend on the answer; the macOS CLI proposal (docs/MACOS-CLI.md,
-  issue #17) assumes PATH installation via an install script.
-- Interactive pickers: build the small raw-mode list ourselves
-  (stdlib only, per the rules above), or is a simpler numbered
-  prompt (`1) name  2) name`, type a number) enough for the floor
-  hardware and terminals we target?
+None blocking. The remaining unknowns are implementation details:
+which shell configs to support beyond bash/zsh/fish, and whether
+the AppImage shim should also be offered from the UI's Advanced
+options for players who never open a terminal.
