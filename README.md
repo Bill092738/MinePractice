@@ -28,8 +28,11 @@ became Avalonia, which lives in this repository and gets fixed as needed.
 > **Status: early development.** Version 0.4 can download and start any
 > vanilla Minecraft version, offline or with a LittleSkin account, keeps
 > several instances side by side, and brings Java 25 for current Minecraft
-> (older versions get their Java downloaded by the launcher). Mod loaders are
-> next (0.5). See the [changelog](CHANGELOG.md) and the
+> (older versions get their Java downloaded by the launcher). Fabric and Quilt
+> are done and come with the next release, 0.5: **Prepare for mods** gives an
+> instance a loader and a game folder of its own. NeoForge and Forge come
+> next, then Modrinth mods and modpacks (0.6). See the
+> [changelog](CHANGELOG.md) and the
 > [roadmap](docs/ROADMAP.md).
 
 ## Contents
