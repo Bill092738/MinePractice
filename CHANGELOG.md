@@ -9,6 +9,8 @@ milestone; patch versions bring fixes and smaller additions
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-18
+
 A tidier look, the way Windows Setup does it.
 
 ### Changed
@@ -257,7 +259,8 @@ The first release: pick a version, press Play.
 - Chinese input methods may not show the text being typed in the Linux build.
 - The packages aren't code-signed, so Windows SmartScreen warns about them.
 
-[Unreleased]: https://github.com/Bill092738/MinePractice/compare/0.5.0...HEAD
+[Unreleased]: https://github.com/Bill092738/MinePractice/compare/0.5.1...HEAD
+[0.5.1]: https://github.com/Bill092738/MinePractice/compare/0.5.0...0.5.1
 [0.5.0]: https://github.com/Bill092738/MinePractice/compare/0.4.2...0.5.0
 [0.4.2]: https://github.com/Bill092738/MinePractice/compare/0.4.0...0.4.2
 [0.4.0]: https://github.com/Bill092738/MinePractice/compare/0.3.0...0.4.0

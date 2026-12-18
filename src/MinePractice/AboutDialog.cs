@@ -124,7 +124,7 @@ namespace MinePractice
             Ui.Dialog(this, ColumnWidth * 2 + ColumnGap + Ui.DialogMargin.Left + Ui.DialogMargin.Right, body, Ui.Footer(thirdParty, close), fills: true);
         }
 
-        /// <summary>The launcher's version, such as "0.5.0".</summary>
+        /// <summary>The launcher's version, such as "0.5.1".</summary>
         private static string Version => typeof(AboutDialog).Assembly.GetName().Version.ToString(3);
 
         /// <summary>Completes when the dialog is closed.</summary>
