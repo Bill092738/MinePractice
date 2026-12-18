@@ -5,6 +5,7 @@ using MinePractice.Models;
 using Newtonsoft.Json.Linq;
 using Perspex;
 using Perspex.Controls;
+using Perspex.Controls.Primitives;
 using Perspex.Layout;
 
 namespace MinePractice
@@ -25,15 +26,16 @@ namespace MinePractice
     public sealed class AdvancedOptionsDialog : Window
     {
         // Fixed widths: alpha2 only wraps text that is given a finite width.
-        // Three columns of 400 would be too wide for a 1,024 or 1,280 px screen.
-        private const double ColumnWidth = 400;
-        private const double NarrowColumnWidth = 320;
+        // The two columns every instance has set the window's 16:10 shape; a
+        // prepared instance's mods column only makes it wider.
+        private const double ColumnWidth = 440;
+        private const double ModsColumnWidth = 260;
         private const double ColumnGap = 24;
+        private const double TwoColumns = ColumnWidth * 2 + ColumnGap;
 
         private readonly BackendClient _backend;
         private readonly IProgress<BackendEvent>? _progress;
         private readonly InstanceInfo? _instance;
-        private readonly double _width;
 
         private readonly RadioButton _mojang;
         private readonly RadioButton _bmclapi;
@@ -44,7 +46,6 @@ namespace MinePractice
         private readonly RadioButton? _customFolder;
         private readonly TextBox? _customFolderPath;
         private readonly TextBox? _javaPath;
-        private readonly TextBlock _error;
         private readonly Button _save;
 
         private AdvancedOptionsDialog(BackendClient backend, Draft draft, InstanceInfo? instance, IProgress<BackendEvent>? progress)
@@ -56,11 +57,6 @@ namespace MinePractice
             Title = s.AdvancedOptions;
             FontFamily = s.FontFamily;
             var loader = instance?.Loader;
-            var columns = loader != null ? 3 : 2;
-            _width = loader != null ? NarrowColumnWidth : ColumnWidth;
-            // The height follows the content: Chinese text needs taller lines.
-            SetValue(ClientSizeProperty, new Size(_width * columns + ColumnGap * (columns - 1) + 48, 560));
-            SizeToContent = SizeToContent.Height;
 
             _mojang = Radio(s.MojangRecommended, !draft.Bmclapi);
             _bmclapi = Radio(s.BmclapiMirror, draft.Bmclapi);
@@ -69,7 +65,7 @@ namespace MinePractice
 
             var launcher = new StackPanel
             {
-                Width = _width,
+                Width = ColumnWidth,
                 Children = new Controls
                 {
                     Section(s.Downloads),
@@ -94,20 +90,23 @@ namespace MinePractice
                 // alpha2 draws a disabled radio button like any other: grey it out.
                 _sharedFolder.Opacity = loader == null ? 1 : 0.45;
                 _ownFolder = Radio(s.FolderOwn, folder == "own");
-                _customFolder = Radio(s.FolderCustom, folder == "custom");
-                _customFolderPath = new TextBox { Text = draft.CustomFolder ?? instance.CustomFolder ?? string.Empty, Margin = new Thickness(24, 0, 0, 0) };
+                _customFolder = new RadioButton { Content = s.FolderCustom, IsChecked = folder == "custom", VerticalAlignment = VerticalAlignment.Center };
+                _customFolderPath = new TextBox { Text = draft.CustomFolder ?? instance.CustomFolder ?? string.Empty, Margin = new Thickness(8, 0, 0, 0) };
                 _javaPath = new TextBox { Text = draft.JavaPath ?? instance.JavaPath ?? string.Empty };
+                OneOf(_sharedFolder, _ownFolder, _customFolder);
                 columnsPanel.Children.Add(InstanceColumn(instance));
                 if (loader != null)
                 {
                     columnsPanel.Children.Add(ModsColumn(instance, loader));
                 }
             }
+            else
+            {
+                var none = Hint(s.NoInstanceForOptions);
+                none.Margin = new Thickness(ColumnGap, 50, 0, 0); // level with the first options
+                columnsPanel.Children.Add(none);
+            }
 
-            // Room for three lines, kept from the start: the window doesn't grow
-            // once shown, and a message that pushed the buttons out of it would
-            // leave no way to save or cancel.
-            _error = new TextBlock { Foreground = Ui.Red, TextWrapping = TextWrapping.Wrap, Width = _width * columns + ColumnGap * (columns - 1), Height = 58 };
             _save = Ui.Button(s.Save, "accent");
             _save.Click += (s, e) => Save();
             var cancel = Ui.Button(s.Cancel);
@@ -115,37 +114,25 @@ namespace MinePractice
             var about = Ui.Button(s.About);
             about.Click += async (s, e) => await AboutDialog.Run(_backend);
 
-            Content = new StackPanel
+            var body = new StackPanel
             {
-                Margin = new Thickness(24, 20),
                 Children = new Controls
                 {
-                    Ui.Heading(s.AdvancedOptions),
-                    Ui.Hint(s.NothingToChangeHere),
-                    columnsPanel,
-                    new Decorator { Child = _error, Margin = new Thickness(0, 12, 0, 0) },
-                    new Grid
+                    new StackPanel
                     {
-                        Margin = new Thickness(0, 12, 0, 0),
-                        ColumnDefinitions = new ColumnDefinitions
-                        {
-                            new ColumnDefinition(GridLength.Auto),
-                            new ColumnDefinition(1, GridUnitType.Star),
-                            new ColumnDefinition(GridLength.Auto),
-                        },
+                        Orientation = Orientation.Horizontal,
+                        Gap = 16,
                         Children = new Controls
                         {
-                            about,
-                            Ui.At(new StackPanel
-                            {
-                                Orientation = Orientation.Horizontal,
-                                Gap = 8,
-                                Children = new Controls { cancel, _save },
-                            }, 0, 2),
+                            Ui.Heading(s.AdvancedOptions),
+                            new TextBlock { Text = s.NothingToChangeHere, Foreground = Ui.Muted, FontSize = 12, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 4) },
                         },
                     },
+                    columnsPanel,
                 },
             };
+            var width = TwoColumns + (loader != null ? ColumnGap + ModsColumnWidth : 0) + Ui.DialogMargin.Left + Ui.DialogMargin.Right;
+            Ui.Dialog(this, width, body, Ui.Footer(about, _save, cancel), height: Ui.DialogHeight(TwoColumns + Ui.DialogMargin.Left + Ui.DialogMargin.Right));
         }
 
         /// <summary>
@@ -225,58 +212,94 @@ namespace MinePractice
         }
 
         // Text in a column needs a width to wrap and to be measured right.
-        private TextBlock Fit(TextBlock text, double indent = 0)
+        private static TextBlock Fit(TextBlock text, double width = ColumnWidth)
         {
-            text.Width = _width - indent;
+            text.Width = width;
             text.TextWrapping = TextWrapping.Wrap;
             return text;
         }
 
-        private TextBlock Hint(string text) => Fit(Ui.Hint(text));
+        private static TextBlock Hint(string text, double width = ColumnWidth) => Fit(Ui.Hint(text), width);
 
-        private TextBlock Label(string text) => Fit(Ui.Label(text));
+        private static TextBlock Label(string text, double width = ColumnWidth) => Fit(Ui.Label(text), width);
 
-        private RadioButton Radio(string text, bool isChecked) =>
-            new RadioButton { Content = Fit(new TextBlock { Text = text }, 24), IsChecked = isChecked };
+        private static RadioButton Radio(string text, bool isChecked) =>
+            new RadioButton { Content = Fit(new TextBlock { Text = text }, ColumnWidth - 24), IsChecked = isChecked };
+
+        // alpha2 groups radio buttons by their parent; these don't share one.
+        private static void OneOf(params RadioButton[] buttons)
+        {
+            foreach (var button in buttons)
+            {
+                button.GetObservable(ToggleButton.IsCheckedProperty).Subscribe(isChecked =>
+                {
+                    if (isChecked)
+                    {
+                        foreach (var other in buttons)
+                        {
+                            if (other != button)
+                            {
+                                other.IsChecked = false;
+                            }
+                        }
+                    }
+                });
+            }
+        }
 
         private static TextBlock Section(string text)
         {
             var heading = Ui.Heading(text, 16);
-            heading.Margin = new Thickness(0, 20, 0, 4);
+            heading.Margin = new Thickness(0, 16, 0, 4);
             return heading;
         }
 
-        // The instance's game folder and Java, and "Prepare for mods" until it has a loader.
+        // The instance's game folder and Java, then mods. Only the last part
+        // differs once the instance has a loader, so nothing else moves.
         private Control InstanceColumn(InstanceInfo instance)
         {
             var s = Strings.Current;
-            var loader = instance.Loader;
-            var panel = new StackPanel { Width = _width, Margin = new Thickness(ColumnGap, 0, 0, 0) };
-            panel.Children.AddRange(new Control[]
+            var custom = new Grid
             {
-                Section(s.ThisInstance(instance.Name)),
-                Label(s.GameFolder),
-                new StackPanel { Gap = 4, Children = new Controls { _sharedFolder!, _ownFolder!, _customFolder!, _customFolderPath! } },
-            });
-            if (loader != null)
+                ColumnDefinitions = new ColumnDefinitions
+                {
+                    new ColumnDefinition(GridLength.Auto),
+                    new ColumnDefinition(1, GridUnitType.Star),
+                },
+                Children = new Controls { _customFolder!, Ui.At(_customFolderPath!, 0, 1) },
+            };
+            var panel = new StackPanel
+            {
+                Width = ColumnWidth,
+                Margin = new Thickness(ColumnGap, 0, 0, 0),
+                Children = new Controls
+                {
+                    Section(s.ThisInstance(instance.Name)),
+                    Label(s.GameFolder),
+                    new StackPanel { Gap = 4, Children = new Controls { _sharedFolder!, _ownFolder!, custom } },
+                    Hint(s.FolderHint(instance.GameDir)),
+                    Label(s.Java),
+                    _javaPath!,
+                    Hint(s.JavaHint),
+                },
+            };
+
+            if (instance.Loader != null)
             {
                 var why = Hint(s.SharedNeedsNoMods);
-                why.Margin = new Thickness(0, 4, 0, 0);
+                why.Margin = new Thickness(0, 8, 0, 0);
                 panel.Children.Add(why);
             }
-
-            panel.Children.Add(Hint(s.FolderHint(instance.GameDir)));
-            if (loader == null)
+            else
             {
                 var prepare = Ui.Button(s.PrepareForMods);
-                prepare.Margin = new Thickness(0, 12, 0, 4);
+                prepare.Margin = new Thickness(0, 8, 0, 4);
                 prepare.HorizontalAlignment = HorizontalAlignment.Left;
                 prepare.Click += async (sender, e) => await PrepareForMods();
                 panel.Children.Add(prepare);
                 panel.Children.Add(Hint(s.PrepareForModsHint));
             }
 
-            panel.Children.AddRange(new Control[] { Label(s.Java), _javaPath!, Hint(s.JavaHint) });
             return panel;
         }
 
@@ -293,13 +316,13 @@ namespace MinePractice
 
             return new StackPanel
             {
-                Width = _width,
+                Width = ModsColumnWidth,
                 Margin = new Thickness(ColumnGap, 0, 0, 0),
                 Children = new Controls
                 {
                     Section(s.Mods),
-                    Label(s.LoaderInstalled(loader.Name)),
-                    Hint(s.ModsHint(instance.Version)),
+                    Label(s.LoaderInstalled(loader.Name), ModsColumnWidth),
+                    Hint(s.ModsHint(instance.Version), ModsColumnWidth),
                     new StackPanel
                     {
                         Gap = 8,
@@ -311,6 +334,10 @@ namespace MinePractice
             };
         }
 
+        // Like a Windows message box: there's room for a long message with a path in it.
+        private static Task ShowError(string message) =>
+            ConfirmDialog.Tell(Strings.Current.SomethingWentWrong, message);
+
         private string ChosenFolder() =>
             _customFolder!.IsChecked ? "custom" : _ownFolder!.IsChecked ? "own" : "shared";
 
@@ -321,7 +348,6 @@ namespace MinePractice
                 return;
             }
 
-            _error.Text = string.Empty;
             var prepared = await LoaderDialog.Run(_backend, _instance, _progress);
             if (prepared != null)
             {
@@ -331,14 +357,13 @@ namespace MinePractice
 
         private async Task OpenModsFolder()
         {
-            _error.Text = string.Empty;
             try
             {
                 await _backend.RequestAsync("instances.open_folder", new { id = _instance!.Id, folder = "mods" });
             }
             catch (BackendException e)
             {
-                _error.Text = Strings.Current.Describe(e);
+                await ShowError(Strings.Current.Describe(e));
             }
         }
 
@@ -352,7 +377,6 @@ namespace MinePractice
                 return;
             }
 
-            _error.Text = string.Empty;
             try
             {
                 var updated = await _backend.RequestAsync("instances.update", new JObject { ["id"] = instance.Id, ["loader"] = null });
@@ -360,7 +384,7 @@ namespace MinePractice
             }
             catch (BackendException e)
             {
-                _error.Text = s.Describe(e);
+                await ShowError(s.Describe(e));
             }
         }
 
@@ -368,12 +392,11 @@ namespace MinePractice
         {
             if (!int.TryParse((_memory.Text ?? string.Empty).Trim(), out var memory))
             {
-                _error.Text = Strings.Current.MemoryNotANumber;
+                await ShowError(Strings.Current.MemoryNotANumber);
                 return;
             }
 
             _save.IsEnabled = false;
-            _error.Text = string.Empty;
             try
             {
                 await _backend.RequestAsync("settings.set", new
@@ -420,7 +443,7 @@ namespace MinePractice
             catch (BackendException e)
             {
                 // Settings saved before an instance error stay saved; say what's left to fix.
-                _error.Text = Strings.Current.Describe(e);
+                await ShowError(Strings.Current.Describe(e));
                 _save.IsEnabled = true;
             }
         }

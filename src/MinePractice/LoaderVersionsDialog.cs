@@ -17,6 +17,9 @@ namespace MinePractice
     /// </summary>
     public sealed class LoaderVersionsDialog : Window
     {
+        // alpha2 only wraps text that is given a finite width.
+        private const double TextWidth = 848;
+
         private readonly ListBox _list;
         private readonly TextBlock _status;
 
@@ -25,7 +28,6 @@ namespace MinePractice
             var s = Strings.Current;
             Title = s.AllLoaderVersions;
             FontFamily = s.FontFamily;
-            SetValue(ClientSizeProperty, new Size(560, 560));
 
             _list = new ListBox
             {
@@ -36,7 +38,7 @@ namespace MinePractice
             };
             _status = Ui.Hint(string.Empty);
             _status.Foreground = Ui.Red;
-            _status.Width = 512; // alpha2 only wraps text that is given a finite width
+            _status.Width = TextWidth; // alpha2 only wraps text that is given a finite width
 
             var install = Ui.Button(s.Install, "accent");
             install.Click += (sender, e) =>
@@ -54,16 +56,14 @@ namespace MinePractice
             cancel.Click += (sender, e) => Close();
 
             var hint = Ui.Hint(s.AllLoaderVersionsHint);
-            hint.Width = 512;
-            Content = new Grid
+            hint.Width = TextWidth;
+            var body = new Grid
             {
-                Margin = new Thickness(24, 20),
                 RowDefinitions = new RowDefinitions
                 {
                     new RowDefinition(GridLength.Auto),
                     new RowDefinition(GridLength.Auto),
                     new RowDefinition(1, GridUnitType.Star),
-                    new RowDefinition(GridLength.Auto),
                     new RowDefinition(GridLength.Auto),
                 },
                 Children = new Controls
@@ -72,16 +72,9 @@ namespace MinePractice
                     Ui.At(hint, 1),
                     Ui.At(_list, 2),
                     Ui.At(_status, 3),
-                    Ui.At(new StackPanel
-                    {
-                        Orientation = Orientation.Horizontal,
-                        HorizontalAlignment = HorizontalAlignment.Right,
-                        Gap = 8,
-                        Margin = new Thickness(0, 8, 0, 0),
-                        Children = new Controls { cancel, install },
-                    }, 4),
                 },
             };
+            Ui.Dialog(this, TextWidth + Ui.DialogMargin.Left + Ui.DialogMargin.Right, body, Ui.Footer(null, install, cancel), fills: true);
         }
 
         /// <summary>Shows <paramref name="all"/>, the "all" list of "loaders.list".</summary>

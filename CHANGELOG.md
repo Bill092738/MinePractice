@@ -9,6 +9,29 @@ milestone; patch versions bring fixes and smaller additions
 
 ## [Unreleased]
 
+A tidier look, the way Windows Setup does it.
+
+### Changed
+
+- Every window has the main window's 16:10 shape, and none gets tall and
+  narrow. A window with more to show gets wider instead: About now shows
+  the license next to the rest, and Add an account puts how you sign in
+  next to the skin server.
+- Advanced options keeps its two columns as they are; an instance with a
+  mod loader only makes the window wider, for the mods column. **Prepare for
+  mods** moved under the instance's Java, and the subtitle sits next to the
+  title.
+- Buttons are in the Windows order: the main button (Save, OK, Delete)
+  first, then Cancel or Close, in the bottom right corner.
+- When something goes wrong in Advanced options, a message box says what,
+  so a long message with a folder in it fits.
+
+### Fixed
+
+- Copying worlds into another folder failed when you chose **Keep both**
+  for a world and a world named like its copy ("My World (2)") came along
+  too. The copy now gets the next free name.
+
 ## [0.5.0] - 2026-12-17
 
 Mods: Fabric and Quilt.

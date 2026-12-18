@@ -222,12 +222,14 @@ module MinePractice
     end
 
     # Moves the copied worlds from the staging folder into saves/, one
-    # rename each (the same folder, so instant).
+    # rename each (the same folder, so instant). Worlds that keep their
+    # names go first, so a copy that needs a free name ("A (2)") can't take
+    # the name of another world being copied.
     def place(worlds, staging, saves, game_dir, resolutions)
       renamed = {}
       backups = []
-      copied = []
-      worlds.each do |world|
+      keep_both, fixed = worlds.partition { |world| world.conflict && resolutions.fetch(world.name) == "keep_both" }
+      (fixed + keep_both).each do |world|
         target = File.join(saves, world.name)
         if world.conflict
           case resolutions.fetch(world.name)
@@ -242,9 +244,8 @@ module MinePractice
           end
         end
         File.rename(File.join(staging, world.name), target)
-        copied << world.name
       end
-      { copied: copied, renamed: renamed, backups: backups }
+      { copied: worlds.map(&:name), renamed: renamed, backups: backups }
     end
 
     def free_name(dir, name)

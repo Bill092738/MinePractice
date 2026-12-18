@@ -25,7 +25,7 @@ namespace MinePractice
     /// </remarks>
     public sealed class MoreFeaturesDialog : Window
     {
-        private const double RowWidth = 480;
+        private const double RowWidth = 600;
 
         private static readonly Feature[] All =
         {
@@ -46,8 +46,6 @@ namespace MinePractice
             var s = Strings.Current;
             Title = s.MoreFeatures;
             FontFamily = s.FontFamily;
-            SetValue(ClientSizeProperty, new Size(RowWidth + 48, 300));
-            SizeToContent = SizeToContent.Height;
 
             var entries = new StackPanel { Gap = 8, Margin = new Thickness(0, 16, 0, 0) };
             foreach (var feature in All)
@@ -58,23 +56,16 @@ namespace MinePractice
             var close = Ui.Button(s.Close);
             close.Click += (sender, e) => Close();
 
-            Content = new StackPanel
+            var body = new StackPanel
             {
-                Margin = new Thickness(24, 20),
                 Children = new Controls
                 {
                     Ui.Heading(s.MoreFeatures),
                     Ui.Hint(s.MoreFeaturesHint),
                     entries,
-                    new StackPanel
-                    {
-                        Orientation = Orientation.Horizontal,
-                        HorizontalAlignment = HorizontalAlignment.Right,
-                        Margin = new Thickness(0, 16, 0, 0),
-                        Children = new Controls { close },
-                    },
                 },
             };
+            Ui.Dialog(this, RowWidth + Ui.DialogMargin.Left + Ui.DialogMargin.Right, body, Ui.Footer(null, close));
         }
 
         /// <summary>

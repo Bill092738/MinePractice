@@ -18,6 +18,9 @@ namespace MinePractice
     /// </summary>
     public sealed class NewInstanceDialog : Window
     {
+        // alpha2 only wraps text that is given a finite width.
+        private const double TextWidth = 848;
+
         private readonly BackendClient _backend;
         private readonly ListBox _versions;
         private readonly CheckBox _showAll;
@@ -33,7 +36,6 @@ namespace MinePractice
             var s = Strings.Current;
             Title = s.NewInstance;
             FontFamily = s.FontFamily;
-            SetValue(ClientSizeProperty, new Size(640, 560));
 
             _showAll = new CheckBox { Content = s.ShowAllVersions };
             _showAll.Click += (s, e) => LoadVersions();
@@ -46,23 +48,21 @@ namespace MinePractice
 
             _name = new TextBox();
             _status = Ui.Hint(string.Empty);
-            _status.Width = 592; // alpha2 only wraps text that is given a finite width
+            _status.Width = TextWidth;
 
             _create = Ui.Button(s.Create, "accent");
             _create.Click += (s, e) => Create();
             var cancel = Ui.Button(s.Cancel);
             cancel.Click += (s, e) => Close();
 
-            Content = new Grid
+            var body = new Grid
             {
-                Margin = new Thickness(24, 20),
                 RowDefinitions = new RowDefinitions
                 {
                     new RowDefinition(GridLength.Auto),
                     new RowDefinition(GridLength.Auto),
                     new RowDefinition(GridLength.Auto),
                     new RowDefinition(1, GridUnitType.Star),
-                    new RowDefinition(GridLength.Auto),
                     new RowDefinition(GridLength.Auto),
                     new RowDefinition(GridLength.Auto),
                     new RowDefinition(GridLength.Auto),
@@ -75,16 +75,10 @@ namespace MinePractice
                     Ui.At(_versions, 3),
                     Ui.At(Ui.Label(s.Name), 4),
                     Ui.At(_name, 5),
-                    Ui.At(new Decorator { Child = _status, Margin = new Thickness(0, 8) }, 6),
-                    Ui.At(new StackPanel
-                    {
-                        Orientation = Orientation.Horizontal,
-                        HorizontalAlignment = HorizontalAlignment.Right,
-                        Gap = 8,
-                        Children = new Controls { cancel, _create },
-                    }, 7),
+                    Ui.At(new Decorator { Child = _status, Margin = new Thickness(0, 8, 0, 0) }, 6),
                 },
             };
+            Ui.Dialog(this, TextWidth + Ui.DialogMargin.Left + Ui.DialogMargin.Right, body, Ui.Footer(null, _create, cancel), fills: true);
 
             // Subscribing reports the current value at once, so the controls must exist by now.
             _versions.GetObservable(SelectingItemsControl.SelectedItemProperty).Subscribe(OnVersionSelected);

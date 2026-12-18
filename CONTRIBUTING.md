@@ -248,8 +248,11 @@ screenshots in the pull request.
 - **Perspex 0.1.0-alpha2 is from 2015.** Things that look odd in the code
   are usually on purpose:
   - text only wraps when it has a finite `Width`;
-  - windows are sized with `SetValue(ClientSizeProperty, ...)`, and dialogs
-    use `SizeToContent.Height` because Chinese lines are taller;
+  - windows are sized with `SetValue(ClientSizeProperty, ...)`. Dialogs go
+    through `Ui.Dialog`, which makes them 16:10 like the main window (wider
+    with more to show, never taller), and put their buttons in `Ui.Footer`,
+    the Windows way: the main button first, Cancel or Close last. Check a
+    new dialog in both languages: Chinese lines are taller;
   - `TextBox` marks the keys it handles, Enter included, as handled: listen
     with `handledEventsToo` (see `ServerStatusDialog.cs`);
   - a fix that is really the framework's goes in the vendored Perspex, not

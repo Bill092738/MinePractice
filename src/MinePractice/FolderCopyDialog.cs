@@ -30,6 +30,7 @@ namespace MinePractice
     public static class FolderCopyDialog
     {
         private const double TextWidth = 460;
+        private const double WideTextWidth = 572;
 
         /// <summary>
         /// Asks the questions <paramref name="plan"/> raises, then runs
@@ -133,10 +134,7 @@ namespace MinePractice
                 var s = Strings.Current;
                 Title = s.WorldsAlreadyThere;
                 FontFamily = s.FontFamily;
-                SetValue(ClientSizeProperty, new Size(TextWidth + 160, 300));
-                SizeToContent = SizeToContent.Height;
-
-                var rows = new StackPanel { Gap = 8, Margin = new Thickness(0, 12, 0, 0) };
+                var rows = new StackPanel { Gap = 8 };
                 foreach (var world in worlds)
                 {
                     var keep = new RadioButton { Content = s.KeepBoth, IsChecked = true };
@@ -154,7 +152,7 @@ namespace MinePractice
                     });
                 }
 
-                var forAll = new StackPanel { Orientation = Orientation.Horizontal, Gap = 8, Margin = new Thickness(0, 16, 0, 0) };
+                var forAll = new StackPanel { Orientation = Orientation.Horizontal, Gap = 8 };
                 forAll.Children.Add(new TextBlock { Text = s.ApplyToAll, VerticalAlignment = VerticalAlignment.Center });
                 for (var i = 0; i < 3; i++)
                 {
@@ -175,25 +173,23 @@ namespace MinePractice
                 var cancel = Ui.Button(s.Cancel);
                 cancel.Click += (sender, e) => Close();
 
-                Content = new StackPanel
+                // Many worlds scroll; "apply to all" stays at the bottom, by the buttons.
+                var body = new Grid
                 {
-                    Margin = new Thickness(24, 20),
+                    RowDefinitions = new RowDefinitions
+                    {
+                        new RowDefinition(GridLength.Auto),
+                        new RowDefinition(GridLength.Auto),
+                        new RowDefinition(1, GridUnitType.Star),
+                    },
                     Children = new Controls
                     {
                         Ui.Heading(s.WorldsAlreadyThere),
-                        Wrapped(Ui.Hint(s.WorldsAlreadyThereHint), TextWidth + 112),
-                        rows,
-                        forAll,
-                        new StackPanel
-                        {
-                            Orientation = Orientation.Horizontal,
-                            HorizontalAlignment = HorizontalAlignment.Right,
-                            Gap = 8,
-                            Margin = new Thickness(0, 16, 0, 0),
-                            Children = new Controls { cancel, go },
-                        },
+                        Ui.At(Wrapped(Ui.Hint(s.WorldsAlreadyThereHint), WideTextWidth), 1),
+                        Ui.At(new ScrollViewer { Content = rows, CanScrollHorizontally = false, Margin = new Thickness(0, 12, 0, 0) }, 2),
                     },
                 };
+                Ui.Dialog(this, WideTextWidth + Ui.DialogMargin.Left + Ui.DialogMargin.Right, body, Ui.Footer(forAll, go, cancel), fills: true);
             }
 
             private Dictionary<string, string> Answers() => _choices.ToDictionary(
@@ -228,9 +224,6 @@ namespace MinePractice
                 var s = Strings.Current;
                 Title = s.CopyingWorlds;
                 FontFamily = s.FontFamily;
-                SetValue(ClientSizeProperty, new Size(TextWidth + 48, 200));
-                SizeToContent = SizeToContent.Height;
-
                 _bar = new ProgressBar { Minimum = 0, Maximum = 1, Height = 16, Margin = new Thickness(0, 16, 0, 8) };
                 // Fixed heights: the window is sized when it opens, before there is any text.
                 _amount = new TextBlock { Height = 22 };
@@ -242,9 +235,8 @@ namespace MinePractice
                 // Closing the window counts as Cancel; the copy stops and changes nothing.
                 Closed += (sender, e) => Cancel();
 
-                Content = new StackPanel
+                var body = new StackPanel
                 {
-                    Margin = new Thickness(24, 20),
                     Children = new Controls
                     {
                         Ui.Heading(s.CopyingWorlds),
@@ -253,15 +245,9 @@ namespace MinePractice
                         _amount,
                         _speed,
                         _current,
-                        new StackPanel
-                        {
-                            Orientation = Orientation.Horizontal,
-                            HorizontalAlignment = HorizontalAlignment.Right,
-                            Margin = new Thickness(0, 12, 0, 0),
-                            Children = new Controls { _cancel },
-                        },
                     },
                 };
+                Ui.Dialog(this, TextWidth + Ui.DialogMargin.Left + Ui.DialogMargin.Right, body, Ui.Footer(null, _cancel));
             }
 
             public void Show(JObject data)
@@ -336,10 +322,7 @@ namespace MinePractice
                 var s = Strings.Current;
                 Title = s.WorldsReplaced;
                 FontFamily = s.FontFamily;
-                SetValue(ClientSizeProperty, new Size(TextWidth + 48, 200));
-                SizeToContent = SizeToContent.Height;
-
-                var lines = new StackPanel { Gap = 8, Margin = new Thickness(0, 12, 0, 0) };
+                var lines = new StackPanel { Gap = 8 };
                 foreach (var backup in backups)
                 {
                     lines.Children.Add(Wrapped(
@@ -363,24 +346,22 @@ namespace MinePractice
                 var ok = Ui.Button(s.Ok, "accent");
                 ok.Click += (sender, e) => Close();
 
-                Content = new StackPanel
+                var body = new Grid
                 {
-                    Margin = new Thickness(24, 20),
+                    RowDefinitions = new RowDefinitions
+                    {
+                        new RowDefinition(GridLength.Auto),
+                        new RowDefinition(1, GridUnitType.Star),
+                        new RowDefinition(GridLength.Auto),
+                    },
                     Children = new Controls
                     {
                         Ui.Heading(s.WorldsReplaced),
-                        lines,
-                        error,
-                        new StackPanel
-                        {
-                            Orientation = Orientation.Horizontal,
-                            HorizontalAlignment = HorizontalAlignment.Right,
-                            Gap = 8,
-                            Margin = new Thickness(0, 16, 0, 0),
-                            Children = new Controls { open, ok },
-                        },
+                        Ui.At(new ScrollViewer { Content = lines, CanScrollHorizontally = false, Margin = new Thickness(0, 12, 0, 0) }, 1),
+                        Ui.At(error, 2),
                     },
                 };
+                Ui.Dialog(this, TextWidth + Ui.DialogMargin.Left + Ui.DialogMargin.Right, body, Ui.Footer(open, ok), fills: true);
             }
         }
 

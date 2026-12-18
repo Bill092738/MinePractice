@@ -99,6 +99,8 @@ namespace MinePractice
 
         // Advanced options
         public abstract string NothingToChangeHere { get; }
+        public abstract string NoInstanceForOptions { get; }
+        public abstract string SomethingWentWrong { get; }
         public abstract string Downloads { get; }
         public abstract string MojangRecommended { get; }
         public abstract string BmclapiMirror { get; }
@@ -320,6 +322,8 @@ namespace MinePractice
         public override string VersionType(string type) => type;
 
         public override string NothingToChangeHere => "You don't need to change anything here to play.";
+        public override string NoInstanceForOptions => "Pick an instance in the main window to change its game folder, its Java or its mods here.";
+        public override string SomethingWentWrong => "Something went wrong";
         public override string Downloads => "Downloads";
         public override string MojangRecommended => "Mojang (recommended)";
         public override string BmclapiMirror => "BMCLAPI mirror: faster in mainland China";
@@ -333,14 +337,14 @@ namespace MinePractice
         public override string FolderShared => "Shared with your other instances (recommended)";
         public override string FolderOwn => "Its own folder, kept apart from the others";
         public override string FolderCustom => "A folder you choose:";
-        public override string FolderHint(string inUse) => $"For example: {FolderExample}. Now in use: {inUse}. When you switch between the shared folder and its own, your worlds are copied to the new folder; a folder you choose is used as it is.";
+        public override string FolderHint(string inUse) => $"For example: {FolderExample}. Now in use: {inUse}.";
         public override string Java => "Java";
         public override string JavaHint => $"Leave empty and the launcher picks and downloads the right Java. For example: {JavaExample}";
         public override string Save => "Save";
         public override string MemoryNotANumber => "Memory must be a whole number of MB, for example 4096.";
 
         public override string PrepareForMods => "Prepare for mods";
-        public override string PrepareForModsHint => "Installs a mod loader (Fabric or Quilt) for this instance. It then plays in a folder of its own, and your worlds are copied there.";
+        public override string PrepareForModsHint => "Installs Fabric or Quilt. The instance then plays in a folder of its own, with copies of your worlds.";
         public override string SharedNeedsNoMods => "Instances with mods need a folder of their own.";
         public override string Mods => "Mods";
         public override string LoaderInstalled(string loader) => $"Mod loader: {loader}";
@@ -551,6 +555,8 @@ namespace MinePractice
         };
 
         public override string NothingToChangeHere => "为了玩，您不需要更改这里的任何东西。";
+        public override string NoInstanceForOptions => "在主窗口里挑选一个实例，就能在这里更改它的游戏文件夹、Java 和模组。";
+        public override string SomethingWentWrong => "出了点问题";
         public override string Downloads => "下载";
         public override string MojangRecommended => "Mojang（推荐的）";
         public override string BmclapiMirror => "BMCLAPI 镜像：在中国大陆更快";
@@ -564,14 +570,14 @@ namespace MinePractice
         public override string FolderShared => "与您的其他实例共用（推荐的）";
         public override string FolderOwn => "独立文件夹，与其他的保持分开";
         public override string FolderCustom => "一个由您选择的文件夹：";
-        public override string FolderHint(string inUse) => $"例如：{FolderExample}。当前正在使用：{inUse}。当您在共享文件夹和其自己的文件夹之间切换时，您的世界将被复制到新的文件夹；您选择的文件夹将按原样被使用。";
+        public override string FolderHint(string inUse) => $"例如：{FolderExample}。当前正在使用：{inUse}。";
         public override string Java => "Java";
         public override string JavaHint => $"将它保留为空，启动器会为您挑选并下载正确的 Java。例如：{JavaExample}";
         public override string Save => "保存";
         public override string MemoryNotANumber => "内存必须是一个以 MB 为单位的整数，例如 4096。";
 
         public override string PrepareForMods => "为添加模组作准备";
-        public override string PrepareForModsHint => "为这个实例安装一个模组加载器（Fabric 或 Quilt）。它然后在其自己的文件夹中游玩，并且您的世界将被复制到那里。";
+        public override string PrepareForModsHint => "安装 Fabric 或 Quilt。这个实例然后在其自己的文件夹中游玩，您的世界会被复制到那里。";
         public override string SharedNeedsNoMods => "具有模组的实例需要其自己的文件夹。";
         public override string Mods => "模组";
         public override string LoaderInstalled(string loader) => $"模组加载器：{loader}";

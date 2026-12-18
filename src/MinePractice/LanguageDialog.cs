@@ -17,9 +17,6 @@ namespace MinePractice
             var s = Strings.Current;
             Title = s.Language;
             FontFamily = s.FontFamily;
-            SetValue(ClientSizeProperty, new Size(360, 240));
-            SizeToContent = SizeToContent.Height;
-
             var english = new RadioButton { Content = "English", IsChecked = s == Strings.English };
             var chinese = new RadioButton { Content = "简体中文", IsChecked = s == Strings.Chinese };
 
@@ -28,35 +25,21 @@ namespace MinePractice
             var cancel = Ui.Button(s.Cancel);
             cancel.Click += (sender, e) => Close();
 
-            Content = new Grid
+            var body = new StackPanel
             {
-                Margin = new Thickness(24, 20),
-                RowDefinitions = new RowDefinitions
-                {
-                    new RowDefinition(GridLength.Auto),
-                    new RowDefinition(GridLength.Auto),
-                    new RowDefinition(1, GridUnitType.Star),
-                    new RowDefinition(GridLength.Auto),
-                },
                 Children = new Controls
                 {
                     Ui.Heading(s.Language),
-                    Ui.At(Ui.Hint(s.LanguageHint), 1),
-                    Ui.At(new StackPanel
+                    Ui.Hint(s.LanguageHint),
+                    new StackPanel
                     {
                         Gap = 8,
                         Margin = new Thickness(0, 16, 0, 0),
                         Children = new Controls { english, chinese },
-                    }, 2),
-                    Ui.At(new StackPanel
-                    {
-                        Orientation = Orientation.Horizontal,
-                        HorizontalAlignment = HorizontalAlignment.Right,
-                        Gap = 8,
-                        Children = new Controls { cancel, ok },
-                    }, 3),
+                    },
                 },
             };
+            Ui.Dialog(this, 360, body, Ui.Footer(null, ok, cancel));
         }
 
         /// <summary>Completes with the chosen language, or null if cancelled.</summary>

@@ -599,7 +599,9 @@ New files and changes in `src/MinePractice/`:
     moves it, `instances.update` as today.
   - Three columns of today's 400 px make the window about 1,300 px wide,
     too wide for a 1,280 or 1,024 px screen of the Windows 7 era. Make
-    each column 320 px when the third is shown.
+    each column 320 px when the third is shown. (0.5.1 changed this: the
+    two columns stay 440 px and 16:10, and the mods column, 260 px, only
+    makes the window wider.)
 - `LoaderDialog.cs` (new): calls `loaders.list` for the instance's
   Minecraft version and shows one block per type, laid out like the
   entries of `MoreFeaturesDialog` (name above, latest version below,

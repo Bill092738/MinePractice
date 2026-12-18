@@ -24,8 +24,8 @@ namespace MinePractice
     public sealed class ServerStatusDialog : Window
     {
         // Fixed widths: alpha2 only wraps text that is given a finite width.
-        private const double NameWidth = 230;
-        private const double StatusWidth = 410;
+        private const double NameWidth = 300;
+        private const double StatusWidth = 580;
 
         // At most this many pings at once; each one can take seconds.
         private const int ParallelPings = 8;
@@ -51,7 +51,6 @@ namespace MinePractice
             var s = Strings.Current;
             Title = s.ServerStatus;
             FontFamily = s.FontFamily;
-            SetValue(ClientSizeProperty, new Size(NameWidth + StatusWidth + 80, 600));
 
             _address = new TextBox();
             // TextBox marks every key it sees as handled, Enter included, so
@@ -84,9 +83,8 @@ namespace MinePractice
             var hint = Ui.Hint(instance == null ? s.ServerStatusHintNoInstance : s.ServerStatusHint(instance.Name));
             hint.Width = NameWidth + StatusWidth + 32;
 
-            Content = new Grid
+            var body = new Grid
             {
-                Margin = new Thickness(24, 20),
                 RowDefinitions = new RowDefinitions
                 {
                     new RowDefinition(GridLength.Auto),
@@ -95,7 +93,6 @@ namespace MinePractice
                     new RowDefinition(GridLength.Auto),
                     new RowDefinition(GridLength.Auto),
                     new RowDefinition(1, GridUnitType.Star),
-                    new RowDefinition(GridLength.Auto),
                 },
                 Children = new Controls
                 {
@@ -113,16 +110,9 @@ namespace MinePractice
                     }, 3),
                     Ui.At(new Decorator { Child = _message, Margin = new Thickness(0, 12, 0, 4) }, 4),
                     Ui.At(_scroller, 5),
-                    Ui.At(new StackPanel
-                    {
-                        Orientation = Orientation.Horizontal,
-                        HorizontalAlignment = HorizontalAlignment.Right,
-                        Gap = 8,
-                        Margin = new Thickness(0, 12, 0, 0),
-                        Children = new Controls { _refresh, close },
-                    }, 6),
                 },
             };
+            Ui.Dialog(this, NameWidth + StatusWidth + 32 + Ui.DialogMargin.Left + Ui.DialogMargin.Right, body, Ui.Footer(null, _refresh, close), fills: true);
 
             Refresh();
         }

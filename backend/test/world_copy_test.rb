@@ -86,6 +86,20 @@ class WorldCopyTest < Minitest::Test
     assert_equal "n" * 10, File.read(File.join(@to, "saves", "A (3)", "region", "r.0.mca"))
   end
 
+  # "A (2)" comes along too, so the copy of "A" can't take that name.
+  def test_keep_both_skips_the_names_of_worlds_being_copied
+    world(@from, "A", content: "n")
+    world(@from, "A (2)", content: "m")
+    world(@to, "A", content: "o")
+    result = copy.run(WorldCopy.plan(@from, @to), resolutions: { "A" => "keep_both" })
+
+    assert_equal({ "A" => "A (3)" }, result[:renamed])
+    assert_equal ["A", "A (2)"], result[:copied]
+    assert_equal "o" * 10, File.read(File.join(@to, "saves", "A", "region", "r.0.mca"))
+    assert_equal "m" * 10, File.read(File.join(@to, "saves", "A (2)", "region", "r.0.mca"))
+    assert_equal "n" * 10, File.read(File.join(@to, "saves", "A (3)", "region", "r.0.mca"))
+  end
+
   def test_replace_keeps_a_backup_next_to_saves
     world(@from, "A", content: "n")
     world(@to, "A", content: "o")

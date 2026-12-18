@@ -21,7 +21,9 @@ namespace MinePractice
     /// </summary>
     public sealed class AddAccountDialog : Window
     {
-        private const double ColumnWidth = 500;
+        // The skin server on the left, how to sign in on the right.
+        private const double ColumnWidth = 420;
+        private const double ColumnGap = 24;
         private const char PasswordDot = '●';
 
         private readonly BackendClient _backend;
@@ -59,9 +61,6 @@ namespace MinePractice
             var s = Strings.Current;
             Title = s.AddAccount;
             FontFamily = s.FontFamily;
-            // A fixed size: the player list and the browser's code appear
-            // later, and alpha2 doesn't grow a window to fit new content.
-            SetValue(ClientSizeProperty, new Size(ColumnWidth + 48, 700));
 
             _littleSkin = new RadioButton { Content = s.LittleSkinRecommended, IsChecked = true };
             _other = new RadioButton { Content = s.OtherSkinServer };
@@ -70,7 +69,7 @@ namespace MinePractice
             {
                 IsVisible = false,
                 Margin = new Thickness(24, 0, 0, 0),
-                Children = new Controls { _address, Hint(s.OtherSkinServerHint) },
+                Children = new Controls { _address, Hint(s.OtherSkinServerHint, ColumnWidth - 24) },
             };
             _littleSkin.Click += (sender, e) => ServerChosen();
             _other.Click += (sender, e) => ServerChosen();
@@ -133,52 +132,36 @@ namespace MinePractice
             _cancel.Click += (sender, e) => Close();
             Closed += (sender, e) => CancelBrowserSignIn();
 
-            var form = new StackPanel
+            var server = new StackPanel
+            {
+                Width = ColumnWidth,
+                Children = new Controls
+                {
+                    Ui.Label(s.SkinServer),
+                    new StackPanel { Gap = 4, Children = new Controls { _littleSkin, _other, _addressPanel } },
+                },
+            };
+            var signIn = new StackPanel
+            {
+                Width = ColumnWidth,
+                Margin = new Thickness(ColumnGap, 0, 0, 0),
+                Children = new Controls { _passwordPanel, _profilePanel, _browserPanel, _status },
+            };
+            var hint = Hint(s.AddAccountHint);
+            hint.Width = ColumnWidth * 2 + ColumnGap;
+            var body = new StackPanel
             {
                 Children = new Controls
                 {
                     Ui.Heading(s.AddAccount),
-                    Hint(s.AddAccountHint),
-                    Ui.Label(s.SkinServer),
-                    new StackPanel { Gap = 4, Children = new Controls { _littleSkin, _other, _addressPanel } },
-                    _passwordPanel,
-                    _profilePanel,
-                    _browserPanel,
-                    _status,
+                    hint,
+                    new StackPanel { Orientation = Orientation.Horizontal, Children = new Controls { server, signIn } },
                 },
             };
 
-            var buttons = new Grid
-            {
-                Margin = new Thickness(0, 16, 0, 0),
-                ColumnDefinitions = new ColumnDefinitions
-                {
-                    new ColumnDefinition(GridLength.Auto),
-                    new ColumnDefinition(1, GridUnitType.Star),
-                },
-                Children = new Controls
-                {
-                    _register,
-                    Ui.At(new StackPanel
-                    {
-                        Orientation = Orientation.Horizontal,
-                        HorizontalAlignment = HorizontalAlignment.Right,
-                        Gap = 8,
-                        Children = new Controls { _cancel, _browser, _signIn },
-                    }, 0, 1),
-                },
-            };
-
-            Content = new Grid
-            {
-                Margin = new Thickness(24, 20),
-                RowDefinitions = new RowDefinitions
-                {
-                    new RowDefinition(1, GridUnitType.Star),
-                    new RowDefinition(GridLength.Auto),
-                },
-                Children = new Controls { form, Ui.At(buttons, 1) },
-            };
+            // A fixed size: the player list and the browser's code appear
+            // later, and alpha2 doesn't grow a window to fit new content.
+            Ui.Dialog(this, ColumnWidth * 2 + ColumnGap + Ui.DialogMargin.Left + Ui.DialogMargin.Right, body, Ui.Footer(_register, _signIn, _browser, _cancel), fills: true);
 
             CheckServer();
         }
@@ -190,10 +173,10 @@ namespace MinePractice
             return result is bool added && added;
         }
 
-        private static TextBlock Hint(string text)
+        private static TextBlock Hint(string text, double width = ColumnWidth)
         {
             var hint = Ui.Hint(text);
-            hint.Width = ColumnWidth;
+            hint.Width = width;
             return hint;
         }
 

@@ -84,6 +84,87 @@ namespace MinePractice
         }
 
         /// <summary>
+        /// Every dialog is 16:10, the main window's shape, like the dialogs of
+        /// Windows Setup: a dialog with more to show gets wider, never taller
+        /// than this.
+        /// </summary>
+        public const double DialogRatio = 1.6;
+
+        /// <summary>The height of a dialog <paramref name="width"/> wide.</summary>
+        public static double DialogHeight(double width) => System.Math.Round(width / DialogRatio);
+
+        /// <summary>
+        /// Lays out <paramref name="window"/> as a dialog
+        /// <paramref name="width"/> wide and 16:10: <paramref name="body"/> at
+        /// the top and <paramref name="footer"/> (see <see cref="Footer"/>) at
+        /// the bottom, with the room between them left empty.
+        /// </summary>
+        /// <remarks>
+        /// A body that scrolls fills the room instead (<paramref name="fills"/>):
+        /// the window then has a fixed size. Otherwise it follows its content
+        /// once, when shown (alpha2), and the content is at least 16:10 tall,
+        /// so it only grows taller if text didn't fit; screenshots in both
+        /// languages make sure none does. A dialog that is wider than usual
+        /// for a while (Advanced options with a mods column) passes the
+        /// <paramref name="height"/> of its usual width, so it only grows wider.
+        /// </remarks>
+        public static void Dialog(Window window, double width, Control body, Control footer, bool fills = false, double? height = null)
+        {
+            var size = new Size(width, height ?? DialogHeight(width));
+            window.SetValue(TopLevel.ClientSizeProperty, size);
+            window.SizeToContent = fills ? SizeToContent.Manual : SizeToContent.Height;
+            footer.Margin = new Thickness(0, 16, 0, 0);
+            window.Content = new Grid
+            {
+                Margin = DialogMargin,
+                MinHeight = size.Height - DialogMargin.Top - DialogMargin.Bottom,
+                RowDefinitions = new RowDefinitions
+                {
+                    new RowDefinition(1, GridUnitType.Star),
+                    new RowDefinition(GridLength.Auto),
+                },
+                Children = new Controls { body, At(footer, 1) },
+            };
+        }
+
+        /// <summary>The space around a dialog's content.</summary>
+        public static readonly Thickness DialogMargin = new Thickness(24, 20);
+
+        /// <summary>
+        /// The buttons at the bottom of a dialog, the Windows way: on the
+        /// right, the main button first and Cancel or Close last; anything in
+        /// <paramref name="left"/> (a button or a message) on the left.
+        /// </summary>
+        public static Control Footer(Control? left, params Button[] right)
+        {
+            // Margins, not Gap: alpha2's StackPanel leaves a gap after its last child too.
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = Perspex.Layout.VerticalAlignment.Center };
+            foreach (var button in right)
+            {
+                button.Margin = new Thickness(buttons.Children.Count == 0 ? 0 : 8, 0, 0, 0);
+                buttons.Children.Add(button);
+            }
+
+            var footer = new Grid
+            {
+                ColumnDefinitions = new ColumnDefinitions
+                {
+                    new ColumnDefinition(1, GridUnitType.Star),
+                    new ColumnDefinition(GridLength.Auto),
+                },
+                Children = new Controls { At(buttons, 0, 1) },
+            };
+            if (left != null)
+            {
+                left.VerticalAlignment = Perspex.Layout.VerticalAlignment.Center;
+                left.HorizontalAlignment = Perspex.Layout.HorizontalAlignment.Left;
+                footer.Children.Add(left);
+            }
+
+            return footer;
+        }
+
+        /// <summary>
         /// A button that looks like an underlined link. alpha2's text has no
         /// underline and there is no hyperlink control, so the line is drawn
         /// under the text.
