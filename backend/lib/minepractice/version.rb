@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module MinePractice
-  VERSION = "0.5.1"
+  VERSION = "0.5.3"
 
   # The JSON-lines protocol's version (see docs/PROTOCOL.md): the major part,
   # bumped when a change breaks the other side, and the minor part, bumped

@@ -9,6 +9,39 @@ milestone; patch versions bring fixes and smaller additions
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-18
+
+The command line grows up, and Python can drive the launcher.
+
+### Added
+
+- **`mp` from the packages.** Run `MinePractice.AppImage mp` on Linux; the
+  Windows package installs `mp` too. The first time `mp` runs in a terminal,
+  it offers to set itself up so that typing `mp` works in every new
+  terminal: add it for you, show you the command, or not now. On Linux the
+  AppImage's `mp` follows the AppImage when you move it or download a new
+  one. See [docs/CLI.md](docs/CLI.md).
+- Help for every command: `mp help launch`, `mp launch --help`, with the
+  options that matter and examples to copy.
+- "Did you mean `mp launch`?" for mistyped commands, options and values.
+- `mp instances delete` says what goes, the instance's own folder and the
+  worlds in it, and asks before deleting. Scripts add `--yes`.
+- In a terminal, leave out the instance or account and choose it from a list
+  with the arrow keys. `mp` also asks this way which player to sign in as,
+  and what to do with worlds of the same name when preparing for mods.
+- Colors in the terminal, which `NO_COLOR` or `--no-color` turn off. Older
+  consoles get plain text.
+- `mp` speaks Chinese when your system does, or when you chose 中文 in the
+  window; `--lang en` or `--lang zh` for one command.
+- Tab completion for bash, zsh, fish and PowerShell: `mp completions`.
+- Downloads in the terminal show their speed.
+- **The `minepractice` package for Python**: drive the launcher from a
+  Python program or the REPL ([python/README.md](python/README.md)).
+
+### Changed
+
+- `mp instances delete` in a script needs `--yes` now.
+
 ## [0.5.1] - 2026-12-18
 
 A tidier look, the way Windows Setup does it.
