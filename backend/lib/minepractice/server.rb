@@ -22,7 +22,7 @@ module MinePractice
 
     # Runs until +input+ is closed, then waits for requests still in flight.
     def run
-      emit(event: "ready", data: { version: VERSION, protocol: PROTOCOL_VERSION })
+      emit(event: "ready", data: { version: VERSION, protocol: PROTOCOL_VERSION, protocol_minor: PROTOCOL_MINOR })
       workers = []
       @input.each_line do |line|
         next if line.strip.empty?

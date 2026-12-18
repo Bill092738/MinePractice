@@ -119,8 +119,17 @@ module MinePractice
       send(name, params, context)
     end
 
-    def hello(_params, _context)
-      { name: "minepractice", version: VERSION, protocol: PROTOCOL_VERSION }
+    # params: "protocol", "protocol_minor" (optional): the version the caller
+    # speaks. Today's backend speaks only one; the caller compares it with
+    # the range in the answer, and "methods" says what it can call.
+    def hello(params, _context)
+      %w[protocol protocol_minor].each do |key|
+        next if params[key].nil? || (params[key].is_a?(Integer) && !params[key].negative?)
+
+        raise InvalidRequestError, "#{key.inspect} must be a whole number"
+      end
+      { name: "minepractice", version: VERSION, protocol: PROTOCOL_VERSION, protocol_minor: PROTOCOL_MINOR,
+        protocol_oldest: PROTOCOL_OLDEST, methods: METHODS.keys }
     end
 
     def paths(_params, _context)

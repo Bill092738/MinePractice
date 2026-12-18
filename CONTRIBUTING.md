@@ -123,8 +123,9 @@ Advanced options).
 There are two protocols, both JSON lines (one object per line on stdin and
 stdout, diagnostics on stderr):
 
-- **UI ↔ backend**: [docs/PROTOCOL.md](docs/PROTOCOL.md). Version **2**,
-  reported in the `ready` event.
+- **UI ↔ backend**: [docs/PROTOCOL.md](docs/PROTOCOL.md). Version **2.1**
+  (`protocol` and `protocol_minor`), reported in the `ready` event and by
+  `hello`.
 - **Backend ↔ helper**: [helpers/d/README.md](helpers/d/README.md#protocol).
   It has no number of its own; the backend only uses a helper of exactly its
   own version.
@@ -132,23 +133,33 @@ stdout, diagnostics on stderr):
 Contributions to the protocol itself are welcome: new methods, new events,
 clearer documentation, or tests for corners that aren't covered.
 
-**Compatible changes** (the protocol version stays):
+**Compatible changes** bump `PROTOCOL_MINOR` in
+`backend/lib/minepractice/version.rb` (once per release, however many
+there are), with a sentence at the top of PROTOCOL.md saying what was
+added:
 
 - a new method, event, error code, result field or optional parameter;
 - a new value for something that a reader already has to handle as
   "unknown" (for example a new `progress` stage, which the UI ignores).
 
-**Breaking changes** bump `PROTOCOL_VERSION` in
-`backend/lib/minepractice/version.rb`, with a sentence at the top of
-PROTOCOL.md saying what changed (as for version 2):
+They are compatible because every reader ignores what it doesn't know:
+unknown fields, unknown events and unknown values (PROTOCOL.md, "Reading
+tolerantly"). Keep it that way on both sides, the UI's and the Python
+package's included.
+
+**Breaking changes** bump `PROTOCOL_VERSION` and set `PROTOCOL_MINOR` back
+to 0, with a sentence at the top of PROTOCOL.md saying what changed (as for
+version 2). Raise `PROTOCOL_OLDEST` only when the backend stops serving the
+old version:
 
 - removing or renaming a method, field or parameter;
 - changing a field's type or meaning, or making an optional parameter
   required.
 
 Avoid breaking changes: add a new field or method next to the old one
-instead. The UI and the backend ship together, but other programs may speak
-the protocol (`mp serve` is public).
+instead. The UI and the backend ship together, but other programs speak the
+protocol too (`mp serve` is public), the Python package in `python/` first:
+it is released on its own, and a newer launcher has to serve an older one.
 
 **Every protocol change:**
 
