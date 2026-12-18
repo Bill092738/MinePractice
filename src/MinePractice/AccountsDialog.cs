@@ -20,8 +20,8 @@ namespace MinePractice
     public sealed class AccountsDialog : Window
     {
         // Fixed widths: alpha2 only wraps text that is given a finite width.
-        private const double RowWidth = 600;
-        private const double TextWidth = 360;
+        private const double RowWidth = 784;
+        private const double TextWidth = 520;
         private const double AvatarSize = 48;
 
         private readonly BackendClient _backend;
@@ -40,7 +40,6 @@ namespace MinePractice
             var s = Strings.Current;
             Title = s.Accounts;
             FontFamily = s.FontFamily;
-            SetValue(ClientSizeProperty, new Size(RowWidth + 48, 520));
 
             _rows = new StackPanel { Gap = 4 };
             _message = Ui.Hint(string.Empty);
@@ -54,16 +53,14 @@ namespace MinePractice
             var hint = Ui.Hint(s.AccountsHint);
             hint.Width = RowWidth;
 
-            Content = new Grid
+            var body = new Grid
             {
-                Margin = new Thickness(24, 20),
                 RowDefinitions = new RowDefinitions
                 {
                     new RowDefinition(GridLength.Auto),
                     new RowDefinition(GridLength.Auto),
                     new RowDefinition(GridLength.Auto),
                     new RowDefinition(1, GridUnitType.Star),
-                    new RowDefinition(GridLength.Auto),
                 },
                 Children = new Controls
                 {
@@ -71,16 +68,9 @@ namespace MinePractice
                     Ui.At(hint, 1),
                     Ui.At(new Decorator { Child = _message, Margin = new Thickness(0, 8, 0, 4) }, 2),
                     Ui.At(new ScrollViewer { Content = _rows, CanScrollHorizontally = false }, 3),
-                    Ui.At(new StackPanel
-                    {
-                        Orientation = Orientation.Horizontal,
-                        HorizontalAlignment = HorizontalAlignment.Right,
-                        Gap = 8,
-                        Margin = new Thickness(0, 12, 0, 0),
-                        Children = new Controls { _add, close },
-                    }, 4),
                 },
             };
+            Ui.Dialog(this, RowWidth + Ui.DialogMargin.Left + Ui.DialogMargin.Right, body, Ui.Footer(null, _add, close), fills: true);
 
             Show(list);
             LoadAvatars();

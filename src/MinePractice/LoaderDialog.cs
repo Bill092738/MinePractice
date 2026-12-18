@@ -21,7 +21,7 @@ namespace MinePractice
     /// </summary>
     public sealed class LoaderDialog : Window
     {
-        private const double BlockWidth = 220;
+        private const double BlockWidth = 250;
         private const double TextWidth = BlockWidth * 2 + 12;
 
         private readonly BackendClient _backend;
@@ -45,9 +45,6 @@ namespace MinePractice
             var s = Strings.Current;
             Title = s.ChooseLoader;
             FontFamily = s.FontFamily;
-            SetValue(ClientSizeProperty, new Size(TextWidth + 48, 300));
-            SizeToContent = SizeToContent.Height;
-
             // Fixed heights: the window is sized to its content once, when it opens,
             // and the blocks and messages only arrive later.
             _blocks = new StackPanel { Orientation = Orientation.Horizontal, Gap = 12, Height = 96, Margin = new Thickness(0, 16, 0, 0) };
@@ -61,9 +58,8 @@ namespace MinePractice
             _cancel = Ui.Button(s.Cancel);
             _cancel.Click += (sender, e) => Close();
 
-            Content = new StackPanel
+            var body = new StackPanel
             {
-                Margin = new Thickness(24, 20),
                 Children = new Controls
                 {
                     Ui.Heading(s.ChooseLoader),
@@ -71,19 +67,9 @@ namespace MinePractice
                     _blocks,
                     new Decorator { Child = _status, Margin = new Thickness(0, 16, 0, 0) },
                     _progress,
-                    new Grid
-                    {
-                        Margin = new Thickness(0, 16, 0, 0),
-                        ColumnDefinitions = new ColumnDefinitions
-                        {
-                            new ColumnDefinition(GridLength.Auto),
-                            new ColumnDefinition(1, GridUnitType.Star),
-                            new ColumnDefinition(GridLength.Auto),
-                        },
-                        Children = new Controls { _moreVersions, Ui.At(_cancel, 0, 2) },
-                    },
                 },
             };
+            Ui.Dialog(this, TextWidth + Ui.DialogMargin.Left + Ui.DialogMargin.Right, body, Ui.Footer(_moreVersions, _cancel));
 
             Load();
         }
