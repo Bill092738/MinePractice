@@ -387,7 +387,7 @@ module MinePractice
       @err.puts(*deletion_summary(instance, own))
       unless options[:yes]
         unless @console.interactive?
-          raise UsageError.new(@text[:delete_needs_yes], command: @command, hint: "mp instances delete #{instance[:id]} --yes")
+          raise UsageError.new(@text[:delete_needs_yes], command: @command, hint: @text[:delete_anyway, command: "mp instances delete #{instance[:id]} --yes"])
         end
 
         answer = picker.choose(@text[:delete_ask, name: instance[:name]], [@text[:delete_keep], @text[:delete_yes]])

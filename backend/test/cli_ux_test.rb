@@ -239,7 +239,7 @@ class CliDeleteTest < Minitest::Test
     assert_empty out
     assert_match(/This deletes Mods and its own game folder, for good: .*mods.game\n/, err)
     assert_match(/Its 2 worlds go with it: Castle and Farm\./, err)
-    assert_match(/add --yes to delete without asking\n`?mp instances delete mods --yes`?/, err)
+    assert_match(/add --yes to delete without asking\nTo delete it: `mp instances delete mods --yes`/, err)
     assert_equal 1, count
   end
 

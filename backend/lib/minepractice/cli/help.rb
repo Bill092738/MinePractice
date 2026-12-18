@@ -72,7 +72,7 @@ module MinePractice
       end
 
       def examples(examples)
-        width = [examples.map { |line, _| line.length }.max.to_i, 40].min
+        width = [examples.map { |line, _| line.length }.max.to_i, 56].min
         examples.map do |line, comment|
           "  #{@style.cyan(line)}#{' ' * [width - line.length, 0].max}  #{@style.dim("# #{@text.pick(comment)}")}"
         end

@@ -154,6 +154,7 @@ module MinePractice
         delete_keep: "No, keep it",
         delete_yes: "Yes, delete it for good",
         delete_needs_yes: "instances delete asks before it deletes anything: add --yes to delete without asking",
+        delete_anyway: "To delete it: `%{command}`",
         kept: "Nothing was deleted.",
         # Choosing
         choose_instance: "Which instance?",
@@ -267,6 +268,7 @@ module MinePractice
         delete_keep: "不，保留它",
         delete_yes: "是，永远地删除它",
         delete_needs_yes: "instances delete 在删除任何东西之前都会询问：添加 --yes 以不询问即删除",
+        delete_anyway: "要删除它：`%{command}`",
         kept: "没有任何东西被删除。",
         choose_instance: "哪一个实例？",
         choose_account: "哪一个账户？",
