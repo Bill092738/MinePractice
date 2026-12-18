@@ -200,6 +200,48 @@ So coverage is: one PATH write per platform, shell detection by
 `$SHELL` on Unix-like systems, and a console layer with two
 rendering modes (ANSI where available, repaint where not).
 
+## A Python package, as a third frontend
+
+The Python terminal is a terminal too, and the architecture makes
+this cheap: the backend is already a separate process speaking the
+JSON-lines protocol, so a Python package needs no game logic of its
+own. `import openai` is the model — the package is a client, the
+work happens elsewhere. Decided approach: the package starts
+`mp serve` as a child process and speaks the protocol, exactly as
+the C# UI does. It is a third frontend next to the UI and the CLI,
+with the protocol as the single source of truth.
+
+```python
+from minepractice import MinePractice
+
+mp = MinePractice()              # starts mp serve
+mp.instances.create("1.21.4")
+mp.instances.prepare_mods("1.21.4", loader="fabric")
+mp.launch("1.21.4", on_progress=lambda p: print(p))
+```
+
+- The same code works in the Python REPL and inside a program;
+  progress events, game logs, and cancellation all come through the
+  protocol, which is why this beats shelling out to `mp --json` per
+  call (fine for a script, but no streaming and a process per call).
+- Pure standard library (`subprocess`, `json`, a reader thread),
+  zero dependencies, a few hundred lines: one typed function per
+  protocol method so editors can complete them.
+- The package does **not** bundle the backend. It finds `mp` on
+  PATH or at the known install locations, and if there is none it
+  says so in plain language and points at the download. The
+  launcher stays the product; the package is a way to drive it.
+  (Bundling would mean a wheel per platform carrying a Ruby
+  runtime, for no benefit.)
+- Prerequisite, and the only backend change: protocol version
+  negotiation. The package declares the protocol version it speaks,
+  `mp serve` answers with its own at handshake, and a mismatch is a
+  clear error instead of a silently changed field. This is worth
+  having for the UI's sake too.
+- No HTTP API and no FFI: an HTTP server would duplicate the
+  protocol and open a local port anyone can call, and there is no
+  native library to link against. The protocol is the API.
+
 ## Open questions
 
 None blocking. The remaining unknown is an implementation detail:
