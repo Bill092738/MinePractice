@@ -7,7 +7,7 @@ class CLITest < Minitest::Test
   def run_cli(*argv)
     out = StringIO.new
     err = StringIO.new
-    status = MinePractice::CLI.new(api: fake_api, out: out, err: err).run(argv)
+    status = MinePractice::CLI.new(api: fake_api, out: out, err: err, env: {}).run(argv)
     [status, out.string, err.string]
   end
 
@@ -30,7 +30,7 @@ class CLITest < Minitest::Test
     status, _, err = run_cli("versions", "--type", "bogus")
 
     assert_equal 2, status
-    assert_match(/invalid argument/, err)
+    assert_match(/--type can't be "bogus": use release, snapshot, old_beta or old_alpha/, err)
   end
 
   def test_unknown_command
@@ -55,7 +55,7 @@ class AccountsCliTest < Minitest::Test
   def run_cli(*argv, input: "")
     out = StringIO.new
     err = StringIO.new
-    status = MinePractice::CLI.new(api: @api, out: out, err: err, input: StringIO.new(input)).run(argv)
+    status = MinePractice::CLI.new(api: @api, out: out, err: err, input: StringIO.new(input), env: {}).run(argv)
     [status, out.string, err.string]
   end
 

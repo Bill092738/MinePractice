@@ -332,7 +332,7 @@ class InstanceCLITest < Minitest::Test
   def run_cli(api, *argv)
     out = StringIO.new
     err = StringIO.new
-    status = MinePractice::CLI.new(api: api, out: out, err: err).run(argv)
+    status = MinePractice::CLI.new(api: api, out: out, err: err, input: StringIO.new, env: {}).run(argv)
     [status, out.string, err.string]
   end
 
@@ -345,7 +345,15 @@ class InstanceCLITest < Minitest::Test
     assert_match(/Created Survival \(id survival, Minecraft 1\.21\.4\)/, out)
     assert_match(/^survival\s+Survival\s+1\.21\.4/, run_cli(api, "instances")[1])
 
-    assert_equal [0, "Deleted Survival\n", ""], run_cli(api, "instances", "delete", "survival")
+    status, _, err = run_cli(api, "instances", "delete", "survival")
+    assert_equal 2, status
+    assert_match(/This deletes Survival\. Its worlds stay in .*game, where your other instances can still play them/, err)
+    assert_match(/add --yes to delete without asking/, err)
+    assert_equal 1, api.call("instances.list")[:instances].size
+
+    status, out, = run_cli(api, "instances", "delete", "survival", "--yes")
+    assert_equal [0, "Deleted Survival\n"], [status, out]
+    assert_empty api.call("instances.list")[:instances]
   end
 
   def loader_api
