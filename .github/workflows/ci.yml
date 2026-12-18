@@ -1,4 +1,4 @@
-# MinePractice CI: helper and backend tests + UI builds for both Perspex backends.
+# MinePractice CI: helper, backend and Python package tests + UI builds for both Perspex backends.
 # Prepared by 圆头耄耋 (Muse). The UI builds are docs/RELEASING.md step 3:
 # both backends, clean, no warnings.
 name: CI
@@ -50,6 +50,10 @@ jobs:
         run: |
           bundle install
           bundle exec rake test
+      # The Python package, against a fake backend and the real one above.
+      # The runner's own Python is enough: the package has no dependencies.
+      - name: Python package tests
+        run: python3 -m unittest discover -s python/tests -v
 
   ui:
     # Pinned to 22.04: gtk-sharp2 was removed from Ubuntu 24.04, and 22.04
