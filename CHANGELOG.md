@@ -11,7 +11,8 @@ milestone; patch versions bring fixes and smaller additions
 
 ## [0.5.3] - 2026-12-18
 
-The command line grows up, and Python can drive the launcher.
+The command line grows up, and Python can drive the launcher. (0.5.2 was
+never released: the work for it was set aside.)
 
 ### Added
 
@@ -21,6 +22,8 @@ The command line grows up, and Python can drive the launcher.
   terminal: add it for you, show you the command, or not now. On Linux the
   AppImage's `mp` follows the AppImage when you move it or download a new
   one. See [docs/CLI.md](docs/CLI.md).
+- **Set up mp** in Advanced options, under Command line, does the same
+  without a terminal.
 - Help for every command: `mp help launch`, `mp launch --help`, with the
   options that matter and examples to copy.
 - "Did you mean `mp launch`?" for mistyped commands, options and values.
