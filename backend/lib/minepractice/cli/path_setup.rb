@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
 require "fileutils"
+require_relative "../errors"
 require_relative "../json_file"
+require_relative "text"
 
 module MinePractice
   class CLI
@@ -17,12 +19,37 @@ module MinePractice
     # The player chooses: add it for me, show me the command, or not now.
     # The answer is kept in the data folder's cli.json; "not now" is asked
     # once more, another time, and then never again.
+    #
+    # The window's Advanced options offer the same, for players who never
+    # open a terminal (#status and #set_up, behind cli.path_status and
+    # cli.path_setup). There +env+ comes from .package_env.
     class PathSetup
       MARK = "added by MinePractice, for the mp command"
       SHIM_MARK = "# mp, MinePractice's command line. Written by MinePractice, which points it at the AppImage"
       ASKS = 2
 
-      def initialize(env:, layout:, text:, err:, picker:, windows: Gem.win_platform?,
+      # The environment `mp` would have when the backend runs from a package
+      # without going through it (`mp serve`, started by the window): the
+      # AppImage's AppRun doesn't set MINEPRACTICE_APPIMAGE_MP for the window,
+      # and mp.cmd isn't on the way. +backend_dir+ is the backend's folder
+      # (backend/ in the MSI, usr/lib/minepractice/backend in the AppImage).
+      def self.package_env(env, backend_dir:, windows: Gem.win_platform?)
+        env = env.to_h
+        appdir = env["APPDIR"].to_s
+        if !env["APPIMAGE"].to_s.empty? && !appdir.empty? &&
+           File.expand_path(backend_dir).start_with?(File.join(File.expand_path(appdir), ""))
+          return env.merge("MINEPRACTICE_APPIMAGE_MP" => "1")
+        end
+
+        cli_dir = File.join(File.dirname(File.expand_path(backend_dir)), "bin")
+        if windows && File.file?(File.join(cli_dir, "mp.cmd"))
+          return env.merge("MINEPRACTICE_CLI_DIR" => cli_dir.tr("/", "\\"))
+        end
+
+        env
+      end
+
+      def initialize(env:, layout:, text: nil, err: nil, picker: nil, windows: Gem.win_platform?,
                      macos: RbConfig::CONFIG["host_os"].include?("darwin"), windows_path: nil)
         @env = env
         @layout = layout
@@ -49,6 +76,48 @@ module MinePractice
         end
       end
 
+      # Whether `mp` works in a new terminal, for the window. "available" is
+      # false when this copy of MinePractice has no `mp` to set up (a source
+      # checkout). "blocked" means ~/.local/bin/mp belongs to another program.
+      def status
+        dir = cli_dir
+        return { "available" => false } unless dir
+
+        { "available" => true, "dir" => dir, "shim" => appimage? ? shim_path : nil,
+          "ready" => ready?(dir), "blocked" => blocked? }
+      end
+
+      # Sets `mp` up without asking, as "Add it for me" does, and returns
+      # #status with what changed: "added_to", the file (or
+      # HKCU\Environment) where its folder was put on PATH, or "manual", a
+      # line for the shell's startup file when MinePractice doesn't know the
+      # shell. The terminal won't offer it again.
+      def set_up
+        dir = cli_dir or raise UnsupportedError, "this copy of MinePractice has no mp to set up"
+        raise Error, "#{shim_path} belongs to another program; MinePractice won't replace it" if blocked?
+
+        changes = {}
+        write_shim(@env["APPIMAGE"]) if appimage? && !shim_current?
+        unless on_path?(dir) || configured?(dir)
+          file, kind = shell_config
+          if @windows
+            windows_path.add(dir)
+            changes["added_to"] = "HKCU\\Environment"
+          elsif file
+            append_config(file, kind, dir)
+            changes["added_to"] = file
+          else
+            changes["manual"] = config_line(dir, :sh)
+          end
+        end
+        remember(:added)
+        status.merge(changes)
+      rescue MinePractice::Error
+        raise
+      rescue StandardError, LoadError => e # a file, or the registry on Windows
+        raise Error, "MinePractice couldn't set up mp: #{e.message}"
+      end
+
       # Every start of the AppImage, window or `mp`, keeps our shim pointing
       # at it, so it follows the AppImage when the player moves or replaces
       # it. A file there that isn't ours is never touched.
@@ -64,8 +133,8 @@ module MinePractice
 
       def shim(appimage)
         quoted = "'#{appimage.gsub("'", %q('\\\\''))}'"
-        missing_en = @text.class::EN.fetch(:path_shim_missing) % { path: '$appimage' }
-        missing_zh = @text.class::ZH.fetch(:path_shim_missing) % { path: '$appimage' }
+        missing_en = Text::EN.fetch(:path_shim_missing) % { path: '$appimage' }
+        missing_zh = Text::ZH.fetch(:path_shim_missing) % { path: '$appimage' }
         <<~SH
           #!/bin/sh
           #{SHIM_MARK}
@@ -94,10 +163,25 @@ module MinePractice
         blank?(dir) ? nil : dir.chomp("\\").chomp("/")
       end
 
+      # Ready for a new terminal: the shim (if any) starts this AppImage, and
+      # the folder is on PATH, or will be once the shell reads what we added.
       def ready?(dir)
-        return false if appimage? && !(our_shim? && shim_target == @env["APPIMAGE"])
+        return false if appimage? && !shim_current?
 
-        on_path?(dir)
+        on_path?(dir) || configured?(dir)
+      end
+
+      def shim_current? = our_shim? && shim_target == @env["APPIMAGE"]
+
+      def blocked? = appimage? && File.exist?(shim_path) && !our_shim?
+
+      def configured?(dir)
+        return windows_path.include?(dir) if @windows
+
+        file, = shell_config
+        !file.nil? && File.file?(file) && File.read(file).include?(MARK)
+      rescue StandardError, LoadError
+        false
       end
 
       def on_path?(dir)
@@ -173,17 +257,21 @@ module MinePractice
           @err.puts(@text[:path_unknown_shell, shell: @env["SHELL"].to_s])
           return show(dir)
         end
-        unless File.file?(file) && File.read(file).include?(MARK)
-          FileUtils.mkdir_p(File.dirname(file))
-          File.open(file, "a") do |f|
-            f.write("\n") if File.size(file).positive? && !File.read(file).end_with?("\n")
-            f.puts(config_line(dir, kind))
-          end
-        end
+        append_config(file, kind, dir)
         @err.puts(@text[:path_added, dir: tilde(dir), file: tilde(file)])
       rescue SystemCallError => e
         @err.puts(@text[:path_could_not, file: tilde(file), reason: e.message])
         show(dir)
+      end
+
+      def append_config(file, kind, dir)
+        return if File.file?(file) && File.read(file).include?(MARK)
+
+        FileUtils.mkdir_p(File.dirname(file))
+        File.open(file, "a") do |f|
+          f.write("\n") if File.size(file).positive? && !File.read(file).end_with?("\n")
+          f.puts(config_line(dir, kind))
+        end
       end
 
       def add_windows(dir)
@@ -262,11 +350,12 @@ module MinePractice
 
       def add(dir)
         type, value = @store.read
-        entries = value.to_s.split(";").reject(&:empty?)
-        unless entries.any? { |e| e.chomp("\\").casecmp?(dir) }
-          @store.write(type, (entries + [dir]).join(";"))
-        end
+        @store.write(type, (entries(value) + [dir]).join(";")) unless include?(dir, value)
         @broadcast.call
+      end
+
+      def include?(dir, value = @store.read[1])
+        entries(value).any? { |e| e.chomp("\\").casecmp?(dir.chomp("\\")) }
       end
 
       class RegistryStore
@@ -288,6 +377,8 @@ module MinePractice
       end
 
       private
+
+      def entries(value) = value.to_s.split(";").reject(&:empty?)
 
       def broadcast_setting_change
         require "fiddle"

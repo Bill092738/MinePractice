@@ -8,6 +8,7 @@ require_relative "accounts"
 require_relative "authlib_injector"
 require_relative "browser"
 require_relative "bundled_java"
+require_relative "cli/path_setup"
 require_relative "download_source"
 require_relative "downloader"
 require_relative "errors"
@@ -68,7 +69,12 @@ module MinePractice
       "accounts.remove" => :accounts_remove,
       "accounts.avatar" => :accounts_avatar,
       "browser.open" => :browser_open,
+      "cli.path_status" => :cli_path_status,
+      "cli.path_setup" => :cli_path_setup,
     }.freeze
+
+    # The backend's own folder: backend/ in a checkout and in the MSI.
+    BACKEND_DIR = File.expand_path("../..", __dir__)
 
     # The size of account pictures, in pixels: 12 per skin pixel, so they
     # stay sharp when shown at half or a third of it.
@@ -84,10 +90,11 @@ module MinePractice
     OPEN_FOLDERS = { "game" => nil, "mods" => "mods", "backups" => WorldCopy::BACKUPS }.freeze
 
     # +sleeper+ waits between polls of a browser sign-in; +opener+ opens a
-    # web page, +folder_opener+ a folder.
+    # web page, +folder_opener+ a folder. +windows_path+ stands in for the
+    # per-user PATH in the Windows registry (tests).
     def initialize(http: Http.new, env: ENV, platform: Platform.current, downloader: Downloader.new,
                    game_runner: GameProcess, helper: nil, bundled_java: :locate,
-                   sleeper: ->(seconds) { sleep(seconds) }, opener: nil, folder_opener: nil)
+                   sleeper: ->(seconds) { sleep(seconds) }, opener: nil, folder_opener: nil, windows_path: nil)
       @http = http
       @env = env
       @platform = platform
@@ -98,6 +105,7 @@ module MinePractice
       @sleeper = sleeper
       @opener = opener || ->(url) { Browser.open(url, platform: platform, env: env) }
       @folder_opener = folder_opener || ->(path) { Browser.open_folder(path, platform: platform, env: env) }
+      @windows_path = windows_path
       @lock = Mutex.new
       @account_lock = Mutex.new
       @running = Set.new
@@ -531,6 +539,15 @@ module MinePractice
       {}
     end
 
+    # Whether typing `mp` in a new terminal works, for Advanced options.
+    # => "available" (false in a source checkout: there's nothing to set up),
+    # "dir", "shim", "ready", "blocked" (see CLI::PathSetup#status).
+    def cli_path_status(_params, _context) = path_setup.status
+
+    # Sets `mp` up for new terminals, as the terminal's own offer does.
+    # => the status, and "added_to" or "manual" (see CLI::PathSetup#set_up).
+    def cli_path_setup(_params, _context) = @lock.synchronize { path_setup.set_up }
+
     # Used when nobody listens for events.
     module NullContext
       def self.progress(**) = nil
@@ -538,6 +555,12 @@ module MinePractice
     end
 
     private
+
+    def path_setup
+      env = CLI::PathSetup.package_env(@env, backend_dir: BACKEND_DIR, windows: @platform.windows?)
+      CLI::PathSetup.new(env: env, layout: layout, windows: @platform.windows?,
+                         macos: @platform.os == "osx", windows_path: @windows_path)
+    end
 
     def layout = Paths::Layout.new(root: Paths.data_dir(env: @env))
     def settings = Settings.load(layout.settings_file)

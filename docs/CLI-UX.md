@@ -324,6 +324,8 @@ mp.launch("1.21.4", on_progress=lambda p: print(p))
 
 ## Open questions
 
-None blocking. The remaining unknown is an implementation detail:
-whether the AppImage shim should also be offered from the UI's
-Advanced options for players who never open a terminal.
+None. The last one, whether the AppImage shim should also be offered
+from the UI's Advanced options for players who never open a terminal,
+was answered yes in 0.5.3: Advanced options has **Set up mp** under
+**Command line**, in the AppImage and the MSI, over the protocol's
+`cli.path_status` and `cli.path_setup`.

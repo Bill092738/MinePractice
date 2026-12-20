@@ -12,9 +12,9 @@ namespace MinePractice
 {
     /// <summary>
     /// Everything a player never has to touch to play: the download source,
-    /// memory and Java arguments, and the selected instance's game folder and
-    /// Java. About the launcher opens from here too. Completes with true if
-    /// something was saved.
+    /// memory and Java arguments, setting up mp for the terminal, and the
+    /// selected instance's game folder and Java. About the launcher opens
+    /// from here too. Completes with true if something was saved.
     /// </summary>
     /// <remarks>
     /// Mods start here too: "Prepare for mods" under the instance's folder
@@ -22,6 +22,10 @@ namespace MinePractice
     /// column with its loader, the mods folder and uninstalling, and can't
     /// use the shared folder. Switching between the shared folder and its own
     /// copies the worlds, through <see cref="FolderCopyDialog"/>.
+    ///
+    /// "Command line" only shows in the packages, which have an mp to set up
+    /// (cli.path_status): the same setup mp offers in a terminal, for
+    /// players who never open one. It takes effect at once, without Save.
     /// </remarks>
     public sealed class AdvancedOptionsDialog : Window
     {
@@ -32,6 +36,8 @@ namespace MinePractice
         private const double ModsColumnWidth = 260;
         private const double ColumnGap = 24;
         private const double TwoColumns = ColumnWidth * 2 + ColumnGap;
+        // "Set up mp…" and the gap after it, beside its hint.
+        private const double CliButtonRoom = 112;
 
         private readonly BackendClient _backend;
         private readonly IProgress<BackendEvent>? _progress;
@@ -47,8 +53,10 @@ namespace MinePractice
         private readonly TextBox? _customFolderPath;
         private readonly TextBox? _javaPath;
         private readonly Button _save;
+        private readonly TextBlock? _cliHint;
+        private readonly Button? _setUpMp;
 
-        private AdvancedOptionsDialog(BackendClient backend, Draft draft, InstanceInfo? instance, IProgress<BackendEvent>? progress)
+        private AdvancedOptionsDialog(BackendClient backend, Draft draft, InstanceInfo? instance, JToken? cli, IProgress<BackendEvent>? progress)
         {
             _backend = backend;
             _instance = instance;
@@ -80,6 +88,25 @@ namespace MinePractice
                     Hint(s.JavaArgumentsHint),
                 },
             };
+            if (cli != null && (bool?)cli["available"] == true)
+            {
+                // One row, button first, so the window keeps its shape; what
+                // the button changes is in the question it asks.
+                _setUpMp = Ui.Button(s.SetUpMpButton);
+                _setUpMp.VerticalAlignment = VerticalAlignment.Center;
+                _setUpMp.Click += async (sender, e) => await SetUpMp(cli);
+                _cliHint = Hint(string.Empty, ColumnWidth - CliButtonRoom);
+                _cliHint.VerticalAlignment = VerticalAlignment.Center;
+                ShowCli(cli);
+                launcher.Children.Add(Section(s.CommandLine));
+                launcher.Children.Add(new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Gap = 12,
+                    Children = new Controls { _setUpMp, _cliHint },
+                });
+            }
+
             var columnsPanel = new StackPanel { Orientation = Orientation.Horizontal, Children = new Controls { launcher } };
 
             if (instance != null)
@@ -153,7 +180,8 @@ namespace MinePractice
             var changed = false;
             while (true)
             {
-                var result = await new AdvancedOptionsDialog(backend, draft, instance, progress).ShowDialog<object?>();
+                var cli = await CliStatus(backend);
+                var result = await new AdvancedOptionsDialog(backend, draft, instance, cli, progress).ShowDialog<object?>();
                 if (!(result is Reopen reopen))
                 {
                     return changed || (result is bool saved && saved);
@@ -165,6 +193,19 @@ namespace MinePractice
                 changed = true;
                 instance = reopen.Instance;
                 draft = reopen.Draft;
+            }
+        }
+
+        // Null if the backend can't say (one from before 0.5.3): the section stays hidden.
+        private static async Task<JToken?> CliStatus(BackendClient backend)
+        {
+            try
+            {
+                return await backend.RequestAsync("cli.path_status");
+            }
+            catch (BackendException)
+            {
+                return null;
             }
         }
 
@@ -352,6 +393,68 @@ namespace MinePractice
             if (prepared != null)
             {
                 CloseAndReopen(InstanceInfo.FromJson(prepared));
+            }
+        }
+
+        // The hint says what the button would do, or that there's nothing left to do.
+        private void ShowCli(JToken status)
+        {
+            var s = Strings.Current;
+            var dir = Short((string?)status["dir"] ?? string.Empty);
+            var shim = (string?)status["shim"];
+            var ready = (bool?)status["ready"] == true;
+            var blocked = (bool?)status["blocked"] == true;
+            _cliHint!.Text = blocked ? s.CommandLineBlocked(Short(shim ?? dir))
+                : ready ? s.CommandLineReady
+                : s.CommandLineShort;
+            _setUpMp!.IsEnabled = !ready && !blocked;
+        }
+
+        // ~/.local/bin, as a terminal would show it. Windows paths stay whole.
+        private static string Short(string path)
+        {
+            var home = Environment.GetEnvironmentVariable("HOME");
+            if (Environment.OSVersion.Platform == PlatformID.Win32NT || string.IsNullOrEmpty(home))
+            {
+                return path;
+            }
+
+            home = home!.TrimEnd('/');
+            return path.StartsWith(home + "/", StringComparison.Ordinal) ? "~" + path.Substring(home.Length) : path;
+        }
+
+        private async Task SetUpMp(JToken status)
+        {
+            var s = Strings.Current;
+            var dir = Short((string?)status["dir"] ?? string.Empty);
+            if (!await ConfirmDialog.Ask(s.SetUpMp, s.CommandLineHint(dir, status["shim"]?.Type == JTokenType.String), s.SetUp))
+            {
+                return;
+            }
+
+            _setUpMp!.IsEnabled = false;
+            try
+            {
+                var result = await _backend.RequestAsync("cli.path_setup");
+                ShowCli(result);
+                var manual = (string?)result["manual"];
+                var addedTo = (string?)result["added_to"];
+                if (manual != null)
+                {
+                    await ConfirmDialog.Tell(s.SetUpMp, s.MpAddLine(manual));
+                }
+                else
+                {
+                    // On Windows, the PATH is in the registry rather than a file.
+                    var message = addedTo == null ? s.CommandLineReady
+                        : s.MpAdded(dir, addedTo == @"HKCU\Environment" ? null : Short(addedTo));
+                    await ConfirmDialog.Tell(s.MpSetUp, message);
+                }
+            }
+            catch (BackendException e)
+            {
+                await ShowError(s.Describe(e));
+                _setUpMp.IsEnabled = true;
             }
         }
 

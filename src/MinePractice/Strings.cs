@@ -120,6 +120,19 @@ namespace MinePractice
         public abstract string Save { get; }
         public abstract string MemoryNotANumber { get; }
 
+        // Advanced options: the command line (mp)
+        public abstract string CommandLine { get; }
+        public abstract string CommandLineShort { get; }
+        public abstract string CommandLineHint(string dir, bool appImage);
+        public abstract string CommandLineReady { get; }
+        public abstract string CommandLineBlocked(string path);
+        public abstract string SetUpMpButton { get; }
+        public abstract string SetUpMp { get; }
+        public abstract string SetUp { get; }
+        public abstract string MpSetUp { get; }
+        public abstract string MpAdded(string dir, string? file);
+        public abstract string MpAddLine(string line);
+
         // Mods (Advanced options and the loader dialogs)
         public abstract string PrepareForMods { get; }
         public abstract string PrepareForModsHint { get; }
@@ -342,6 +355,22 @@ namespace MinePractice
         public override string JavaHint => $"Leave empty and the launcher picks and downloads the right Java. For example: {JavaExample}";
         public override string Save => "Save";
         public override string MemoryNotANumber => "Memory must be a whole number of MB, for example 4096.";
+
+        public override string CommandLine => "Command line";
+        public override string CommandLineShort => "Type mp in a terminal to use the launcher.";
+        public override string CommandLineHint(string dir, bool appImage) => appImage
+            ? $"Type mp in a terminal to do what this window does. MinePractice can put a small mp that starts this AppImage in {dir}, and that folder on your PATH."
+            : $"Type mp in a terminal to do what this window does. MinePractice can put {dir} on your PATH.";
+        public override string CommandLineReady => "Ready: type mp help in a new terminal.";
+        public override string CommandLineBlocked(string path) => $"{path} belongs to another program, so MinePractice leaves it alone.";
+        public override string SetUpMpButton => "Set up mp…";
+        public override string SetUpMp => "Set up mp";
+        public override string SetUp => "Set up";
+        public override string MpSetUp => "mp is set up";
+        public override string MpAdded(string dir, string? file) => file == null
+            ? $"Added {dir} to your PATH. Open a new terminal and type mp help."
+            : $"Added {dir} to your PATH in {file}. Open a new terminal and type mp help.";
+        public override string MpAddLine(string line) => $"MinePractice doesn't know where your shell keeps its PATH. Add this line to your shell's settings, then open a new terminal:\n\n{line}";
 
         public override string PrepareForMods => "Prepare for mods";
         public override string PrepareForModsHint => "Installs Fabric or Quilt. The instance then plays in a folder of its own, with copies of your worlds.";
@@ -575,6 +604,22 @@ namespace MinePractice
         public override string JavaHint => $"将它保留为空，启动器会为您挑选并下载正确的 Java。例如：{JavaExample}";
         public override string Save => "保存";
         public override string MemoryNotANumber => "内存必须是一个以 MB 为单位的整数，例如 4096。";
+
+        public override string CommandLine => "命令行";
+        public override string CommandLineShort => "在一个终端中键入 mp 来使用启动器。";
+        public override string CommandLineHint(string dir, bool appImage) => appImage
+            ? $"在一个终端中键入 mp，就能做这个窗口所做的事。MinePractice 可以在 {dir} 中放置一个启动这个 AppImage 的小的 mp，并将该文件夹添加到您的 PATH。"
+            : $"在一个终端中键入 mp，就能做这个窗口所做的事。MinePractice 可以将 {dir} 添加到您的 PATH。";
+        public override string CommandLineReady => "已准备好：在新的终端中键入 mp help。";
+        public override string CommandLineBlocked(string path) => $"{path} 属于另一个程序，所以 MinePractice 不更改它。";
+        public override string SetUpMpButton => "设置 mp…";
+        public override string SetUpMp => "设置 mp";
+        public override string SetUp => "设置";
+        public override string MpSetUp => "mp 已被设置好";
+        public override string MpAdded(string dir, string? file) => file == null
+            ? $"已将 {dir} 添加到您的 PATH。请打开一个新的终端并键入 mp help。"
+            : $"已在 {file} 中将 {dir} 添加到您的 PATH。请打开一个新的终端并键入 mp help。";
+        public override string MpAddLine(string line) => $"MinePractice 不知道您的 shell 在哪里保存它的 PATH。请将这一行添加到您的 shell 的设置中，然后打开一个新的终端：\n\n{line}";
 
         public override string PrepareForMods => "为添加模组作准备";
         public override string PrepareForModsHint => "安装 Fabric 或 Quilt。这个实例然后在其自己的文件夹中游玩，您的世界会被复制到那里。";

@@ -50,6 +50,7 @@ One function per protocol method, so an editor can complete them:
 | `mp.settings.get()`, `mp.settings.set(**values)` | settings |
 | `mp.accounts.list()`, `.login(username, password, server=, profile=)`, `.login_browser(server, on_code=)`, `.select(id)`, `.remove(id)`, ... | skin-server accounts |
 | `mp.servers.list(instance)`, `mp.ping(address)` | server status (needs mp-helper) |
+| `mp.cli_path_status()`, `mp.cli_path_setup()` | typing `mp` in a terminal (the packages only) |
 | `mp.call(method, params, on_event=)` | anything else, by name |
 
 Results are the protocol's JSON objects as dicts, fields this package

@@ -143,6 +143,15 @@ class MinePractice:
     def open_in_browser(self, url: str) -> Json:
         return self.call("browser.open", {"url": url})
 
+    def cli_path_status(self) -> Json:
+        """Whether typing `mp` in a new terminal works: "available" (only
+        the packages have an `mp` to set up), "ready", "dir"."""
+        return self.call("cli.path_status")
+
+    def cli_path_setup(self) -> Json:
+        """Sets `mp` up for new terminals, as Advanced options does."""
+        return self.call("cli.path_setup")
+
 
 class _Part:
     def __init__(self, mp: MinePractice) -> None:

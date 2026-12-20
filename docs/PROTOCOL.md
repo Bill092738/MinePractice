@@ -605,3 +605,41 @@ Params: `url`, an `http` or `https` address. Opens it in the player's
 browser (`xdg-open` on Linux, with the system's libraries rather than the
 AppImage's). Returns `{}`. Fails with `unsupported` if no browser can be
 started.
+
+## The command line
+
+Advanced options can set up `mp` for players who never open a terminal,
+the same way `mp` offers to the first time it runs in one
+([CLI.md](CLI.md#the-first-time)). Only the packages have an
+`mp` to set up: the AppImage (a small `mp` script in `~/.local/bin` that
+starts it) and the MSI (its `bin` folder). In a source checkout there is
+nothing to set up.
+
+### `cli.path_status`
+
+Since 2.1. Returns whether typing `mp` in a new terminal works:
+
+```json
+{"available": true, "dir": "/home/steve/.local/bin", "shim": "/home/steve/.local/bin/mp",
+ "ready": false, "blocked": false}
+```
+
+`available` is false, and the other fields are left out, when there's
+nothing to set up. `dir` is the folder that must be on `PATH`; `shim` is the
+AppImage's `mp` script, null for the MSI. `ready` is true once `mp` would
+work in a new terminal: the script (if any) starts this AppImage, and `dir`
+is on `PATH` or in the shell's startup file (on Windows, in the user's
+`Path`). `blocked` is true when `~/.local/bin/mp` belongs to another program;
+MinePractice never replaces it.
+
+### `cli.path_setup`
+
+Since 2.1. Sets `mp` up, as "Add it for me" does in the terminal: writes
+the AppImage's script and puts `dir` on `PATH` in the shell's startup file
+(`.bashrc`, `.zshrc`, fish's `config.fish`), or in the user's `Path` in the
+Windows registry. Returns the status, plus `added_to`, the file changed
+(`HKCU\Environment` on Windows), when something was added, or `manual`, a
+line for the player to add to their shell's startup file when MinePractice
+doesn't know their shell. Afterwards the terminal doesn't offer it again.
+Fails with `unsupported` when `available` is false, and with
+`internal_error` when `blocked` or when a file can't be written.

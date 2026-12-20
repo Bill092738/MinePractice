@@ -41,6 +41,10 @@ You choose from a list with the arrow keys:
 
 Your answer is remembered, and `mp` never asks in a script.
 
+You can also do this without a terminal: in the window, open **Advanced
+options** and choose **Set up mp** under **Command line**. It does what
+**Add it for me** does, and says whether `mp` is ready.
+
 For the AppImage, `~/.local/bin/mp` is a small script that starts the
 AppImage. When you move the AppImage or download a newer one, start it once
 (the window or `mp`), and the script follows it. If it can't find the
