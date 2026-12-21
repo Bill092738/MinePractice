@@ -73,6 +73,14 @@ const chinese = {
   "download.olderEnd": "。",
   "download.macos": "没有 macOS 版：MinePractice 使用的界面框架没有 macOS 后端。",
 
+  "cli.title": "命令行和 Python",
+  "cli.lead": "窗口能做的事，在终端里和你自己的 Python 程序里也都能做，用的就是上面下载的启动器。",
+  "cli.mp.title": "命令行",
+  "cli.mp.text": "随启动器一起提供。第一次运行时，它会提出帮你设置好 mp 命令。",
+  "cli.mp.link": "命令行指南",
+  "cli.python.text": "minepractice 包让你在自己的脚本里控制已安装的启动器。只需要 Python 3.9 或更新的版本。",
+  "cli.python.link": "PyPI 上的 minepractice",
+
   "footer.disclaimer": "MinePractice 不是 Minecraft 官方产品，与 Mojang 和 Microsoft 无关。",
   "footer.changelog": "更新日志",
   "footer.issues": "报告问题",
@@ -160,6 +168,16 @@ const hebrew: Strings = {
   "download.olderEnd": ".",
   "download.macos": "אין גרסה ל‑macOS: לספריית הממשק שבה MinePractice משתמש אין תמיכה ב‑macOS.",
 
+  "cli.title": "שורת הפקודה ו‑Python",
+  "cli.lead":
+    "כל מה שהחלון עושה אפשר לעשות גם מהטרמינל ומתוכניות Python משלכם, עם המשגר שהורדתם למעלה.",
+  "cli.mp.title": "שורת הפקודה",
+  "cli.mp.text": "מגיעה עם המשגר. בהפעלה הראשונה היא מציעה להגדיר עבורכם את הפקודה mp.",
+  "cli.mp.link": "המדריך לשורת הפקודה",
+  "cli.python.text":
+    "החבילה minepractice מפעילה את המשגר המותקן מתוך הסקריפטים שלכם. היא דורשת רק Python 3.9 ומעלה.",
+  "cli.python.link": "minepractice ב‑PyPI",
+
   "footer.disclaimer": "MinePractice אינו מוצר רשמי של Minecraft ואינו קשור ל‑Mojang או ל‑Microsoft.",
   "footer.changelog": "יומן שינויים",
   "footer.issues": "דיווח על בעיה",
@@ -232,6 +250,16 @@ const arabic: Strings = {
   "download.releases": "صفحة الإصدارات",
   "download.olderEnd": ".",
   "download.macos": "لا يوجد إصدار لنظام macOS: إطار الواجهة الذي يستخدمه MinePractice لا يدعم macOS.",
+
+  "cli.title": "سطر الأوامر وPython",
+  "cli.lead":
+    "كل ما تفعله النافذة يمكن فعله أيضًا من الطرفية ومن برامج Python الخاصة بك، بالمشغّل نفسه الذي نزّلته أعلاه.",
+  "cli.mp.title": "سطر الأوامر",
+  "cli.mp.text": "يأتي مع المشغّل. وعند تشغيله أول مرة، يعرض أن يُعِدّ لك الأمر mp.",
+  "cli.mp.link": "دليل سطر الأوامر",
+  "cli.python.text":
+    "تتيح لك حزمة minepractice التحكم في المشغّل المثبّت من سكربتاتك الخاصة، ولا تحتاج إلا إلى Python 3.9 أو أحدث.",
+  "cli.python.link": "minepractice على PyPI",
 
   "footer.disclaimer": "MinePractice ليس منتجًا رسميًا من Minecraft، ولا صلة له بشركتي Mojang وMicrosoft.",
   "footer.changelog": "سجل التغييرات",
