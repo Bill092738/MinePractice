@@ -24,6 +24,7 @@
         <cds-header-nav-item href="#features" data-i18n="nav.features">Features</cds-header-nav-item>
         <cds-header-nav-item href="#download" data-i18n="nav.download">Download</cds-header-nav-item>
         <cds-header-nav-item href="https://github.com/Bill092738/MinePractice">GitHub</cds-header-nav-item>
+        <cds-header-nav-item href="https://pypi.org/project/minepractice/">PyPI</cds-header-nav-item>
       </cds-header-nav>
       <div class="cds--header__global">
         <!-- The same boxed 文 as in the launcher's corner, with a list: each
@@ -196,6 +197,44 @@
             </p>
             <p data-i18n="download.macos">There is no macOS version: the UI framework MinePractice uses has no macOS backend.</p>
           </div>
+        </div>
+      </section>
+
+      <!-- The same launcher, without the window. Its own section, so the
+           download tiles stay one per system. -->
+      <section id="command-line" class="section">
+        <div class="cds--css-grid">
+          <div class="cds--sm:col-span-4 cds--md:col-span-8 cds--lg:col-span-16">
+            <h2 data-i18n="cli.title">Command line and Python</h2>
+            <p class="section-lead" data-i18n="cli.lead">
+              Everything the window does also works from a terminal and from your own Python programs, with the
+              launcher you downloaded above.
+            </p>
+          </div>
+
+          <cds-tile class="usage cds--sm:col-span-4 cds--md:col-span-4 cds--lg:col-span-8">
+            <h3 data-i18n="cli.mp.title">Command line</h3>
+            <p data-i18n="cli.mp.text">
+              Comes with the launcher. The first time it runs, it offers to set up the mp command for you.
+            </p>
+            <pre class="snippet" dir="ltr"><code>mp instances create 1.21.4
+mp launch 1.21.4 --name Steve</code></pre>
+            <cds-link href="https://github.com/Bill092738/MinePractice/blob/main/docs/CLI.md" data-i18n="cli.mp.link">Command line guide</cds-link>
+          </cds-tile>
+
+          <cds-tile class="usage cds--sm:col-span-4 cds--md:col-span-4 cds--lg:col-span-8">
+            <h3>Python</h3>
+            <p data-i18n="cli.python.text">
+              The minepractice package drives the installed launcher from your own scripts. It needs nothing but
+              Python 3.9 or newer.
+            </p>
+            <pre class="snippet" dir="ltr"><code>pip install minepractice
+
+from minepractice import MinePractice
+with MinePractice() as mp:
+    mp.launch("1.21.4")</code></pre>
+            <cds-link href="https://pypi.org/project/minepractice/" data-i18n="cli.python.link">minepractice on PyPI</cds-link>
+          </cds-tile>
         </div>
       </section>
     </main>

@@ -299,6 +299,36 @@ main {
   }
 }
 
+// Command line and Python
+
+.usage {
+  display: flex;
+  flex-direction: column;
+  padding: $spacing-07;
+
+  p {
+    color: var(--cds-text-secondary);
+    margin-block-end: $spacing-05;
+  }
+
+  cds-link {
+    margin-block-start: auto;
+  }
+}
+
+// Commands and code to copy: left to right in every language.
+.snippet {
+  @include type.type-style("code-02");
+  background: var(--cds-background);
+  border-inline-start: 2px solid var(--cds-interactive);
+  padding: $spacing-05;
+  margin-block-end: $spacing-06;
+  overflow-x: auto;
+  white-space: pre;
+  direction: ltr;
+  text-align: left;
+}
+
 // Footer
 
 .footer {
