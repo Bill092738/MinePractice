@@ -58,6 +58,8 @@ Planned features. Checked ones work today.
 - [x] **Server status.** See which of your multiplayer servers are online, with their players and message of the day, or check any address. In **More features**.
 - [x] **Reliable downloads.** Parallel downloads with checksum checks and resume, and an optional [BMCLAPI](https://bmclapidoc.bangbang93.com) mirror for faster downloads in mainland China.
 - [x] **Mod loaders.** Fabric or Quilt for an instance, from **Prepare for mods** in Advanced options. The instance gets a game folder of its own, and your worlds are copied there.
+- [x] **A command line.** `mp` does what the window does, from a terminal: help for every command, suggestions for typos, lists to choose from with the arrow keys, Chinese, and tab completion for bash, zsh, fish and PowerShell. It offers to put itself on your PATH the first time. See [docs/CLI.md](docs/CLI.md).
+- [x] **From Python.** The [`minepractice` package](python/README.md) drives the launcher from a Python program or the REPL.
 - [ ] **Mods and modpacks.** NeoForge and Forge; mods and `.mrpack` modpacks from [Modrinth](https://modrinth.com).
 - [ ] **Simple packages.** An AppImage on Linux. An MSI on Windows that installs for your user only, so it needs no admin rights.
 
@@ -138,6 +140,7 @@ and [CONTRIBUTING.md](CONTRIBUTING.md) for where each kind of change goes.
 │   ├── bin/mp             # Entry point
 │   ├── lib/minepractice/  # API, JSON-lines server, Mojang client, paths
 │   └── test/              # minitest suite (offline)
+├── python/                # the minepractice package for Python, a client of `mp serve`
 ├── helpers/d/             # mp-helper, the native helper in D (server list and status, skin faces)
 ├── site/                  # the landing page on GitHub Pages (TypeScript, Carbon)
 ├── src/MinePractice/      # C# UI: windows, backend client, models
@@ -172,6 +175,9 @@ and [CONTRIBUTING.md](CONTRIBUTING.md) for where each kind of change goes.
 | [docs/PROTOCOL.md](docs/PROTOCOL.md) | The protocol between UI and backend |
 | [docs/D-HELPERS.md](docs/D-HELPERS.md) | mp-helper, the native helper in D |
 | [site/README.md](site/README.md) | The landing page and how it is deployed |
+| [docs/CLI.md](docs/CLI.md) | Playing from a terminal with `mp` |
+| [docs/CLI-UX.md](docs/CLI-UX.md) | How the command line is designed to behave |
+| [python/README.md](python/README.md) | The Python package |
 | [backend/README.md](backend/README.md) | The backend and its command line |
 | [VENDOR.md](VENDOR.md) | Third-party code, its licenses and our changes to it |
 

@@ -20,5 +20,26 @@ fi
 # The Java runtime for current Minecraft (see bundled_java.rb).
 export MINEPRACTICE_BUNDLED_JAVA="$here/usr/share/minepractice/java"
 
+backend="$here/usr/lib/minepractice/backend"
+ruby="$backend/ruby/bin/ruby"
+
+# If mp put its small `mp` script in ~/.local/bin (it offers to, the first
+# time it runs in a terminal), keep it pointing at this AppImage, so it
+# follows the AppImage when it is moved or replaced by a newer one. A file
+# there that mp didn't write is left alone.
+shim="${HOME-}/.local/bin/mp"
+if [ -n "${APPIMAGE-}" ] && [ -f "$shim" ] &&
+   grep -q "^# mp, MinePractice's command line. Written by MinePractice" "$shim" &&
+   ! grep -qxF "# appimage: $APPIMAGE" "$shim"; then
+  "$ruby" "$backend/bin/mp" __refresh-shim >/dev/null 2>&1 || true
+fi
+
+# `MinePractice.AppImage mp COMMAND` is the command line (see docs/CLI.md).
+if [ "${1-}" = "mp" ]; then
+  shift
+  export MINEPRACTICE_APPIMAGE_MP=1
+  exec "$ruby" "$backend/bin/mp" "$@"
+fi
+
 # Mono finds its assemblies and config relative to its own path (usr/lib/mono, usr/etc/mono).
 exec "$here/usr/bin/mono" "$here/usr/lib/minepractice/MinePractice.exe" "$@"

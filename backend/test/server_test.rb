@@ -17,6 +17,22 @@ class ServerTest < Minitest::Test
 
     assert_equal "ready", ready["event"]
     assert_equal MinePractice::PROTOCOL_VERSION, ready["data"]["protocol"]
+    assert_equal MinePractice::PROTOCOL_MINOR, ready["data"]["protocol_minor"]
+  end
+
+  def test_hello_says_which_versions_and_methods_it_serves
+    result = serve('{"id": 1, "method": "hello", "params": {"protocol": 2, "protocol_minor": 9}}')
+             .find { |m| m.key?("result") }["result"]
+
+    assert_equal [2, 1, 2], result.values_at("protocol", "protocol_minor", "protocol_oldest")
+    assert_equal MinePractice::Api::METHODS.keys, result["methods"]
+    assert_includes result["methods"], "instances.prepare_mods"
+  end
+
+  def test_hello_refuses_a_version_that_isnt_a_number
+    error = serve('{"id": 1, "method": "hello", "params": {"protocol": "2.1"}}').find { |m| m.key?("error") }["error"]
+
+    assert_equal "invalid_request", error["code"]
   end
 
   def test_answers_with_the_request_id

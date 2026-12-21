@@ -5,217 +5,469 @@ require "optparse"
 require_relative "api"
 require_relative "errors"
 require_relative "loaders"
+require_relative "paths"
 require_relative "server"
 require_relative "version"
+require_relative "cli/commands"
+require_relative "cli/completion"
+require_relative "cli/console"
+require_relative "cli/help"
+require_relative "cli/path_setup"
+require_relative "cli/picker"
+require_relative "cli/suggest"
+require_relative "cli/text"
 
 module MinePractice
   # The `mp` command line. Returns an exit status instead of exiting, so tests
-  # can call it directly.
+  # can call it directly: 0 when it worked, 1 when it couldn't be done, 2 when
+  # the command line itself was wrong.
+  #
+  # Results go to stdout; progress, questions, warnings and errors to stderr.
+  # Every command is described in CLI::Commands, which the parser, the help,
+  # the suggestions and the shell completions all read.
   class CLI
-    USAGE = <<~TEXT
-      Usage: mp <command> [options]
+    # The command line was wrong. +command+ is the one whose usage helps.
+    class UsageError < StandardError
+      attr_reader :command, :hint
 
-      Commands:
-        versions [--type TYPE | --all] [--json]     List Minecraft versions (default: releases)
-        install VERSION                              Download everything VERSION needs, including Java
-        instances [--json]                           List instances
-        instances create VERSION [--name NAME]       Make an instance that plays VERSION
-        instances delete INSTANCE                    Delete an instance (and its own game folder, if any)
-        instances prepare-mods INSTANCE [--loader fabric|quilt] [--loader-version V]
-                  [--on-conflict keep-both|replace|skip]
-                                                     Install a mod loader (default Fabric, its latest version);
-                                                     an instance on the shared folder gets its own, with its worlds
-        instances remove-loader INSTANCE             Remove the mod loader (the instance keeps its folder)
-        loaders VERSION [--json]                     List the Fabric and Quilt versions for a Minecraft version
-        launch INSTANCE [--name NAME] [--memory MB]  Install if needed, then play (offline account NAME)
-        launch INSTANCE --account ACCOUNT            Play with a skin-server account (or "offline")
-        accounts [--json]                            List skin-server accounts (* plays)
-        accounts add [SERVER] --user NAME [--profile PLAYER]
-                                                     Sign in to SERVER (default LittleSkin); asks for the password
-        accounts add [SERVER] --browser              Sign in through the browser, where the server offers it
-        accounts use ACCOUNT                         Play with ACCOUNT, or "offline"
-        accounts remove ACCOUNT                      Sign out and forget ACCOUNT
-        settings [--json]                            Show the settings
-        settings set KEY VALUE                       Change a setting
-        servers INSTANCE [--json]                    List the servers in INSTANCE's multiplayer list, with their status
-        ping ADDRESS [--json]                        Show a server's status (MOTD, players, version)
-        paths [--json]                               Show where the launcher keeps its data
-        serve                                        Speak the JSON-lines protocol on stdin/stdout
-        version                                      Print the backend version
-        help                                         Show this message
+      def initialize(message, command: nil, hint: nil)
+        super(message)
+        @command = command
+        @hint = hint
+      end
+    end
 
-      INSTANCE is an instance's id or name, ACCOUNT an account's id or player
-      name. Without --name, --account and --memory, launch uses the settings
-      and the account chosen with `accounts use`.
-    TEXT
+    # The player cancelled a question; the picker already said so.
+    class Cancelled < StandardError; end
 
-    def initialize(api: Api.new, out: $stdout, err: $stderr, input: $stdin)
+    # Commands that never ask about PATH afterwards.
+    QUIET = %w[serve completions __complete __refresh-shim].freeze
+
+    def initialize(api: Api.new, out: $stdout, err: $stderr, input: $stdin, env: ENV, console: nil, keys: nil,
+                   windows_path: nil)
       @api = api
       @out = out
       @err = err
       @input = input
+      @env = env
+      @given_console = console
+      @keys = keys
+      @windows_path = windows_path
     end
 
     def run(argv)
       args = argv.dup
-      command = args.shift
-      case command
-      when "versions" then versions(args)
-      when "install" then install(args)
-      when "launch" then launch(args)
-      when "instances" then instances(args)
-      when "loaders" then loaders(args)
-      when "accounts" then accounts(args)
-      when "settings" then settings(args)
-      when "servers" then servers(args)
-      when "ping" then ping(args)
-      when "paths" then paths(args)
-      when "serve" then serve
-      when "version", "--version", "-v" then say(VERSION)
-      when nil, "help", "--help", "-h" then say(USAGE)
-      else usage_error("unknown command #{command.inspect}")
-      end
-    rescue OptionParser::ParseError => e
-      usage_error(e.message)
+      globals = args.first == "__complete" ? {} : extract_globals(args)
+      setup(globals)
+      status = dispatch(args)
+      offer_path_setup(args.first) if status.zero?
+      status
+    rescue UsageError => e
+      usage_error(e)
+    rescue Cancelled
+      1
     rescue Error => e
-      @err.puts("mp: #{e.message}")
+      @err.puts("#{@err_style.paint('mp:', :red, :bold)} #{@text.describe(e)}")
       1
     end
 
     private
 
-    def versions(args)
-      options = { type: "release", json: false }
-      OptionParser.new do |o|
-        o.on("--type TYPE", VersionManifest::TYPES) { |t| options[:type] = t }
-        o.on("--all") { options[:type] = nil }
-        o.on("--json") { options[:json] = true }
-      end.parse!(args)
+    # --- Setting up ------------------------------------------------------
 
-      data = @api.call("versions.list", options[:type] ? { "type" => options[:type] } : {})
+    # Options for every command, wherever they are (up to a --): --lang and
+    # --no-color. Taken out before the command's own options are read.
+    def extract_globals(args)
+      globals = {}
+      index = 0
+      while index < args.size
+        arg = args[index]
+        break if arg == "--"
+
+        if arg == "--no-color"
+          globals[:no_color] = true
+          args.delete_at(index)
+        elsif arg == "--lang" || arg.start_with?("--lang=")
+          value = arg == "--lang" ? args.delete_at(index + 1) : arg.delete_prefix("--lang=")
+          args.delete_at(index)
+          globals[:lang] = language_flag(value)
+        else
+          index += 1
+        end
+      end
+      globals
+    end
+
+    def language_flag(value)
+      @text ||= Text.new(:en)
+      @err_style ||= Style.new(false)
+      case value.to_s.downcase
+      when "en", /\Aen[-_]/ then :en
+      when "zh", /\Azh[-_]/ then :zh
+      when "" then raise UsageError, @text[:needs_value, option: "--lang", example: "--lang zh"]
+      else raise UsageError, @text[:bad_value, option: "--lang", value: value.inspect, values: "en, zh"]
+      end
+    end
+
+    def setup(globals)
+      @text = Text.new(Text.detect(flag: globals[:lang], env: @env, saved: saved_language))
+      @console = @given_console || Console.new(input: @input, out: @out, err: @err, env: @env,
+                                               color: !globals[:no_color])
+      @style = @console.style(@out)
+      @err_style = @console.style(@err)
+    end
+
+    # The language chosen in the launcher's window, which matters where the
+    # environment names none (Windows, usually).
+    def saved_language
+      return nil if %w[LC_ALL LC_MESSAGES LANG].any? { |k| @env[k] && !@env[k].empty? }
+
+      @api.call("settings.get")[:language]
+    rescue StandardError
+      nil
+    end
+
+    # --- Finding the command ---------------------------------------------
+
+    def dispatch(args)
+      return say(help.top) if args.empty?
+      if args.take_while { |a| a != "--" }.any? { |a| help_flag?(a) }
+        return show_help(args.reject { |a| help_flag?(a) || a.start_with?("-") }, strict: false)
+      end
+
+      case args.first
+      when "--version", "-v" then return say(VERSION)
+      when "help" then return show_help(args.drop(1))
+      end
+
+      command = Commands.find(args.first) || unknown_command(args.first)
+      return run_command(command, args.drop(1)) unless command.group?
+
+      word = args[1]
+      return run_command(command.default_subcommand, args.drop(1)) if word.nil? || word.start_with?("-")
+
+      sub = command.subcommand(word) || unknown_subcommand(command, word)
+      run_command(sub, args.drop(2))
+    end
+
+    def help_flag?(arg) = %w[--help -h].include?(arg)
+
+    def unknown_command(word)
+      candidates = Commands.visible.map(&:name)
+      hint = word.start_with?("-") ? nil : Suggest.closest(word, candidates)
+      hint = @text[:did_you_mean, suggestion: "mp #{hint}"] if hint
+      raise UsageError.new(@text[:unknown_command, command: word], hint: hint || @text[:see_help])
+    end
+
+    def unknown_subcommand(command, word)
+      hint = Suggest.closest(word, command.subcommands.map(&:name))
+      raise UsageError.new(@text[:unknown_subcommand, command: command.name, sub: word],
+                           command: command, hint: hint && @text[:did_you_mean, suggestion: "mp #{command.name} #{hint}"])
+    end
+
+    # `mp help WORDS` must name a command exactly; `mp launch x --help`
+    # shows launch's help whatever else is on the line.
+    def show_help(words, strict: true)
+      return say(help.top) if words.empty?
+
+      command, used = Commands.resolve(words)
+      if command.nil? || command.hidden || (strict && used < words.size)
+        bad = command.nil? ? words.first : words[used]
+        candidates = command&.group? ? command.subcommands.map(&:name) : Commands.visible.map(&:name)
+        hint = Suggest.closest(bad, candidates)
+        hint &&= @text[:did_you_mean, suggestion: "mp help #{[*command&.path&.take(used), hint].join(' ')}"]
+        raise UsageError.new(@text[:no_help, command: words.join(" ").inspect], hint: hint || @text[:see_help])
+      end
+      say(help.command(command))
+    end
+
+    def help = Help.new(@text, @style)
+
+    # --- Reading a command's options ---------------------------------------
+
+    HANDLERS = {
+      "launch" => :launch, "install" => :install, "versions" => :versions,
+      "instances list" => :list_instances, "instances create" => :create_instance,
+      "instances delete" => :delete_instance, "instances prepare-mods" => :prepare_mods,
+      "instances remove-loader" => :remove_loader, "loaders" => :loaders,
+      "accounts list" => :list_accounts, "accounts add" => :add_account, "accounts use" => :use_account,
+      "accounts remove" => :remove_account, "settings show" => :show_settings, "settings set" => :set_setting,
+      "servers" => :servers, "ping" => :ping, "paths" => :paths, "completions" => :completions,
+      "serve" => :serve, "version" => :version, "__complete" => :complete, "__refresh-shim" => :refresh_shim
+    }.freeze
+
+    def run_command(command, args)
+      if command.name == "__complete"
+        @command = command
+        return complete({}, args)
+      end
+
+      @command = command
+      options, positional = parse(command, args)
+      if positional.size > command.args.size
+        extra = positional.drop(command.args.size).join(" ")
+        message = if command.args.empty? then @text[:no_arguments, command: command.full_name, extra: extra]
+                  else @text[:too_many, command: command.full_name, count: command.args.join(" "), extra: extra]
+                  end
+        raise UsageError.new(message, command: command)
+      end
+      send(HANDLERS.fetch(command.full_name), options, positional)
+    end
+
+    def parse(command, args)
+      options = {}
+      parser = OptionParser.new
+      parser.base.long.clear # no built-in --help, --version or completion options: mp has its own
+      parser.require_exact = true
+      command.options.each do |o|
+        spec = o.switch? ? o.flags : o.flags.map { |f| "#{f} #{o.arg}" }
+        spec << o.values if o.values
+        parser.on(*spec) { |value| options[o.key] = o.switch? ? true : value }
+      end
+      positional = parser.parse(args)
+      [options, positional]
+    rescue OptionParser::ParseError => e
+      raise option_error(command, e)
+    end
+
+    def option_error(command, error)
+      flag = error.args.first.to_s.split("=").first
+      option = command.option(flag)
+      message = case error
+                when OptionParser::MissingArgument
+                  @text[:needs_value, option: flag, example: option_example(option)]
+                when OptionParser::InvalidArgument
+                  value = error.args.last.to_s.sub(/\A#{Regexp.escape(flag)}=?/, "")
+                  return bad_value_error(command, option, value) if option
+                  @text[:unknown_option, command: command.full_name, option: flag]
+                when OptionParser::AmbiguousOption, OptionParser::InvalidOption
+                  @text[:unknown_option, command: command.full_name, option: flag]
+                else error.message
+                end
+      hint = Suggest.closest(flag, command.options.flat_map(&:flags) + %w[--lang --no-color --help])
+      UsageError.new(message, command: command, hint: hint && @text[:did_you_mean, suggestion: hint])
+    end
+
+    def bad_value_error(command, option, value)
+      if option.values == Integer
+        return UsageError.new(@text[:bad_number, option: option.long, example: option_example(option)], command: command)
+      end
+
+      values = option.values.map(&:to_s)
+      hint = Suggest.closest(value, values)
+      UsageError.new(@text[:bad_value, option: option.long, value: value.inspect, values: @text.list(values, :or)],
+                     command: command, hint: hint && @text[:did_you_mean, suggestion: "#{option.long} #{hint}"])
+    end
+
+    def option_example(option)
+      return "" unless option
+
+      value = if option.values.is_a?(Array) then option.values.first
+              elsif option.values == Integer then "4096"
+              else option.arg
+              end
+      "#{option.long} #{value}"
+    end
+
+    # --- Arguments, asked for in a terminal --------------------------------
+
+    def example = @command.examples.first&.first || "mp #{@command.full_name}"
+
+    def picker = Picker.new(@console, @text, keys: @keys)
+
+    def instance_arg(positional)
+      return positional.first if positional.first
+      unless @console.interactive?
+        raise UsageError.new(@text[:needs_instance, command: @command.full_name, example: example], command: @command)
+      end
+
+      list = @api.call("instances.list")[:instances]
+      if list.empty?
+        @err.puts(@style.commands(@text[:no_instances]))
+        raise Cancelled
+      end
+      index = picker.choose(@text[:choose_instance], list.map { |i| instance_row(i) }, labels: list.map { |i| i[:name] })
+      index ? list[index][:id] : raise(Cancelled)
+    end
+
+    def account_arg(positional)
+      return positional.first if positional.first
+      unless @console.interactive?
+        raise UsageError.new(@text[:needs_account, command: @command.full_name, example: example], command: @command)
+      end
+
+      data = @api.call("accounts.list")
+      ids = [@command.name == "use" ? "offline" : nil, *data[:accounts].map { |a| a[:id] }].compact
+      rows = account_rows(data, offline: @command.name == "use")
+      labels = ids.map { |id| id == "offline" ? @text[:playing_offline] : data[:accounts].find { |a| a[:id] == id }[:name] }
+      index = picker.choose(@text[:choose_account], rows, labels: labels)
+      index ? ids[index] : raise(Cancelled)
+    end
+
+    def instance_row(i)
+      version = i[:loader] ? "#{i[:version]} (#{i[:loader]['name']})" : i[:version]
+      format("%-20s %-24s %-12s %s", i[:id], i[:name], version, i[:game_dir])
+    end
+
+    def account_rows(data, offline: true)
+      rows = data[:accounts].map do |a|
+        format("%s %-18s %-16s %s", a[:selected] ? "*" : " ", a[:id], a[:name], a[:server_name])
+      end
+      offline ? [format("%s %-18s %-16s %s", data[:selected].nil? ? "*" : " ", "offline", "", @text[:offline_row]), *rows] : rows
+    end
+
+    # --- The commands -------------------------------------------------------
+
+    def versions(options, _positional)
+      type = options[:all] ? nil : options.fetch(:type, "release")
+      data = @api.call("versions.list", type ? { "type" => type } : {})
       return print_json(data) if options[:json]
 
       latest = data[:latest].values
       data[:versions].each do |v|
-        mark = latest.include?(v[:id]) ? "  (latest)" : ""
+        mark = latest.include?(v[:id]) ? "  #{@style.green(@text[:latest])}" : ""
         @out.puts(format("%-24s %-10s %s%s", v[:id], v[:type], v[:release_time][0, 10], mark))
       end
       0
     end
 
-    def install(args)
-      id = args.shift or return usage_error("install needs a version, e.g. `mp install 1.21.4`")
-      reporter = Reporter.new(@out, @err)
+    def install(_options, positional)
+      id = positional.first or
+        raise UsageError.new(@text[:needs_version, command: "install", example: example], command: @command)
+      reporter = Reporter.new(@out, @err, @console, @text)
       result = @api.call("version.install", { "id" => id }, reporter)
       reporter.done
-      @out.puts("Installed #{result[:id]} (Java: #{result[:java]})")
-      0
+      say(@text[:installed, id: result[:id], java: result[:java]])
     end
 
-    def launch(args)
-      options = {}
-      OptionParser.new do |o|
-        o.on("--name NAME") do |n|
-          options["player_name"] = n
-          options["account"] ||= "offline"
-        end
-        o.on("--account ACCOUNT") { |a| options["account"] = a }
-        o.on("--memory MB", Integer) { |m| options["memory_mb"] = m }
-      end.parse!(args)
-      id = args.shift or return usage_error("launch needs an instance, e.g. `mp launch 1.21.4`")
+    def launch(options, positional)
+      params = {}
+      if options[:name]
+        params["player_name"] = options[:name]
+        params["account"] = "offline"
+      end
+      params["account"] = options[:account] if options[:account]
+      params["memory_mb"] = options[:memory] if options[:memory]
+      id = instance_arg(positional)
 
-      reporter = Reporter.new(@out, @err)
-      result = @api.call("game.launch", options.merge("instance" => id), reporter)
+      reporter = Reporter.new(@out, @err, @console, @text)
+      result = @api.call("game.launch", params.merge("instance" => id), reporter)
       reporter.done
-      @err.puts("Minecraft exited with code #{result[:exit_code] || "signal #{result[:signal]}"}. Log: #{result[:log_file]}")
-      result[:exit_code].to_i.zero? ? 0 : 1
-    end
-
-    def instances(args)
-      case args.first
-      when "create" then create_instance(args.drop(1))
-      when "delete"
-        id = args[1] or return usage_error("instances delete needs an instance")
-        deleted = @api.call("instances.delete", { "id" => id })
-        say("Deleted #{deleted[:name]}")
-      when "prepare-mods" then prepare_mods(args.drop(1))
-      when "remove-loader"
-        id = args[1] or return usage_error("instances remove-loader needs an instance")
-        updated = @api.call("instances.update", { "id" => id, "loader" => nil })
-        say("Removed the mod loader from #{updated[:name]}; it still plays in #{updated[:game_dir]}")
-      else list_instances(args)
+      if result[:exit_code]
+        @err.puts(@text[:exited, code: result[:exit_code], log: result[:log_file]])
+      else
+        @err.puts(@text[:exited_signal, signal: result[:signal], log: result[:log_file]])
       end
+      result[:exit_code].to_i.zero? && result[:exit_code] ? 0 : 1
     end
 
-    def list_instances(args)
-      json = false
-      OptionParser.new { |o| o.on("--json") { json = true } }.parse!(args)
+    def list_instances(options, _positional)
       data = @api.call("instances.list")
-      return print_json(data) if json
-      return say("No instances yet. Make one with `mp instances create VERSION`.") if data[:instances].empty?
+      return print_json(data) if options[:json]
+      return say(@style.commands(@text[:no_instances])) if data[:instances].empty?
 
-      data[:instances].each do |i|
-        version = i[:loader] ? "#{i[:version]} (#{i[:loader]['name']})" : i[:version]
-        @out.puts(format("%-20s %-24s %-12s %s", i[:id], i[:name], version, i[:game_dir]))
-      end
+      data[:instances].each { |i| @out.puts(instance_row(i)) }
       0
     end
 
-    def loaders(args)
-      json = false
-      OptionParser.new { |o| o.on("--json") { json = true } }.parse!(args)
-      version = args.shift or return usage_error("loaders needs a Minecraft version, e.g. `mp loaders 1.21.4`")
-      data = @api.call("loaders.list", { "minecraft" => version })
-      return print_json(data) if json
-
-      @err.puts("(no connection: these are the lists saved last time)") if data[:cached]
-      data[:loaders].each do |l|
-        next @out.puts("#{l[:name]}: #{l[:reason]}") unless l[:available]
-
-        newest = l[:versions].first(5).map { |b| b[:stable] ? b[:version] : "#{b[:version]} (beta)" }
-        @out.puts("#{l[:name]}: latest #{l[:latest]}; #{l[:versions].size} versions, newest #{newest.join(', ')}")
-      end
-      0
+    def create_instance(options, positional)
+      version = positional.first or
+        raise UsageError.new(@text[:needs_version, command: "instances create", example: example], command: @command)
+      params = { "version" => version }
+      params["name"] = options[:name] if options[:name]
+      created = @api.call("instances.create", params)
+      say(@text[:created, name: created[:name], id: created[:id], version: created[:version]])
     end
 
-    CONFLICTS = { "keep-both" => "keep_both", "replace" => "replace", "skip" => "skip" }.freeze
+    # Says exactly what goes (the folder, and the worlds in it) and asks
+    # first; scripts say --yes instead.
+    def delete_instance(options, positional)
+      instance = find_instance(instance_arg(positional))
+      own = own_folder(instance)
+      @err.puts(*deletion_summary(instance, own))
+      unless options[:yes]
+        unless @console.interactive?
+          raise UsageError.new(@text[:delete_needs_yes], command: @command, hint: @text[:delete_anyway, command: "mp instances delete #{instance[:id]} --yes"])
+        end
 
-    def prepare_mods(args)
-      options = { loader: "fabric" }
-      OptionParser.new do |o|
-        o.on("--loader LOADER", Loaders::IDS) { |l| options[:loader] = l }
-        o.on("--loader-version VERSION") { |v| options[:version] = v }
-        o.on("--on-conflict ANSWER", CONFLICTS.keys) { |c| options[:conflict] = CONFLICTS.fetch(c) }
-      end.parse!(args)
-      id = args.shift or return usage_error("instances prepare-mods needs an instance")
+        answer = picker.choose(@text[:delete_ask, name: instance[:name]], [@text[:delete_keep], @text[:delete_yes]])
+        unless answer == 1
+          @err.puts(@text[:kept])
+          return 1
+        end
+      end
+      deleted = @api.call("instances.delete", { "id" => instance[:id] })
+      say(@text[own ? :deleted_with_folder : :deleted, name: deleted[:name]])
+    end
 
+    def find_instance(id)
       list = @api.call("instances.list")[:instances]
-      instance = list.find { |i| i[:id] == id } || list.find { |i| i[:name] == id } or
-        raise InvalidRequestError, "there is no instance #{id.inspect}"
+      list.find { |i| i[:id] == id } || list.find { |i| i[:name] == id } or
+        raise InvalidRequestError, @text[:no_instance, id: id]
+    end
+
+    # The instance's own game folder, which goes with it, if there is one.
+    def own_folder(instance)
+      dir = Paths::Layout.new(root: @api.call("paths")[:data_dir]).instance_game_dir(instance[:id])
+      File.directory?(dir) ? dir : nil
+    end
+
+    def deletion_summary(instance, own)
+      unless own
+        key = instance[:folder] == "custom" ? :delete_custom : :delete_shared
+        return [@text[key, name: instance[:name], dir: instance[:game_dir]]]
+      end
+
+      saves = File.join(own, "saves")
+      worlds = File.directory?(saves) ? Dir.children(saves).select { |w| File.directory?(File.join(saves, w)) }.sort : []
+      worlds_line = case worlds.size
+                    when 0 then @text[:delete_no_worlds]
+                    when 1 then @text[:delete_one_world, names: worlds.first]
+                    else @text[:delete_worlds, count: worlds.size, names: @text.list(worlds)]
+                    end
+      [@style.yellow(@text[:delete_own, name: instance[:name], dir: own]), worlds_line]
+    end
+
+    def prepare_mods(options, positional)
+      instance = find_instance(instance_arg(positional))
       resolutions = {}
       unless instance[:loader] || instance[:folder] != "shared"
         plan = @api.call("instances.folder_plan", { "id" => instance[:id], "folder" => "own" })
         conflicts = plan[:worlds].select { |w| w[:conflict] }.map { |w| w[:name] }
-        if conflicts.any? && options[:conflict].nil?
-          @err.puts("#{instance[:name]}'s own folder already has worlds called #{conflicts.join(', ')}.",
-                    "Say what to do with them: --on-conflict keep-both, replace (the old one is kept " \
-                    "in minepractice-backups) or skip.")
-          return 1
-        end
-        resolutions = conflicts.to_h { |name| [name, options[:conflict]] }
+        answer = options[:on_conflict] && Commands::CONFLICTS.fetch(options[:on_conflict])
+        answer ||= ask_conflict(instance, conflicts) if conflicts.any?
+        resolutions = conflicts.to_h { |name| [name, answer] }
       end
 
-      params = { "id" => instance[:id], "loader" => options[:loader], "resolutions" => resolutions,
+      params = { "id" => instance[:id], "loader" => options.fetch(:loader, "fabric"), "resolutions" => resolutions,
                  "operation" => "cli-#{Process.pid}" }
-      params["loader_version"] = options[:version] if options[:version]
-      reporter = Reporter.new(@out, @err)
+      params["loader_version"] = options[:loader_version] if options[:loader_version]
+      reporter = Reporter.new(@out, @err, @console, @text)
       result = with_cancel_on_interrupt(params["operation"]) { @api.call("instances.prepare_mods", params, reporter) }
       reporter.done
       updated = result[:instance]
-      result[:backups].each { |b| @err.puts("Replaced #{b[:world]}; the old one is in #{b[:path]}") }
-      result[:renamed].each { |from, to| @err.puts("Copied #{from} as #{to}") }
-      say("#{updated[:name]} has #{updated[:loader]['name']} and plays in #{updated[:game_dir]}. " \
-          "Put mods in its mods folder.")
+      result[:backups].each { |b| @err.puts(@text[:replaced_world, world: b[:world], path: b[:path]]) }
+      result[:renamed].each { |from, to| @err.puts(@text[:copied_as, from: from, to: to]) }
+      say(@text[:prepared, name: updated[:name], loader: updated[:loader]["name"], dir: updated[:game_dir]])
+    end
+
+    def ask_conflict(instance, conflicts)
+      worlds = @text.list(conflicts)
+      unless @console.interactive?
+        @err.puts(@text[:conflict_needs_answer, name: instance[:name], worlds: worlds])
+        raise Cancelled
+      end
+
+      answers = %w[keep_both replace skip]
+      rows = [@text[:conflict_keep_both], @text[:conflict_replace], @text[:conflict_skip]]
+      index = picker.choose(@text[:choose_conflict, name: instance[:name], worlds: worlds], rows)
+      index ? answers[index] : raise(Cancelled)
+    end
+
+    def remove_loader(_options, positional)
+      id = instance_arg(positional)
+      updated = @api.call("instances.update", { "id" => id, "loader" => nil })
+      say(@text[:removed_loader, name: updated[:name], dir: updated[:game_dir]])
     end
 
     # Ctrl+C cancels the operation instead of ending mp in the middle of it.
@@ -227,89 +479,78 @@ module MinePractice
       trap("INT", previous || "DEFAULT")
     end
 
-    def create_instance(args)
-      options = {}
-      OptionParser.new { |o| o.on("--name NAME") { |n| options["name"] = n } }.parse!(args)
-      version = args.shift or return usage_error("instances create needs a version, e.g. `mp instances create 1.21.4`")
-      created = @api.call("instances.create", options.merge("version" => version))
-      say("Created #{created[:name]} (id #{created[:id]}, Minecraft #{created[:version]})")
-    end
+    def loaders(options, positional)
+      version = positional.first or
+        raise UsageError.new(@text[:needs_version, command: "loaders", example: example], command: @command)
+      data = @api.call("loaders.list", { "minecraft" => version })
+      return print_json(data) if options[:json]
 
-    def accounts(args)
-      case args.first
-      when "add" then add_account(args.drop(1))
-      when "use"
-        id = args[1] or return usage_error("accounts use needs an account, or \"offline\"")
-        id = find_account(id) unless id == "offline"
-        @api.call("accounts.select", { "id" => id })
-        say(id == "offline" ? "Playing offline" : "Playing as #{account_name(id)}")
-      when "remove"
-        id = find_account(args[1] || (return usage_error("accounts remove needs an account")))
-        name = account_name(id)
-        @api.call("accounts.remove", { "id" => id })
-        say("Signed out and removed #{name}")
-      else list_accounts(args)
-      end
-    end
+      @err.puts(@err_style.yellow(@text[:cached_loaders])) if data[:cached]
+      data[:loaders].each do |l|
+        next @out.puts("#{l[:name]}: #{l[:reason]}") unless l[:available]
 
-    def list_accounts(args)
-      json = false
-      OptionParser.new { |o| o.on("--json") { json = true } }.parse!(args)
-      data = @api.call("accounts.list")
-      return print_json(data) if json
-      return say("No accounts: playing offline. Add one with `mp accounts add --user NAME`.") if data[:accounts].empty?
-
-      @out.puts(format("%s %-18s %-16s %s", data[:selected].nil? ? "*" : " ", "offline", "", "(a name of your choice)"))
-      data[:accounts].each do |a|
-        @out.puts(format("%s %-18s %-16s %s", a[:selected] ? "*" : " ", a[:id], a[:name], a[:server_name]))
+        newest = l[:versions].first(5).map { |b| b[:stable] ? b[:version] : "#{b[:version]} (#{@text[:beta]})" }
+        @out.puts(@text[:loader_line, name: l[:name], latest: l[:latest], count: l[:versions].size,
+                                      newest: newest.join(", ")])
       end
       0
     end
 
-    def add_account(args)
-      options = { browser: false }
-      OptionParser.new do |o|
-        o.on("--user NAME") { |n| options[:user] = n }
-        o.on("--profile PLAYER") { |p| options[:profile] = p }
-        o.on("--browser") { options[:browser] = true }
-      end.parse!(args)
-      server = args.shift || "littleskin"
+    def list_accounts(options, _positional)
+      data = @api.call("accounts.list")
+      return print_json(data) if options[:json]
+      return say(@style.commands(@text[:no_accounts])) if data[:accounts].empty?
+
+      account_rows(data).each { |row| @out.puts(row.start_with?("*") ? "#{@style.green('*')}#{row[1..]}" : row) }
+      0
+    end
+
+    def add_account(options, positional)
+      server = positional.first || "littleskin"
       return add_account_in_browser(server) if options[:browser]
-      return usage_error("accounts add needs --user NAME (or --browser)") unless options[:user]
+      raise UsageError.new(@text[:needs_user], command: @command) unless options[:user]
 
       password = read_password
       params = { "server" => server, "username" => options[:user], "password" => password }
       result = @api.call("accounts.login", params)
       if (profiles = result[:profiles])
         wanted = options[:profile] && profiles.find { |p| [p["id"], p["name"]].include?(options[:profile]) }
-        unless wanted
-          @err.puts("#{options[:user]} has several players. Choose one with --profile:", *profiles.map { |p| "  #{p['name']}" })
-          return 1
-        end
+        wanted ||= choose_profile(options[:user], profiles)
         result = @api.call("accounts.login", params.merge("profile" => wanted["id"]))
       end
-      say("Signed in as #{result[:account][:name]} on #{result[:account][:server_name]}; it plays from now on")
+      say(@text[:signed_in, name: result[:account][:name], server: result[:account][:server_name]])
+    end
+
+    def choose_profile(user, profiles)
+      unless @console.interactive?
+        @err.puts(@text[:several_players, user: user], *profiles.map { |p| "  #{p['name']}" })
+        raise Cancelled
+      end
+
+      index = picker.choose(@text[:choose_player, user: user], profiles.map { |p| p["name"] })
+      index ? profiles[index] : raise(Cancelled)
     end
 
     def add_account_in_browser(server)
       shower = Object.new
       err = @err
+      text = @text
       shower.define_singleton_method(:progress) { |**| nil }
       shower.define_singleton_method(:event) do |name, **data|
         next unless name == "device_code"
 
-        err.puts("Open #{data[:verification_uri_complete] || data[:verification_uri]}",
-                 "and enter the code #{data[:user_code]}. Waiting...")
+        err.puts(text[:open_and_enter, uri: data[:verification_uri_complete] || data[:verification_uri],
+                                       code: data[:user_code]])
       end
       account = @api.call("accounts.login_browser", { "server" => server }, shower)[:account]
-      say("Signed in as #{account[:name]} on #{account[:server_name]}; it plays from now on")
+      say(@text[:signed_in, name: account[:name], server: account[:server_name]])
     end
 
     # Reads a password without showing it, if the input is a terminal.
     def read_password
-      if @input.respond_to?(:tty?) && @input.tty?
+      if Console.tty?(@input)
         require "io/console"
-        @err.print("Password: ")
+        @err.print(@text[:password])
         password = @input.noecho(&:gets)
         @err.puts
       else
@@ -318,10 +559,24 @@ module MinePractice
       password.to_s.chomp
     end
 
+    def use_account(_options, positional)
+      id = account_arg(positional)
+      id = find_account(id) unless id == "offline"
+      @api.call("accounts.select", { "id" => id })
+      say(id == "offline" ? @text[:playing_offline] : @text[:playing_as, name: account_name(id)])
+    end
+
+    def remove_account(_options, positional)
+      id = find_account(account_arg(positional))
+      name = account_name(id)
+      @api.call("accounts.remove", { "id" => id })
+      say(@text[:signed_out, name: name])
+    end
+
     def find_account(id_or_name)
       list = @api.call("accounts.list")[:accounts]
       account = list.find { |a| a[:id] == id_or_name } || list.find { |a| a[:name] == id_or_name }
-      account ? account[:id] : raise(InvalidRequestError, "there is no account #{id_or_name.inspect}")
+      account ? account[:id] : raise(InvalidRequestError, @text[:no_account, id: id_or_name])
     end
 
     def account_name(id)
@@ -329,32 +584,28 @@ module MinePractice
       "#{account[:name]} (#{account[:server_name]})"
     end
 
-    def settings(args)
-      if args.first == "set"
-        key, value = args[1], args[2]
-        return usage_error("settings set needs a KEY and a VALUE") unless key && value
-
-        value = Integer(value, exception: false) || value if key == "memory_mb"
-        @api.call("settings.set", { key => value })
-        return say("#{key} = #{value}")
-      end
-
-      json = false
-      OptionParser.new { |o| o.on("--json") { json = true } }.parse!(args)
+    def show_settings(options, _positional)
       data = @api.call("settings.get")
-      return print_json(data) if json
+      return print_json(data) if options[:json]
 
       data.each { |key, value| @out.puts("#{key}: #{value}") }
       0
     end
 
-    def servers(args)
-      json = false
-      OptionParser.new { |o| o.on("--json") { json = true } }.parse!(args)
-      id = args.shift or return usage_error("servers needs an instance, e.g. `mp servers 1.21.4`")
+    def set_setting(_options, positional)
+      key, value = positional
+      raise UsageError.new(@text[:needs_key_value], command: @command) unless key && value
+
+      value = Integer(value, exception: false) || value if key == "memory_mb"
+      @api.call("settings.set", { key => value })
+      say(@text[:set, key: key, value: value])
+    end
+
+    def servers(options, positional)
+      id = instance_arg(positional)
       data = @api.call("servers.list", { "instance" => id })
-      return print_json(data) if json
-      return say("No servers in #{data[:file]} yet: add some in the game's Multiplayer screen.") if data[:servers].empty?
+      return print_json(data) if options[:json]
+      return say(@text[:no_servers, file: data[:file]]) if data[:servers].empty?
 
       # Pinged all at once: each one can take seconds if the server is down.
       rows = data[:servers].map { |s| Thread.new { [s, ping_line(s["address"])] } }.map(&:value)
@@ -362,13 +613,11 @@ module MinePractice
       0
     end
 
-    def ping(args)
-      json = false
-      OptionParser.new { |o| o.on("--json") { json = true } }.parse!(args)
-      address = args.shift or return usage_error("ping needs a server address, e.g. `mp ping mc.example.com`")
-      return print_json(@api.call("server.ping", { "address" => address })) if json
-
+    def ping(options, positional)
+      address = positional.first or raise UsageError.new(@text[:needs_address], command: @command)
       status = @api.call("server.ping", { "address" => address })
+      return print_json(status) if options[:json]
+
       @out.puts("#{status['host']}:#{status['port']}", status_line(status), *status["motd"].to_s.lines.map(&:chomp))
       0
     end
@@ -376,28 +625,72 @@ module MinePractice
     def ping_line(address)
       status_line(@api.call("server.ping", { "address" => address }))
     rescue Error => e
-      "unreachable: #{e.message}"
+      @text[:unreachable, message: e.message]
     end
 
     def status_line(status)
       players = status["players"] || {}
-      "#{players['online']}/#{players['max']} players, #{status['version']}, #{status['latency_ms']} ms"
+      @text[:status_line, online: players["online"], max: players["max"], version: status["version"],
+                          latency: status["latency_ms"]]
     end
 
-    def paths(args)
-      json = false
-      OptionParser.new { |o| o.on("--json") { json = true } }.parse!(args)
+    def paths(options, _positional)
       data = @api.call("paths")
-      return print_json(data) if json
+      return print_json(data) if options[:json]
 
       data.each { |name, path| @out.puts("#{name}: #{path}") }
       0
     end
 
-    def serve
+    def completions(_options, positional)
+      shell = positional.first
+      script = shell && Completion.new(@api).script(shell)
+      unless script
+        hint = shell && Suggest.closest(shell, Commands::SHELLS)
+        raise UsageError.new(@text[:needs_shell, shells: Commands::SHELLS.join(", ")], command: @command,
+                                                                                         hint: hint && @text[:did_you_mean, suggestion: "mp completions #{hint}"])
+      end
+      @out.print(script)
+      0
+    end
+
+    # The candidates for tab completion, one per line. Never fails loudly: a
+    # shell shows nothing rather than an error in the middle of the line.
+    def complete(_options, words)
+      Completion.new(@api).candidates(words).each { |c| @out.puts(c) }
+      0
+    rescue StandardError
+      0
+    end
+
+    def refresh_shim(_options, _positional)
+      path_setup.refresh_shim
+      0
+    end
+
+    def serve(_options, _positional)
       Server.new(api: @api, input: @input, output: @out, log: @err).run
       0
     end
+
+    def version(_options, _positional) = say(VERSION)
+
+    # --- After the command -------------------------------------------------
+
+    def offer_path_setup(command)
+      return if QUIET.include?(command) || !@console.interactive?
+
+      path_setup.offer
+    rescue StandardError => e
+      @err.puts("mp: #{e.message}") # the command itself worked; never fail it for this
+    end
+
+    def path_setup
+      layout = Paths::Layout.new(root: @api.call("paths")[:data_dir])
+      PathSetup.new(env: @env, layout: layout, text: @text, err: @err, picker: picker, windows_path: @windows_path)
+    end
+
+    # --- Output ---------------------------------------------------------------
 
     def print_json(data)
       say(JSON.pretty_generate(data))
@@ -408,8 +701,17 @@ module MinePractice
       0
     end
 
-    def usage_error(message)
-      @err.puts("mp: #{message}", "", USAGE)
+    # The fault, what to do about it, and the usage that applies, in a few
+    # lines; the whole help is a `mp help` away.
+    def usage_error(error)
+      style = @err_style || Style.new(false)
+      @text ||= Text.new(:en)
+      @err.puts("#{style.paint('mp:', :red, :bold)} #{error.message}")
+      @err.puts(style.commands(error.hint)) if error.hint
+      if (command = error.command)
+        usage = Help.new(@text, Style.new(false)).usage(command)
+        @err.puts(style.commands(@text[:see_command_help, usage: usage, command: command.full_name]))
+      end
       2
     end
 
@@ -418,21 +720,21 @@ module MinePractice
     class Reporter
       MB = 1024.0 * 1024
 
-      def initialize(out, err)
+      def initialize(out, err, console = nil, text = Text.new(:en))
         @out = out
         @err = err
+        @console = console
+        @text = text
         @status_shown = false
+        @width = 0
+        @started = {}
       end
 
       def progress(stage:, **data)
-        text = if stage == "downloading"
-                 format("Downloading: %d/%d files, %.1f/%.1f MB", data[:files_done], data[:files_total],
-                        data[:bytes_done] / MB, data[:bytes_total] / MB)
-               elsif stage == "copying"
-                 format("Copying worlds: %d/%d files, %.1f/%.1f MB", data[:files_done], data[:files_total],
-                        data[:bytes_done] / MB, data[:bytes_total] / MB)
-               else
-                 "#{stage.capitalize}..."
+        text = case stage
+               when "downloading" then @text[:downloading, files: files(data), size: size(stage, data)]
+               when "copying" then @text[:copying, files: files(data), size: size(stage, data)]
+               else @text[:stage, stage: stage.capitalize.tr("_", " ")]
                end
         status(text)
       end
@@ -442,7 +744,7 @@ module MinePractice
         when "progress" then progress(**data)
         when "started"
           done
-          @err.puts("Started Minecraft (pid #{data[:pid]})")
+          @err.puts(@text[:started, pid: data[:pid]])
         when "log"
           done
           @out.puts(format_log(data))
@@ -453,17 +755,39 @@ module MinePractice
       def done
         @err.puts if @status_shown
         @status_shown = false
+        @width = 0
       end
 
       private
 
+      def files(data) = "#{data[:files_done]}/#{data[:files_total]}"
+
+      # "12.3/80.1 MB, 4.5 MB/s": the speed once there has been a moment to
+      # measure it.
+      def size(stage, data)
+        now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        first_time, first_bytes = (@started[stage] ||= [now, data[:bytes_done]])
+        text = format("%.1f/%.1f MB", data[:bytes_done] / MB, data[:bytes_total] / MB)
+        elapsed = now - first_time
+        elapsed >= 1 ? format("%s, %.1f MB/s", text, (data[:bytes_done] - first_bytes) / MB / elapsed) : text
+      end
+
+      # On a terminal, one line that is rewritten; where escape sequences
+      # don't work, the carriage return alone, with spaces over the rest of
+      # the old text. Piped, one plain line each.
       def status(text)
-        if @err.respond_to?(:tty?) && @err.tty?
-          @err.print("\r\e[K#{text}")
-          @status_shown = true
-        else
+        unless Console.tty?(@err)
           @err.puts(text)
+          return
         end
+
+        if @console.nil? || @console.ansi?
+          @err.print("\r\e[K#{text}")
+        else
+          @err.print("\r#{text}#{' ' * [@width - text.length, 0].max}")
+          @width = [@width, text.length].max
+        end
+        @status_shown = true
       end
 
       def format_log(entry)

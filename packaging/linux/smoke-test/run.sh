@@ -25,6 +25,11 @@ LD_LIBRARY_PATH="$app/usr/lib" SSL_CERT_FILE="$ca" \
   "$app/usr/lib/minepractice/backend/ruby/bin/ruby" "$app/usr/lib/minepractice/backend/bin/mp" \
   instances create 1.8.9 --name "Smoke test" || fail "could not create the 1.8.9 instance"
 
+# The command line runs from the AppImage itself, as players use it.
+cli_version=$(/app/MinePractice.AppImage --appimage-extract-and-run mp version 2>&1) ||
+  fail "\`MinePractice.AppImage mp version\` failed: $cli_version"
+echo "mp from the AppImage: $cli_version"
+
 # mp-helper runs on this system and the backend can use it (Server status).
 features=$(echo '{"id":1,"method":"features.list"}' | LD_LIBRARY_PATH="$app/usr/lib" \
   "$app/usr/lib/minepractice/backend/ruby/bin/ruby" "$app/usr/lib/minepractice/backend/bin/mp" serve)

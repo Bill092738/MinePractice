@@ -297,7 +297,7 @@ class HelperCliTest < Minitest::Test
     api = MinePractice::Api.new(http: FakeHttp.new({ MinePractice::VersionManifest::URL => fixture_json("version_manifest_v2.json") }),
                                 env: { "MINEPRACTICE_HOME" => temp_data_dir }, helper: FakeHelper.helper(mode))
     api.call("instances.create", { "version" => "1.21.4" })
-    status = MinePractice::CLI.new(api: api, out: out, err: err).run(argv)
+    status = MinePractice::CLI.new(api: api, out: out, err: err, input: StringIO.new, env: {}).run(argv)
     [status, out.string, err.string]
   end
 

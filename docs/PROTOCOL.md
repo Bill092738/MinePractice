@@ -4,20 +4,44 @@ The UI starts the backend as a child process (`mp serve`) and talks to it over
 stdin/stdout. Every message is one line of UTF-8 JSON. The backend writes
 diagnostics to stderr, never to stdout. It exits when its stdin is closed.
 
-Protocol version: **2**. It is reported in the `ready` event and changes only
-when a change would break the other side. Version 2 (launcher 0.2) added
-instances and settings; `game.launch` now takes an instance instead of a
-version. Launcher 0.2.3 added `features.list`, `servers.list` and
-`server.ping`, and the error codes they use; a UI that doesn't know them
-isn't affected. Launcher 0.4 added skin-server accounts (the `accounts.*`
-methods, `browser.open`, the `device_code` event, the `account` parameter of
-`game.launch` and three error codes), all of them compatible additions.
-Launcher 0.5 added mod loaders: `loaders.list`, `instances.prepare_mods`,
-copying worlds between game folders (`instances.folder_plan`,
-`instances.change_folder`, `operations.cancel`), `instances.open_folder`,
-the instance fields `loader` and `played_with_mods`, the progress stages
-`loader` and `copying`, and four error codes. Those are compatible additions
-too.
+Protocol version: **2.1**. The version has two parts:
+
+- `protocol`, the major part, an integer, changes only when a change would
+  break the other side. Version 2 (launcher 0.2) added instances and
+  settings; `game.launch` now takes an instance instead of a version.
+- `protocol_minor` counts compatible additions within a major version, and
+  goes back to 0 when the major part changes. It was added in 2.1 (launcher
+  0.5.3), together with the handshake fields of `hello`; a backend that
+  doesn't report it speaks 2.0.
+
+Version 2.0 is version 2 with the additions that were written down per
+release before minor numbers existed: launcher 0.2.3 added `features.list`,
+`servers.list` and `server.ping`, and the error codes they use. Launcher
+0.4 added skin-server accounts (the `accounts.*` methods, `browser.open`,
+the `device_code` event, the `account` parameter of `game.launch` and three
+error codes). Launcher 0.5 added mod loaders: `loaders.list`,
+`instances.prepare_mods`, copying worlds between game folders
+(`instances.folder_plan`, `instances.change_folder`, `operations.cancel`),
+`instances.open_folder`, the instance fields `loader` and
+`played_with_mods`, the progress stages `loader` and `copying`, and four
+error codes.
+
+**Reading tolerantly.** Both sides ignore what they don't know: unknown
+fields in any object, unknown events, and unknown values of a field with a
+fixed set of values (a `progress` stage, an instance's `folder`), which are
+passed on as plain strings. This is what makes additions compatible; a
+reader that refuses an unknown field breaks the first time one is added.
+
+**Frontends released on their own**, such as the Python package in
+[`python/`](../python/README.md), call `hello` first, with the version they
+speak, and compare it with the backend's answer: a major version between
+`protocol_oldest` and `protocol` means go; outside that range, the side
+whose version is older needs updating, and the frontend says so in those
+words. Before calling a method, a frontend checks it is in `hello`'s
+`methods`, so a new frontend on an old launcher can say "this launcher is
+too old for `instances.prepare_mods`" instead of failing with
+`unknown_method`. (The UI ships with the backend, always of the same
+version, and doesn't need this.)
 
 ## Messages
 
@@ -46,7 +70,7 @@ couldn't be read at all.
 request and arrives before its result. Without one, it is about the backend.
 
 ```json
-{"event": "ready", "data": {"version": "0.2.0", "protocol": 2}}
+{"event": "ready", "data": {"version": "0.5.3", "protocol": 2, "protocol_minor": 1}}
 {"id": 1, "event": "progress", "data": {"stage": "fetching_manifest"}}
 ```
 
@@ -58,7 +82,7 @@ and sends events the whole time it runs.
 
 | Event | `id` | `data` |
 |---|---|---|
-| `ready` | none | `version`, `protocol`. Always the first message. |
+| `ready` | none | `version`, `protocol`, `protocol_minor` (since 2.1). Always the first message. |
 | `progress` | request | Varies by method. Always has `stage`. |
 | `started` | request | `game.launch`: the game is running. `pid`, `log_file`. |
 | `log` | request | `game.launch`: one log entry. `message`, and for the game's own log lines also `level`, `logger`, `thread` and `time` (ISO 8601, UTC). |
@@ -96,7 +120,21 @@ be started or has exited.
 
 ### `hello`
 
-Returns `{"name": "minepractice", "version": "0.2.0", "protocol": 2}`.
+The handshake. Params (optional): `protocol` and `protocol_minor`, whole
+numbers: the version the caller speaks. Today's backend speaks one version,
+so it only checks that they are numbers; a later one may answer in the
+shapes of the version given.
+
+Returns the backend's version, the protocol versions it serves (since 2.1:
+`protocol_minor`, and `protocol_oldest`, the oldest major version it still
+serves) and, since 2.1, `methods`: every method this backend has. Which of
+them work on this computer (mp-helper present or not) is `features.list`'s
+answer, a different question.
+
+```json
+{"name": "minepractice", "version": "0.5.3", "protocol": 2, "protocol_minor": 1, "protocol_oldest": 2,
+ "methods": ["hello", "paths", "versions.list", "..."]}
+```
 
 ### `paths`
 
@@ -567,3 +605,41 @@ Params: `url`, an `http` or `https` address. Opens it in the player's
 browser (`xdg-open` on Linux, with the system's libraries rather than the
 AppImage's). Returns `{}`. Fails with `unsupported` if no browser can be
 started.
+
+## The command line
+
+Advanced options can set up `mp` for players who never open a terminal,
+the same way `mp` offers to the first time it runs in one
+([CLI.md](CLI.md#the-first-time)). Only the packages have an
+`mp` to set up: the AppImage (a small `mp` script in `~/.local/bin` that
+starts it) and the MSI (its `bin` folder). In a source checkout there is
+nothing to set up.
+
+### `cli.path_status`
+
+Since 2.1. Returns whether typing `mp` in a new terminal works:
+
+```json
+{"available": true, "dir": "/home/steve/.local/bin", "shim": "/home/steve/.local/bin/mp",
+ "ready": false, "blocked": false}
+```
+
+`available` is false, and the other fields are left out, when there's
+nothing to set up. `dir` is the folder that must be on `PATH`; `shim` is the
+AppImage's `mp` script, null for the MSI. `ready` is true once `mp` would
+work in a new terminal: the script (if any) starts this AppImage, and `dir`
+is on `PATH` or in the shell's startup file (on Windows, in the user's
+`Path`). `blocked` is true when `~/.local/bin/mp` belongs to another program;
+MinePractice never replaces it.
+
+### `cli.path_setup`
+
+Since 2.1. Sets `mp` up, as "Add it for me" does in the terminal: writes
+the AppImage's script and puts `dir` on `PATH` in the shell's startup file
+(`.bashrc`, `.zshrc`, fish's `config.fish`), or in the user's `Path` in the
+Windows registry. Returns the status, plus `added_to`, the file changed
+(`HKCU\Environment` on Windows), when something was added, or `manual`, a
+line for the player to add to their shell's startup file when MinePractice
+doesn't know their shell. Afterwards the terminal doesn't offer it again.
+Fails with `unsupported` when `available` is false, and with
+`internal_error` when `blocked` or when a file can't be written.

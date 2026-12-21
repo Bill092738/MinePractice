@@ -65,6 +65,8 @@ module MinePractice
       # An instance's own game folder, when it doesn't share game_dir.
       def instance_game_dir(id) = File.join(instance_dir(id), "game")
       def settings_file = File.join(root, "settings.json")
+      # What the command line remembers between runs (the PATH question's answer).
+      def cli_file = File.join(root, "cli.json")
       # Skin-server accounts, with their tokens.
       def accounts_file = File.join(root, "accounts.json")
       # Each account's skin, and the picture of its face made from it.

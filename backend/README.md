@@ -25,7 +25,14 @@ bin/mp accounts                      # skin-server accounts; * marks the one tha
 bin/mp accounts use offline          # play offline again
 bin/mp paths                         # where the launcher keeps its data
 bin/mp serve                         # protocol mode (what the UI uses)
+bin/mp help launch                   # any command's options and examples (or: bin/mp launch --help)
+bin/mp completions bash              # a tab completion script (bash, zsh, fish, powershell)
 ```
+
+In a terminal, commands that need an instance or an account let you choose
+it from a list when you leave it out, and `instances delete` asks first
+(`--yes` in scripts). [../docs/CLI.md](../docs/CLI.md) shows the command line
+the way players use it; [../docs/CLI-UX.md](../docs/CLI-UX.md) is its design.
 
 Try the protocol by hand:
 
@@ -64,7 +71,15 @@ bin/mp                        command-line entry point
 lib/minepractice/
   api.rb                      the operations the backend offers (CLI and server both use it)
   server.rb                   JSON-lines server for the UI
-  cli.rb                      the `mp` command
+  cli.rb                      the `mp` command: dispatch, and what each command does
+  cli/commands.rb             every command, option and example, once: the parser, help, suggestions and completions read it
+  cli/help.rb                 help pages made from the table
+  cli/text.rb                 the command line's words, in English and Chinese, and which language to speak
+  cli/suggest.rb              "did you mean": string distance against the table
+  cli/console.rb              what the terminal can do (colors, escape sequences), and the colors
+  cli/picker.rb               arrow-key lists, and the keys as Unix and Windows terminals send them
+  cli/completion.rb           tab completion: the shell scripts, and `mp __complete` behind them
+  cli/path_setup.rb           the first run's offer to put mp on PATH (shell config, Windows registry, AppImage shim)
   installer.rb                makes a version ready to launch (ties the pieces below together)
   instances.rb                instances: name, version, game folder, optional Java, mod loader
   loaders.rb                  Fabric's and Quilt's meta servers: loader versions and their version files
@@ -97,4 +112,7 @@ test/                         minitest suite
 ```
 
 To add an operation, write a method in `api.rb`, add it to `METHODS`,
-document it in `docs/PROTOCOL.md` and add tests.
+document it in `docs/PROTOCOL.md` and add tests. To add a command, describe
+it in `cli/commands.rb` (its words in both languages), give it a handler in
+`CLI::HANDLERS`, and test it in `cli_ux_test.rb` or next to its feature's
+tests; the help and the completions follow by themselves.

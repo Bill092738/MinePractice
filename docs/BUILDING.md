@@ -49,8 +49,9 @@ Then build as in [Build and run](#build-and-run).
 
 ### Ubuntu
 
-Use Ubuntu **22.04**: Ubuntu 24.04 no longer has GTK# 2. This is the setup
-CI and the AppImage build use. Debian is untested.
+Ubuntu **22.04** is the setup CI and the AppImage build use. Ubuntu 24.04
+and newer no longer have GTK# 2: see [below](#ubuntu-2404-and-newer). Debian
+is untested.
 
 ```sh
 sudo apt-get install --no-install-recommends dotnet-sdk-8.0 mono-devel libgtk2.0-cil-dev
@@ -70,6 +71,31 @@ ruby-build) or [mise](https://mise.jdx.dev). Then
 `gem install --user-install bundler minitest rake`.
 
 Install LDC as described in [LDC without a package](#ldc-without-a-package).
+
+#### Ubuntu 24.04 and newer
+
+Tested on Ubuntu 26.04. Its .NET, Mono (with the 4.8 reference assemblies),
+GTK 2 and Ruby (3.3, which runs the backend and its tests) work; only GTK# 2
+is missing. Take Ubuntu 22.04's, with Docker, and put it where Mono and the
+build look for it:
+
+```sh
+sudo apt-get install --no-install-recommends dotnet-sdk-10.0 mono-devel libgtk2.0-0t64 ruby
+mkdir -p /tmp/gtk-sharp && cd /tmp/gtk-sharp
+docker run --rm -v "$PWD:/out" ubuntu:22.04 sh -c \
+  'apt-get update -qq && cd /out && apt-get download libglib2.0-cil libgtk2.0-cil && chown "$(stat -c %u:%g /out)" *.deb'
+for deb in *.deb; do dpkg-deb -x "$deb" root; done
+sudo cp -a root/usr/lib/cli/. /usr/lib/cli/
+for dll in /usr/lib/cli/*-2.0/*.dll; do sudo gacutil -i "$dll"; done
+sudo mkdir -p /usr/lib/mono/gtk-sharp-2.0
+sudo ln -sf /usr/lib/cli/*-sharp-2.0/*.dll /usr/lib/mono/gtk-sharp-2.0/
+```
+
+GTK#'s assemblies are plain .NET code, and its small glue libraries only
+need GTK 2, so 22.04's run on newer releases. apt doesn't know about them:
+to remove them, `sudo gacutil -u` each assembly (`atk-sharp`, `gdk-sharp`,
+`glib-sharp`, `gtk-dotnet`, `gtk-sharp`, `pango-sharp`) and delete
+`/usr/lib/cli/*-2.0/` and `/usr/lib/mono/gtk-sharp-2.0/`.
 
 ### Fedora
 
@@ -197,6 +223,11 @@ mono TestApplication.exe        # from this folder: it loads images by relative 
 | `MINEPRACTICE_RUBY` | `ruby` | Ruby interpreter used for backend scripts |
 | `MINEPRACTICE_BUNDLED_JAVA` | `backend/java` (the MSI); the AppImage sets it | A Java home (with a `release` file) to use as the bundled Java. From the source tree there is none, and every Java is downloaded from Mojang |
 | `MINEPRACTICE_HELPER` | found automatically | mp-helper to use. Otherwise the backend looks in `backend/helper/` (the packages), then `helpers/d/bin/` (the source tree) |
+| `MINEPRACTICE_CLI_DIR` | the MSI's `mp.cmd` sets it | The folder `mp` is in, which `mp` offers to put on PATH on its first run in a terminal. Unset in a source checkout, so nothing is offered there |
+| `MINEPRACTICE_APPIMAGE_MP` | AppRun sets it for `MinePractice.AppImage mp` | Tells `mp` it runs from the AppImage (`APPIMAGE`), so it offers a `~/.local/bin/mp` that starts it |
+| `NO_COLOR` | unset | Set to anything: `mp` prints no colors ([no-color.org](https://no-color.org)); so does `--no-color` |
+| `LANG`, `LC_ALL`, `LC_MESSAGES` | the system's | `mp` speaks Chinese for `zh*` locales; without one, the language chosen in the window; `--lang` overrides both |
+| `MINEPRACTICE_MP` | `mp` on PATH | The Python package: the `mp` command to start |
 
 Without `MINEPRACTICE_BACKEND`, the UI looks for a packaged `backend/mp(.exe)`
 next to itself, then for `backend/bin/mp` in any folder above it.

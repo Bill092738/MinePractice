@@ -18,20 +18,22 @@ go into which release.
 So the minor number tracks the milestones in the [roadmap](ROADMAP.md), and
 patch releases can still bring something new.
 
-The version lives in three places, which must agree; `packaging/version.sh`
+The version lives in these places, which must agree; `packaging/version.sh`
 checks it and every build script calls it:
 
 - `backend/lib/minepractice/version.rb` (`VERSION`)
 - `src/MinePractice/MinePractice.csproj` (`<Version>`)
 - `helpers/d/source/minepractice/version_.d` (`VERSION`); the backend only
   uses a helper of its own version
+- `python/pyproject.toml` (`version`) and `python/src/minepractice/__init__.py`
+  (`__version__`), the Python package
 
 ## Checklist
 
 1. **Changelog.** Move the entries under "Unreleased" in
    [CHANGELOG.md](../CHANGELOG.md) to a new section for the version and date.
    Write them for players, not developers.
-2. **Version.** Bump both places above.
+2. **Version.** Bump all the places above.
 3. **Tests.** `cd helpers/d && dub test && dub build`, then
    `cd backend && MINEPRACTICE_REQUIRE_HELPER=1 bundle exec rake test` pass, and clean builds
    of the app have no warnings for either backend:
@@ -64,6 +66,14 @@ MSI on a Windows runner, and publishes the release only if everything passes.
 After publishing, it starts `pages.yml`, which rebuilds the
 [landing page](../site/README.md) with the new version's download links.
 Steps 1 to 5 by hand are still the way to catch problems before tagging.
+
+The tag also runs `.github/workflows/pypi.yml`, which tests the Python
+package, builds it and publishes it to
+[PyPI](https://pypi.org/project/minepractice/) as `minepractice`. It needs
+no token: PyPI trusts that workflow file ("trusted publishing", set up on
+PyPI for owner Bill092738, repository MinePractice, workflow `pypi.yml`,
+environment `pypi`), so don't rename it. PyPI takes each version only once,
+ever: a bad upload needs the next version.
 9. **Start the next round.** Add an empty "Unreleased" section to the
    changelog again.
 
