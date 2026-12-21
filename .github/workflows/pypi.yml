@@ -1,0 +1,68 @@
+# The minepractice package for Python (python/) on PyPI: tag <version> (no v
+# prefix, e.g. 0.5.3) -> test, build the wheel and the sdist, publish.
+#
+# No token: PyPI trusts this workflow by its file name through OpenID Connect
+# ("trusted publishing"). On PyPI, the project's publisher is owner
+# Bill092738, repository MinePractice, workflow pypi.yml, environment pypi.
+# Renaming this file breaks publishing until the publisher there is changed.
+#
+# A version number can be published to PyPI only once, ever: a failed or
+# wrong upload needs the next version.
+name: PyPI
+
+on:
+  push:
+    tags: ["[0-9]*.[0-9]*.[0-9]*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check tag matches the version in the tree
+        run: |
+          version=$(packaging/version.sh)
+          if [ "$version" != "$GITHUB_REF_NAME" ]; then
+            echo "tag $GITHUB_REF_NAME != tree version $version" >&2
+            exit 1
+          fi
+
+      # Against a fake backend and the real one in this tree (the runner's
+      # Ruby is enough for it). The package has no dependencies.
+      - name: Tests
+        run: python3 -m unittest discover -s python/tests -v
+
+      # In a virtual environment: the runner's Python is managed by the
+      # system, which refuses pip installs into it.
+      - name: Build
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet build twine
+          "$RUNNER_TEMP/venv/bin/python" -m build python --outdir dist
+          "$RUNNER_TEMP/venv/bin/twine" check --strict dist/*
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: python-dist
+          path: dist/
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    # The environment PyPI's publisher names. Protection rules on it (in the
+    # repository's settings) can require an approval before each upload.
+    environment:
+      name: pypi
+      url: https://pypi.org/project/minepractice/
+    permissions:
+      id-token: write # proves to PyPI that this is this workflow
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: python-dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
