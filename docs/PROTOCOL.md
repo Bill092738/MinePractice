@@ -4,7 +4,7 @@ The UI starts the backend as a child process (`mp serve`) and talks to it over
 stdin/stdout. Every message is one line of UTF-8 JSON. The backend writes
 diagnostics to stderr, never to stdout. It exits when its stdin is closed.
 
-Protocol version: **2.1**. The version has two parts:
+Protocol version: **2.2**. The version has two parts:
 
 - `protocol`, the major part, an integer, changes only when a change would
   break the other side. Version 2 (launcher 0.2) added instances and
@@ -24,7 +24,11 @@ error codes). Launcher 0.5 added mod loaders: `loaders.list`,
 (`instances.folder_plan`, `instances.change_folder`, `operations.cancel`),
 `instances.open_folder`, the instance fields `loader` and
 `played_with_mods`, the progress stages `loader` and `copying`, and four
-error codes.
+error codes. Version 2.2 adds shader loaders: `shaders.list`,
+`instances.prepare_shaders`, the instance field `shader`, `shaderpacks` in
+`instances.open_folder`, `"shader": null` in `instances.update`, the
+progress stage `shader`, and the error codes `no_shader_build` and
+`incompatible_loader`.
 
 **Reading tolerantly.** Both sides ignore what they don't know: unknown
 fields in any object, unknown events, and unknown values of a field with a
@@ -108,6 +112,8 @@ and sends events the whole time it runs.
 | `account_expired` | A saved sign-in no longer works; the player has to sign in again. |
 | `cancelled` | A sign-in waiting for the browser was cancelled (`accounts.cancel_login`), or an operation was (`operations.cancel`). |
 | `no_loader_build` | The mod loader has no build for this Minecraft version (yet), or no such loader version. |
+| `no_shader_build` | The shader loader has no build for this Minecraft version (yet), or no such shader version. |
+| `incompatible_loader` | The shader loader cannot be combined with the instance's current mod loader (for example OptiFine with Fabric or Quilt). |
 | `folder_conflict` | The worlds to copy changed since `instances.folder_plan`, or a world whose name is taken has no answer in `resolutions`. Plan again and ask the player. |
 | `disk_full` | The disk ran out of space while copying worlds. Nothing was changed. |
 | `copy_failed` | Copying worlds failed for another reason (a file couldn't be read or written). Nothing was changed. |
@@ -180,6 +186,7 @@ Progress, in this order:
 | --- | --- |
 | `version` | Fetching the version file |
 | `loader` | Only with a mod loader (`game.launch` of a prepared instance, `instances.prepare_mods`): its version file, fetched the first time and then kept |
+| `shader` | Only with a shader loader (`instances.prepare_shaders`, `game.launch` of an OptiFine instance): downloading Iris + Sodium jars or building the OptiFine profile |
 | `java` | Checking the Java runtime |
 | `assets` | Fetching the asset index |
 | `downloading` | Downloading; also `files_done`, `files_total`, `bytes_done`, `bytes_total`. Sent a few times a second. |
@@ -231,6 +238,7 @@ Returns `{"instances": [...]}`, most recently played first. Each instance:
 | `has_own_folder` | boolean | Whether `instances/<id>/game` exists, so deleting the instance deletes worlds |
 | `running` | boolean | Whether its game is running |
 | `loader` | object or null | Its mod loader, once prepared for mods (`instances.prepare_mods`): `{"type": "fabric", "version": "0.20.1", "name": "Fabric 0.20.1"}`. `name` is for showing |
+| `shader` | object or null | Its shader loader, once prepared for shaders (`instances.prepare_shaders`): `{"type": "iris", "version": "1.8.8+1.21.4-fabric", "name": "Iris 1.8.8+1.21.4-fabric", "files": [...]}` or `{"type": "optifine", "version": "HD_U_J2", "name": "OptiFine HD_U_J2"}`. `files` lists only the jars managed by MinePractice |
 | `played_with_mods` | boolean | Set the first time it plays with a loader, and never cleared: its worlds may need mods from then on |
 | `created_at`, `last_played_at` | string or null | ISO 8601, UTC |
 
@@ -243,16 +251,20 @@ downloaded until the instance is played. Returns the new instance.
 ### `instances.update`
 
 Params: `id`, plus any of `name`, `version`, `folder`, `custom_folder`,
-`java_path`, `loader`. An empty string or `null` clears `custom_folder` or
-`java_path`. Paths must be full paths, `java_path` must exist, and `"custom"`
-needs a `custom_folder`. Changing the folder here moves no files (to copy the
-worlds, use `instances.change_folder`). Returns the instance.
+`java_path`, `loader`, `shader`. An empty string or `null` clears
+`custom_folder` or `java_path`. Paths must be full paths, `java_path` must
+exist, and `"custom"` needs a `custom_folder`. Changing the folder here moves
+no files (to copy the worlds, use `instances.change_folder`). Returns the
+instance.
 
-`loader` can only be `null`: that removes the mod loader. The instance keeps
-its folder; nothing is moved. A loader is added with
-`instances.prepare_mods`. While the instance has a loader, `folder:
-"shared"` and a different `version` are refused (`invalid_request`): mods
-live in the game folder and are made for one Minecraft version.
+`loader` and `shader` can only be `null`: that removes the mod loader or
+shader loader. Removing a mod loader when `shader` is Iris also clears
+`shader` and deletes the managed Iris/Sodium jars from `mods/`. Removing Iris
+deletes only the jars recorded in `shader.files`, leaving user mods and shader
+packs untouched. The instance keeps its folder; nothing is moved. Loaders are
+added with `instances.prepare_mods` and `instances.prepare_shaders`. While the
+instance has a loader or shader, `folder: "shared"` and a different `version`
+are refused (`invalid_request`).
 
 ### `instances.delete`
 
@@ -402,12 +414,57 @@ in a later version, and `instances.update` changes to one without copying.
 Progress: `copying`. Returns `{"instance", "backups", "renamed"}`, like
 `instances.prepare_mods`.
 
+### `shaders.list`
+
+Params: `minecraft` (a Minecraft version); `loader` (optional: `"fabric"` or
+`"quilt"`). Lists Iris (from Modrinth API v2) and OptiFine (from BMCLAPI) and
+their versions for that Minecraft version:
+
+```json
+{"minecraft": "1.21.4",
+ "shaders": [{"type": "iris", "name": "Iris", "available": true, "reason": null,
+              "reason_code": null, "latest": "1.8.8+1.21.4-fabric",
+              "versions": [{"version": "1.8.8+1.21.4-fabric", "stable": true}]}],
+ "all": [{"type": "iris", "name": "Iris", "version": "1.8.8+1.21.4-fabric", "stable": true, "rank": 1}],
+ "cached": false}
+```
+
+When `loader` is set, OptiFine reports `available: false` and
+`reason_code: "incompatible_loader"`. Lists are cached in
+`versions/shaders-<type>.json` so they still work offline.
+
+### `instances.prepare_shaders`
+
+Params:
+
+| Name | Type | Notes |
+| --- | --- | --- |
+| `id` | string | Instance id |
+| `shader` | string | `"iris"` or `"optifine"` |
+| `shader_version` | string | Optional: the shader loader's `latest` for the instance's version |
+| `resolutions` | object | Optional: as for `instances.prepare_mods` |
+| `operation` | string | Optional: a name for `operations.cancel` |
+
+For **Iris**: resolves Iris and companion Sodium jars from Modrinth (verifying
+SHA-1), installs Fabric if the instance has no mod loader yet, downloads the
+jars into a staging directory, copies worlds from the shared folder into `own`
+if needed, moves the jars into `mods/`, creates `shaderpacks/`, and saves
+`loader` and `shader`.
+
+For **OptiFine**: refused with `incompatible_loader` when a mod loader is
+already installed. Downloads the OptiFine installer jar via BMCLAPI, extracts
+bundled `launchwrapper-of` (or uses `net.minecraft:launchwrapper:1.12`), runs
+`optifine.Patcher` when present to generate the patched library jar, creates
+`shaderpacks/`, copies worlds if moving off `shared`, and saves `shader`.
+
+Returns `{"instance", "backups", "renamed"}`, like `instances.prepare_mods`.
+
 ### `instances.open_folder`
 
-Params: `id`, `folder`: `"game"` (the instance's game folder), `"mods"` or
-`"backups"` (`minepractice-backups`), both inside it. Makes the folder if
-needed and opens it in the file manager (`xdg-open`, `explorer.exe`). The
-backend picks the path, so nothing else can be opened. Returns `{"path":
+Params: `id`, `folder`: `"game"` (the instance's game folder), `"mods"`,
+`"shaderpacks"` or `"backups"` (`minepractice-backups`), inside it. Makes the
+folder if needed and opens it in the file manager (`xdg-open`, `explorer.exe`).
+The backend picks the path, so nothing else can be opened. Returns `{"path":
 "..."}`. Fails with `unsupported` if no file manager can be started.
 
 ### `operations.cancel`
