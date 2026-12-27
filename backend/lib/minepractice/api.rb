@@ -23,6 +23,7 @@ require_relative "offline_account"
 require_relative "paths"
 require_relative "platform"
 require_relative "settings"
+require_relative "shaders"
 require_relative "version"
 require_relative "version_manifest"
 require_relative "world_copy"
@@ -53,9 +54,11 @@ module MinePractice
       "instances.folder_plan" => :instances_folder_plan,
       "instances.change_folder" => :instances_change_folder,
       "instances.prepare_mods" => :instances_prepare_mods,
+      "instances.prepare_shaders" => :instances_prepare_shaders,
       "instances.open_folder" => :instances_open_folder,
       "operations.cancel" => :operations_cancel,
       "loaders.list" => :loaders_list,
+      "shaders.list" => :shaders_list,
       "game.launch" => :game_launch,
       "features.list" => :features_list,
       "servers.list" => :servers_list,
@@ -87,14 +90,15 @@ module MinePractice
     TOKEN_MARGIN_SECONDS = 300
 
     # The folders instances.open_folder opens, inside the instance's game folder.
-    OPEN_FOLDERS = { "game" => nil, "mods" => "mods", "backups" => WorldCopy::BACKUPS }.freeze
+    OPEN_FOLDERS = { "game" => nil, "mods" => "mods", "shaderpacks" => "shaderpacks", "backups" => WorldCopy::BACKUPS }.freeze
 
     # +sleeper+ waits between polls of a browser sign-in; +opener+ opens a
     # web page, +folder_opener+ a folder. +windows_path+ stands in for the
     # per-user PATH in the Windows registry (tests).
     def initialize(http: Http.new, env: ENV, platform: Platform.current, downloader: Downloader.new,
                    game_runner: GameProcess, helper: nil, bundled_java: :locate,
-                   sleeper: ->(seconds) { sleep(seconds) }, opener: nil, folder_opener: nil, windows_path: nil)
+                   sleeper: ->(seconds) { sleep(seconds) }, opener: nil, folder_opener: nil, windows_path: nil,
+                   shader_patcher: nil)
       @http = http
       @env = env
       @platform = platform
@@ -106,6 +110,7 @@ module MinePractice
       @opener = opener || ->(url) { Browser.open(url, platform: platform, env: env) }
       @folder_opener = folder_opener || ->(path) { Browser.open_folder(path, platform: platform, env: env) }
       @windows_path = windows_path
+      @shader_patcher = shader_patcher
       @lock = Mutex.new
       @account_lock = Mutex.new
       @running = Set.new
@@ -184,12 +189,18 @@ module MinePractice
       @lock.synchronize { instance_data(instances.create(name: params.fetch("name", version), version: version)) }
     end
 
-    # params: "id", plus any of "name", "version", "folder", "custom_folder", "java_path"
+    # params: "id", plus any of "name", "version", "folder", "custom_folder",
+    # "java_path", "loader" (only null) and "shader" (only null).
     def instances_update(params, _context)
       id = string_param(params, "id")
       @lock.synchronize do
-        refuse_busy(instances.find(id))
-        instance_data(instances.update(id, params.except("id")))
+        before = instances.find(id)
+        refuse_busy(before)
+        updated = instances.update(id, params.except("id"))
+        if before.shader&.dig("type") == "iris" && updated.shader.nil?
+          remove_shader_jars(before, before.shader["files"])
+        end
+        instance_data(updated)
       end
     end
 
@@ -222,7 +233,7 @@ module MinePractice
         account ||= playing_account(skin_account, context)
         game_dir = instance.game_dir(layout)
         installed = install(instance.version, context, game_dir: game_dir, java_path: instance.java_path,
-                                                       loader: instance.loader)
+                                                       loader: instance.loader, shader: instance.shader)
         command = LaunchCommand.new(installed: installed, account: account, game_dir: game_dir, memory_mb: memory,
                                     extra_jvm_args: config.jvm_argument_list, platform: @platform)
         log_path = layout.game_log(instance.id)
@@ -249,6 +260,20 @@ module MinePractice
         l.merge(versions: l[:versions].map { |b| { version: b.version, stable: b.stable } })
       end
       { minecraft: minecraft, loaders: loaders, all: data[:all], cached: data[:cached] }
+    end
+
+    # params: "minecraft", a Minecraft version; "loader" (optional, e.g.
+    # "fabric" or "quilt"). The shader loaders and their versions for it.
+    def shaders_list(params, context)
+      minecraft = string_param(params, "minecraft")
+      loader = params["loader"]
+      Loaders.type(loader) unless loader.nil?
+      context.progress(stage: "fetching_shaders")
+      data = Shaders.new(http: http, layout: layout, patcher: @shader_patcher).list(minecraft, loader: loader)
+      shaders = data[:shaders].map do |s|
+        s.merge(versions: s[:versions].map { |b| { version: b.version, stable: b.stable } })
+      end
+      { minecraft: minecraft, shaders: shaders, all: data[:all], cached: data[:cached] }
     end
 
     # params: "id", "folder" ("shared", "own" or "custom"), "custom_folder"
@@ -306,6 +331,28 @@ module MinePractice
         result = copy_worlds(instance, folder_plan(instance, folder, nil), params, context, cancelled) if folder != instance.folder
         updated = @lock.synchronize { instances.set_loader(instance.id, loader, folder: folder) }
         { instance: instance_data(updated), backups: result[:backups], renamed: result[:renamed] }
+      end
+    end
+
+    # params: "id", "shader" ("iris" or "optifine"), "shader_version"
+    # (optional: the latest), "resolutions" and "operation" (as for
+    # instances.change_folder). Installs Iris (+ Sodium, adding Fabric if the
+    # instance has no mod loader yet) or OptiFine (vanilla only). Copies the
+    # worlds into the instance's own folder if it used the shared one.
+    def instances_prepare_shaders(params, context)
+      type = string_param(params, "shader")
+      Shaders.type(type)
+      wanted = params["shader_version"]
+      unless wanted.nil? || (wanted.is_a?(String) && !wanted.empty?)
+        raise InvalidRequestError, "\"shader_version\" must be a shader version"
+      end
+
+      operation(params, "id", " is being prepared for shaders") do |instance, cancelled|
+        if type == "iris"
+          prepare_iris(instance, wanted, params, context, cancelled)
+        else
+          prepare_optifine(instance, wanted, params, context, cancelled)
+        end
       end
     end
 
@@ -582,7 +629,8 @@ module MinePractice
 
     def install(version_id, context, **options)
       Installer.new(layout: layout, http: http, platform: @platform,
-                    downloader: @downloader.with_source(settings.download_source), bundled_java: @bundled_java)
+                    downloader: @downloader.with_source(settings.download_source), bundled_java: @bundled_java,
+                    shader_patcher: @shader_patcher)
                .install(version_id, **options, progress: ->(**data) { context.progress(**data) })
     end
 
@@ -842,10 +890,89 @@ module MinePractice
       raise InvalidRequestError, "\"folder\" must be one of #{Instances::FOLDERS.join(', ')}"
     end
 
+    def prepare_iris(instance, wanted, params, context, cancelled)
+      shaders_client = Shaders.new(http: http, layout: layout, patcher: @shader_patcher)
+      loader_type = instance.loader ? instance.loader["type"] : Shaders::DEFAULT_IRIS_LOADER
+      iris_plan = shaders_client.iris_downloads(instance.version, loader_type, wanted)
+      loader = instance.loader || { "type" => loader_type,
+                                    "version" => Loaders.new(http: http, layout: layout).latest(loader_type, instance.version) }
+      folder = instance.folder == "shared" ? "own" : instance.folder
+      target_game_dir = instance.with(folder: folder).game_dir(layout)
+
+      install(instance.version, context, loader: loader, game_dir: target_game_dir, java_path: instance.java_path)
+      raise CancelledError, "Preparing #{instance.name} for shaders was cancelled. Nothing was changed." if cancelled.call
+
+      staging = File.join(layout.versions, "shader-tmp-#{SecureRandom.hex(6)}")
+      begin
+        FileUtils.mkdir_p(staging)
+        context.progress(stage: "shader")
+        downloads = iris_plan[:files].map do |f|
+          Download.new(url: f[:url], path: File.join(staging, f[:filename]), sha1: f[:sha1], size: f[:size])
+        end
+        @downloader.with_source(settings.download_source).fetch_all(downloads, progress: lambda { |p|
+          context.progress(stage: "downloading", files_done: p.files_done, files_total: p.files_total,
+                           bytes_done: p.bytes_done, bytes_total: p.bytes_total)
+        })
+        raise CancelledError, "Preparing #{instance.name} for shaders was cancelled. Nothing was changed." if cancelled.call
+
+        result = { backups: [], renamed: {} }
+        result = copy_worlds(instance, folder_plan(instance, folder, nil), params, context, cancelled) if folder != instance.folder
+
+        mods_dir = File.join(target_game_dir, "mods")
+        FileUtils.mkdir_p(mods_dir)
+        new_files = iris_plan[:files].map { |f| f[:filename] }
+        new_files.each { |name| FileUtils.mv(File.join(staging, name), File.join(mods_dir, name)) }
+        if instance.shader&.dig("type") == "iris"
+          stale = Array(instance.shader["files"]) - new_files
+          remove_shader_jars(instance.with(folder: folder), stale)
+        end
+        FileUtils.mkdir_p(File.join(target_game_dir, "shaderpacks"))
+
+        shader = { "type" => "iris", "version" => iris_plan[:version], "files" => new_files }
+        updated = @lock.synchronize { instances.set_shader(instance.id, shader, folder: folder, loader: loader) }
+        { instance: instance_data(updated), backups: result[:backups], renamed: result[:renamed] }
+      ensure
+        FileUtils.rm_rf(staging)
+      end
+    end
+
+    def prepare_optifine(instance, wanted, params, context, cancelled)
+      if instance.loader
+        raise InvalidRequestError.new("OptiFine doesn't work with #{Loaders.name(instance.loader['type'])}. " \
+                                      "Use Iris instead, or remove the mod loader first.", code: "incompatible_loader")
+      end
+
+      version = wanted || Shaders.new(http: http, layout: layout, patcher: @shader_patcher).latest("optifine", instance.version)
+      shader = { "type" => "optifine", "version" => version }
+      folder = instance.folder == "shared" ? "own" : instance.folder
+      target_game_dir = instance.with(folder: folder).game_dir(layout)
+
+      install(instance.version, context, shader: shader, game_dir: target_game_dir, java_path: instance.java_path)
+      raise CancelledError, "Preparing #{instance.name} for shaders was cancelled. Nothing was changed." if cancelled.call
+
+      result = { backups: [], renamed: {} }
+      result = copy_worlds(instance, folder_plan(instance, folder, nil), params, context, cancelled) if folder != instance.folder
+      FileUtils.mkdir_p(File.join(target_game_dir, "shaderpacks"))
+
+      updated = @lock.synchronize { instances.set_shader(instance.id, shader, folder: folder) }
+      { instance: instance_data(updated), backups: result[:backups], renamed: result[:renamed] }
+    end
+
+    def remove_shader_jars(instance, files)
+      mods_dir = File.join(instance.game_dir(layout), "mods")
+      Array(files).each do |name|
+        next unless Shaders.safe_filename?(name)
+
+        path = File.join(mods_dir, name)
+        FileUtils.rm_f(path)
+      end
+    end
+
     def instance_data(instance)
       dirs = layout
       loader = instance.loader&.merge("name" => "#{Loaders.name(instance.loader['type'])} #{instance.loader['version']}")
-      instance.to_h.merge(game_dir: instance.game_dir(dirs), loader: loader,
+      shader = instance.shader&.merge("name" => "#{Shaders.name(instance.shader['type'])} #{instance.shader['version']}")
+      instance.to_h.merge(game_dir: instance.game_dir(dirs), loader: loader, shader: shader,
                           installed: File.file?(dirs.installed_marker(instance.launch_version_id(dirs))),
                           has_own_folder: File.directory?(dirs.instance_game_dir(instance.id)),
                           running: @running.include?(instance.id))

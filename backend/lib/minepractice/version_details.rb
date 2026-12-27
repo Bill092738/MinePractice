@@ -33,19 +33,26 @@ module MinePractice
     # in any version, is left out: the loader's copy wins). Everything else
     # (client jar, assets, Java, logging) is the parent's; "jar" names the
     # parent, whose client jar is used.
-    def self.merge(parent, child)
-      unless parent.modern_arguments?
+    def self.merge(parent, child, allow_legacy: false)
+      if !parent.modern_arguments? && !allow_legacy
         raise BadResponseError, "#{child.id} builds on #{parent.id}, whose version file is too old to add a mod loader to"
       end
 
       child_libraries = child.data.fetch("libraries", [])
       taken = child_libraries.map { |lib| library_key(lib) }.compact.to_h { |key| [key, true] }
       libraries = child_libraries + parent.data.fetch("libraries", []).reject { |lib| taken[library_key(lib)] }
-      arguments = %w[game jvm].to_h do |kind|
-        [kind, Array(parent.data.dig("arguments", kind)) + Array(child.data.dig("arguments", kind))]
+      merged = parent.data.merge("id" => child.id, "inheritsFrom" => parent.id, "jar" => parent.jar_id,
+                                 "mainClass" => child.main_class, "libraries" => libraries)
+      if parent.modern_arguments?
+        arguments = %w[game jvm].to_h do |kind|
+          [kind, Array(parent.data.dig("arguments", kind)) + Array(child.data.dig("arguments", kind))]
+        end
+        merged["arguments"] = arguments
+      else
+        extra = Array(child.game_arguments).select { |a| a.is_a?(String) }
+        merged["minecraftArguments"] = [parent.legacy_arguments, *extra].compact.join(" ")
       end
-      new(parent.data.merge("id" => child.id, "inheritsFrom" => parent.id, "jar" => parent.jar_id,
-                            "mainClass" => child.main_class, "arguments" => arguments, "libraries" => libraries))
+      new(merged)
     end
 
     # "group:artifact[:classifier]" of a library entry, the part that names
@@ -153,6 +160,8 @@ module MinePractice
       if download
         FileRef.new(path: download["path"] || Maven.path(maven_name), url: download.fetch("url"),
                     sha1: download["sha1"], size: download["size"])
+      elsif lib["local"] == true
+        FileRef.new(path: Maven.path(maven_name), url: nil, sha1: nil, size: nil)
       else
         path = Maven.path(maven_name)
         own = maven_name == lib["name"]
