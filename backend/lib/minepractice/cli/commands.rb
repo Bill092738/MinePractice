@@ -3,6 +3,7 @@
 require_relative "../download_source"
 require_relative "../loaders"
 require_relative "../settings"
+require_relative "../shaders"
 require_relative "../version_manifest"
 
 module MinePractice
@@ -156,11 +157,53 @@ module MinePractice
                           examples: [["mp instances remove-loader 1.21.4", ["play 1.21.4 without mods again",
                                                                             "再次不带模组地游玩 1.21.4"]]],
                           notes: [INSTANCE_NOTE]),
+                  command(%w[instances prepare-shaders], ["Install a shader loader (Iris unless you say otherwise)",
+                                                          "安装一个光影加载器（除非您另有说明，否则是 Iris）"],
+                          args: ["INSTANCE"], picks: :instance,
+                          options: [
+                            option("--shader", :shader, "SHADER", ["iris or optifine", "iris 或 optifine"],
+                                   values: Shaders::IDS),
+                            option("--shader-version", :shader_version, "VERSION",
+                                   ["This shader loader version instead of the latest (see `mp shaders`)",
+                                    "这个光影加载器版本，而不是最新的（请参见 `mp shaders`）"]),
+                            option("--on-conflict", :on_conflict, "ANSWER",
+                                   ["What to do with worlds of the same name: keep-both, replace or skip",
+                                    "如何处理同名的世界：keep-both、replace 或 skip"],
+                                   values: CONFLICTS.keys),
+                          ],
+                          examples: [
+                            ["mp instances prepare-shaders 1.21.4", ["the latest Iris (with Fabric and Sodium)",
+                                                                     "最新的 Iris（附带 Fabric 和 Sodium）"]],
+                            ["mp instances prepare-shaders 1.21.4 --shader optifine", ["the latest OptiFine",
+                                                                                       "最新的 OptiFine"]],
+                          ],
+                          notes: [["Iris runs on Fabric or Quilt and adds Sodium. OptiFine runs on vanilla only. " \
+                                   "An instance on the shared folder gets a folder of its own, with copies of your worlds.",
+                                   "Iris 在 Fabric 或 Quilt 上运行并添加 Sodium。OptiFine 仅在原版上运行。" \
+                                   "在共用文件夹中游玩的实例会得到一个它自己的文件夹，连同您的世界的副本。"],
+                                  INSTANCE_NOTE]),
+                  command(%w[instances remove-shader], ["Remove the shader loader; the instance keeps its folder",
+                                                        "移除光影加载器；该实例保留它的文件夹"],
+                          args: ["INSTANCE"], picks: :instance,
+                          examples: [["mp instances remove-shader 1.21.4", ["play 1.21.4 without shaders again",
+                                                                             "再次不带光影地游玩 1.21.4"]]],
+                          notes: [INSTANCE_NOTE]),
                 ]),
         command("loaders", ["List the Fabric and Quilt versions for a Minecraft version",
                             "列出适用于一个 Minecraft 版本的 Fabric 和 Quilt 版本"],
                 args: ["VERSION"], options: [JSON_OPTION],
                 examples: [["mp loaders 1.21.4", ["the newest versions of each loader", "每一个加载器的最新版本"]]]),
+        command("shaders", ["List the Iris and OptiFine versions for a Minecraft version",
+                            "列出适用于一个 Minecraft 版本的 Iris 和 OptiFine 版本"],
+                args: ["VERSION"],
+                options: [
+                  option("--loader", :loader, "LOADER", ["Mod loader for Iris (fabric or quilt)",
+                                                         "用于 Iris 的模组加载器（fabric 或 quilt）"],
+                         values: Loaders::IDS),
+                  JSON_OPTION,
+                ],
+                examples: [["mp shaders 1.21.4", ["the newest versions of each shader loader",
+                                                    "每一个光影加载器的最新版本"]]]),
         command("accounts", ["Sign in to LittleSkin or another skin server, and choose who plays",
                              "登录到 LittleSkin 或另一个皮肤服务器，并选择谁来游玩"],
                 subcommands: [

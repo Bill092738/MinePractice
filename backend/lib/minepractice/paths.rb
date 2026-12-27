@@ -40,6 +40,8 @@ module MinePractice
       def loader_version_id(type, minecraft, loader) = "#{minecraft}-#{type}-#{loader}"
       # The loader versions a mod loader has, as last fetched.
       def loader_cache(type) = File.join(versions, "loaders-#{type}.json")
+      # The shader loader versions last fetched (keyed by Minecraft version / loader).
+      def shader_cache(type) = File.join(versions, "shaders-#{type}.json")
       def version_dir(id) = File.join(versions, id)
       def version_json(id) = File.join(version_dir(id), "#{id}.json")
       def client_jar(id) = File.join(version_dir(id), "#{id}.jar")

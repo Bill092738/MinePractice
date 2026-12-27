@@ -29,6 +29,14 @@ namespace MinePractice.Models
                     (string?)loader["version"] ?? string.Empty,
                     (string?)loader["name"] ?? string.Empty);
             }
+            var shader = data["shader"];
+            if (shader != null && shader.Type == JTokenType.Object)
+            {
+                Shader = new ShaderInfo(
+                    (string?)shader["type"] ?? string.Empty,
+                    (string?)shader["version"] ?? string.Empty,
+                    (string?)shader["name"] ?? string.Empty);
+            }
         }
 
         public string Id { get; }
@@ -57,6 +65,9 @@ namespace MinePractice.Models
         /// <summary>Its mod loader, or null if it isn't prepared for mods.</summary>
         public LoaderInfo? Loader { get; }
 
+        /// <summary>Its shader loader, or null if it isn't prepared for shaders.</summary>
+        public ShaderInfo? Shader { get; }
+
         /// <summary>Whether it has ever played with a mod loader (its worlds may need mods).</summary>
         public bool PlayedWithMods { get; }
 
@@ -78,6 +89,24 @@ namespace MinePractice.Models
         public string Version { get; }
 
         /// <summary>For example "Fabric 0.20.1".</summary>
+        public string Name { get; }
+    }
+
+    /// <summary>An instance's shader loader: "iris" or "optifine", its version, and a name to show.</summary>
+    public sealed class ShaderInfo
+    {
+        public ShaderInfo(string type, string version, string name)
+        {
+            Type = type;
+            Version = version;
+            Name = name;
+        }
+
+        public string Type { get; }
+
+        public string Version { get; }
+
+        /// <summary>For example "Iris 1.8.8+1.21.4-fabric".</summary>
         public string Name { get; }
     }
 }

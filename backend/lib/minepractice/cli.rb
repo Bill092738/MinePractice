@@ -189,7 +189,8 @@ module MinePractice
       "launch" => :launch, "install" => :install, "versions" => :versions,
       "instances list" => :list_instances, "instances create" => :create_instance,
       "instances delete" => :delete_instance, "instances prepare-mods" => :prepare_mods,
-      "instances remove-loader" => :remove_loader, "loaders" => :loaders,
+      "instances remove-loader" => :remove_loader, "instances prepare-shaders" => :prepare_shaders,
+      "instances remove-shader" => :remove_shader, "loaders" => :loaders, "shaders" => :shaders,
       "accounts list" => :list_accounts, "accounts add" => :add_account, "accounts use" => :use_account,
       "accounts remove" => :remove_account, "settings show" => :show_settings, "settings set" => :set_setting,
       "servers" => :servers, "ping" => :ping, "paths" => :paths, "completions" => :completions,
@@ -470,6 +471,35 @@ module MinePractice
       say(@text[:removed_loader, name: updated[:name], dir: updated[:game_dir]])
     end
 
+    def prepare_shaders(options, positional)
+      instance = find_instance(instance_arg(positional))
+      resolutions = {}
+      unless instance[:folder] != "shared"
+        plan = @api.call("instances.folder_plan", { "id" => instance[:id], "folder" => "own" })
+        conflicts = plan[:worlds].select { |w| w[:conflict] }.map { |w| w[:name] }
+        answer = options[:on_conflict] && Commands::CONFLICTS.fetch(options[:on_conflict])
+        answer ||= ask_conflict(instance, conflicts) if conflicts.any?
+        resolutions = conflicts.to_h { |name| [name, answer] }
+      end
+
+      params = { "id" => instance[:id], "shader" => options.fetch(:shader, "iris"), "resolutions" => resolutions,
+                 "operation" => "cli-#{Process.pid}" }
+      params["shader_version"] = options[:shader_version] if options[:shader_version]
+      reporter = Reporter.new(@out, @err, @console, @text)
+      result = with_cancel_on_interrupt(params["operation"]) { @api.call("instances.prepare_shaders", params, reporter) }
+      reporter.done
+      updated = result[:instance]
+      result[:backups].each { |b| @err.puts(@text[:replaced_world, world: b[:world], path: b[:path]]) }
+      result[:renamed].each { |from, to| @err.puts(@text[:copied_as, from: from, to: to]) }
+      say(@text[:prepared_shaders, name: updated[:name], shader: updated[:shader]["name"], dir: updated[:game_dir]])
+    end
+
+    def remove_shader(_options, positional)
+      id = instance_arg(positional)
+      updated = @api.call("instances.update", { "id" => id, "shader" => nil })
+      say(@text[:removed_shader, name: updated[:name], dir: updated[:game_dir]])
+    end
+
     # Ctrl+C cancels the operation instead of ending mp in the middle of it.
     def with_cancel_on_interrupt(operation)
       api = @api
@@ -491,6 +521,25 @@ module MinePractice
 
         newest = l[:versions].first(5).map { |b| b[:stable] ? b[:version] : "#{b[:version]} (#{@text[:beta]})" }
         @out.puts(@text[:loader_line, name: l[:name], latest: l[:latest], count: l[:versions].size,
+                                      newest: newest.join(", ")])
+      end
+      0
+    end
+
+    def shaders(options, positional)
+      version = positional.first or
+        raise UsageError.new(@text[:needs_version, command: "shaders", example: example], command: @command)
+      params = { "minecraft" => version }
+      params["loader"] = options[:loader] if options[:loader]
+      data = @api.call("shaders.list", params)
+      return print_json(data) if options[:json]
+
+      @err.puts(@err_style.yellow(@text[:cached_loaders])) if data[:cached]
+      data[:shaders].each do |s|
+        next @out.puts("#{s[:name]}: #{s[:reason]}") unless s[:available]
+
+        newest = s[:versions].first(5).map { |b| b[:stable] ? b[:version] : "#{b[:version]} (#{@text[:beta]})" }
+        @out.puts(@text[:loader_line, name: s[:name], latest: s[:latest], count: s[:versions].size,
                                       newest: newest.join(", ")])
       end
       0

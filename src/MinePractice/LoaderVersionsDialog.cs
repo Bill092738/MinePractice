@@ -23,10 +23,10 @@ namespace MinePractice
         private readonly ListBox _list;
         private readonly TextBlock _status;
 
-        private LoaderVersionsDialog(IReadOnlyList<LoaderBuild> builds)
+        private LoaderVersionsDialog(IReadOnlyList<LoaderBuild> builds, string? title = null, string? hintText = null)
         {
             var s = Strings.Current;
-            Title = s.AllLoaderVersions;
+            Title = title ?? s.AllLoaderVersions;
             FontFamily = s.FontFamily;
 
             _list = new ListBox
@@ -55,7 +55,7 @@ namespace MinePractice
             var cancel = Ui.Button(s.Cancel);
             cancel.Click += (sender, e) => Close();
 
-            var hint = Ui.Hint(s.AllLoaderVersionsHint);
+            var hint = Ui.Hint(hintText ?? s.AllLoaderVersionsHint);
             hint.Width = TextWidth;
             var body = new Grid
             {
@@ -68,7 +68,7 @@ namespace MinePractice
                 },
                 Children = new Controls
                 {
-                    Ui.Heading(s.AllLoaderVersions),
+                    Ui.Heading(title ?? s.AllLoaderVersions),
                     Ui.At(hint, 1),
                     Ui.At(_list, 2),
                     Ui.At(_status, 3),
@@ -77,9 +77,9 @@ namespace MinePractice
             Ui.Dialog(this, TextWidth + Ui.DialogMargin.Left + Ui.DialogMargin.Right, body, Ui.Footer(null, install, cancel), fills: true);
         }
 
-        /// <summary>Shows <paramref name="all"/>, the "all" list of "loaders.list".</summary>
-        public static Task<LoaderBuild?> Run(JToken all) =>
-            new LoaderVersionsDialog(all.Select(LoaderBuild.FromJson).ToList()).ShowDialog<LoaderBuild?>();
+        /// <summary>Shows <paramref name="all"/>, the "all" list of "loaders.list" or "shaders.list".</summary>
+        public static Task<LoaderBuild?> Run(JToken all, string? title = null, string? hint = null) =>
+            new LoaderVersionsDialog(all.Select(LoaderBuild.FromJson).ToList(), title, hint).ShowDialog<LoaderBuild?>();
 
         // Like the version list of a new instance: name, version, number, "beta".
         private static Control Row(LoaderBuild build) => new StackPanel

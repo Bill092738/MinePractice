@@ -7,7 +7,7 @@ module MinePractice
   # bumped when a change breaks the other side, and the minor part, bumped
   # for additions (and back to 0 with the major part).
   PROTOCOL_VERSION = 2
-  PROTOCOL_MINOR = 1
+  PROTOCOL_MINOR = 2
   # The oldest major version this backend still serves.
   PROTOCOL_OLDEST = 2
 end

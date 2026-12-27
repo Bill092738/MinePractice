@@ -9,6 +9,20 @@ milestone; patch versions bring fixes and smaller additions
 
 ## [Unreleased]
 
+### Added
+
+- **Prepare for shaders**, next to Prepare for mods in Advanced options:
+  install **Iris** (with Sodium, adding Fabric automatically when the instance
+  has no mod loader yet) or **OptiFine** (for vanilla instances, downloaded
+  through BMCLAPI without ad redirect pages). Put shader packs in the
+  instance's `shaderpacks` folder (**Open shaderpacks**). Instances on the
+  shared folder move to their own folder with their worlds copied, just like
+  preparing for mods.
+- `mp shaders`, `mp instances prepare-shaders` and `mp instances remove-shader`
+  on the command line.
+- Protocol version 2.2 (`shaders.list`, `instances.prepare_shaders`,
+  `shaderpacks` in `instances.open_folder`).
+
 ## [0.5.3] - 2026-12-18
 
 The command line grows up, and Python can drive the launcher. (0.5.2 was

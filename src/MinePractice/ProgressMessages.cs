@@ -42,6 +42,7 @@ namespace MinePractice
             {
                 "version" => s => s.CheckingVersion,
                 "loader" => s => s.CheckingLoader,
+                "shader" => s => s.CheckingShader,
                 "java" => s => s.CheckingJava,
                 "assets" => s => s.CheckingAssets,
                 "natives" => s => s.PreparingNatives,
