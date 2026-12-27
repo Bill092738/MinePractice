@@ -21,7 +21,7 @@ from ._locate import locate
 
 #: The protocol version this package speaks (docs/PROTOCOL.md).
 PROTOCOL = 2
-PROTOCOL_MINOR = 1
+PROTOCOL_MINOR = 2
 
 Callback = Callable[[Dict[str, Any]], None]
 EventCallback = Callable[[str, Dict[str, Any]], None]

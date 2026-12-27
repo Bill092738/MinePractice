@@ -59,6 +59,7 @@ class MinePractice:
         self.instances = Instances(self)
         self.versions = Versions(self)
         self.loaders = Loaders(self)
+        self.shaders = Shaders(self)
         self.settings = Settings(self)
         self.accounts = Accounts(self)
         self.servers = Servers(self)
@@ -202,6 +203,21 @@ class Instances(_Part):
     def remove_loader(self, id: str) -> Json:
         return self.update(id, loader=None)
 
+    def prepare_shaders(self, id: str, shader: str = "iris", *, shader_version: Optional[str] = None,
+                        resolutions: Optional[Dict[str, str]] = None, operation: Optional[str] = None,
+                        on_progress: Optional[Callback] = None) -> Json:
+        """Installs Iris (+ Sodium, adding Fabric if needed) or OptiFine; an
+        instance on the shared folder gets its own, with copies of the worlds.
+        Ctrl+C cancels cleanly."""
+        operation = operation or _operation_name()
+        params = without_none(id=id, shader=shader, shader_version=shader_version, resolutions=resolutions,
+                              operation=operation)
+        return self._mp.call("instances.prepare_shaders", params, on_event=progress_events(on_progress),
+                             operation=operation)
+
+    def remove_shader(self, id: str) -> Json:
+        return self.update(id, shader=None)
+
     def open_folder(self, id: str, folder: str = "game") -> Json:
         """Opens the game, mods (or another) folder in the file manager."""
         return self._mp.call("instances.open_folder", {"id": id, "folder": folder})
@@ -218,6 +234,12 @@ class Loaders(_Part):
     def list(self, minecraft: str) -> Json:
         """Fabric's and Quilt's versions for a Minecraft version."""
         return self._mp.call("loaders.list", {"minecraft": minecraft})
+
+
+class Shaders(_Part):
+    def list(self, minecraft: str, *, loader: Optional[str] = None) -> Json:
+        """Iris's and OptiFine's versions for a Minecraft version."""
+        return self._mp.call("shaders.list", without_none(minecraft=minecraft, loader=loader))
 
 
 class Settings(_Part):
