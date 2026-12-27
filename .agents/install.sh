@@ -11,9 +11,19 @@ if [ "$(id -u)" -ne 0 ] && command -v sudo >/dev/null 2>&1; then
   SUDO="sudo"
 fi
 
-# Allow ~/.bashrc PATH additions to take effect in non-interactive shells (BASH_ENV).
-touch "$HOME/.bashrc"
-sed -i '/case \$- in/,/esac/d' "$HOME/.bashrc" 2>/dev/null || true
+die() {
+  echo "install.sh: $*" >&2
+  exit 1
+}
+
+# Not installed here: how to get them depends on the release (docs/BUILDING.md).
+missing=()
+for tool in dotnet ruby bundle cc curl xz; do
+  command -v "$tool" >/dev/null 2>&1 || missing+=("$tool")
+done
+[ "${#missing[@]}" -eq 0 ] || die "missing: ${missing[*]}. Install them first; see docs/BUILDING.md."
+ruby -e 'exit((RUBY_VERSION.split(".").map(&:to_i) <=> [3, 2]) >= 0)' ||
+  die "Ruby $(ruby -e 'print RUBY_VERSION') is too old: the backend needs 3.2 or newer. See docs/BUILDING.md."
 
 # 1. Mono + GTK 2 + GTK# 2 (Debian/Ubuntu; Ubuntu 24.04+ extracts GTK# 2 from 22.04).
 if command -v apt-get >/dev/null 2>&1; then
@@ -45,7 +55,11 @@ if command -v apt-get >/dev/null 2>&1; then
     fi
 
     if [ "$need_gtk_sharp" -eq 1 ]; then
-      if [ ! -f /usr/lib/cli/gtk-sharp-2.0/gtk-sharp.dll ]; then
+      # Without the package, redo every step until the links below exist, so an
+      # interrupted run can't leave assemblies out of the GAC.
+      if [ "$(dpkg-query -W -f='${db:Status-Status}' libgtk2.0-cil 2>/dev/null)" != installed ]; then
+        docker info >/dev/null 2>&1 ||
+          die "this release has no GTK# 2; taking Ubuntu 22.04's needs a running Docker that this user can use. See docs/BUILDING.md."
         tmp_gtk="$(mktemp -d)"
         trap 'rm -rf "$tmp_gtk"' EXIT
         if ! docker run --rm -v "$tmp_gtk:/out" docker.io/library/ubuntu:22.04 sh -c \
@@ -56,6 +70,7 @@ if command -v apt-get >/dev/null 2>&1; then
         for deb in "$tmp_gtk"/*.deb; do
           dpkg-deb -x "$deb" "$tmp_gtk/root"
         done
+        $SUDO mkdir -p /usr/lib/cli
         $SUDO cp -a "$tmp_gtk/root/usr/lib/cli/." /usr/lib/cli/
         for dll in /usr/lib/cli/*-2.0/*.dll; do
           $SUDO gacutil -i "$dll" >/dev/null
@@ -74,12 +89,22 @@ ldc_version="$(sed -nE 's/^LDC_VERSION=//p' "$root/packaging/ldc.sh")"
 ldc_dir="$HOME/.local/ldc2-$ldc_version"
 LDC_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/ldc" LDC_DIR="$ldc_dir" \
   bash -c 'source packaging/ldc.sh && ldc_install windows'
-path_line="export PATH=\"\$HOME/.local/ldc2-$ldc_version/bin:\$PATH\""
-grep -qxF "$path_line" "$HOME/.bashrc" || echo "$path_line" >> "$HOME/.bashrc"
+# ~/.bashrc gets one line, through a link that follows the pinned version. It
+# goes first: most .bashrc files stop early in non-interactive shells (BASH_ENV).
+ln -sfn "$ldc_dir" "$HOME/.local/minepractice-ldc"
+path_line='export PATH="$HOME/.local/minepractice-ldc/bin:$PATH"'
+touch "$HOME/.bashrc"
+if ! grep -qxF "$path_line" "$HOME/.bashrc"; then
+  if [ -s "$HOME/.bashrc" ]; then
+    sed -i --follow-symlinks "1i $path_line" "$HOME/.bashrc"
+  else
+    echo "$path_line" > "$HOME/.bashrc"
+  fi
+fi
 export PATH="$ldc_dir/bin:$PATH"
 
-# 3. Build mp-helper so backend RealHelperTest can run.
-(cd "$root/helpers/d" && ([ -x bin/mp-helper ] || dub build -q))
+# 3. Build mp-helper so backend RealHelperTest can run (dub skips it if up to date).
+(cd "$root/helpers/d" && dub build -q)
 
 # 4. Ruby backend test dependencies (kept in gitignored backend/vendor/bundle).
 (
