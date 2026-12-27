@@ -161,6 +161,29 @@ namespace MinePractice
         public abstract string Install { get; }
         public abstract string PickLoaderVersionFirst { get; }
 
+        // Shaders (Advanced options and the shader dialogs)
+        public abstract string PrepareForShaders { get; }
+        public abstract string PrepareForShadersWithLoaderHint { get; }
+        public abstract string SharedNeedsNoModsOrShaders { get; }
+        public abstract string Shaders { get; }
+        public abstract string ShaderInstalled(string shader);
+        public abstract string ShadersHint(string version);
+        public abstract string OpenShaderpacksFolder { get; }
+        public abstract string ChangeShaderVersion { get; }
+        public abstract string UninstallShader { get; }
+        public abstract string UninstallShaderTitle(string shader);
+        public abstract string UninstallShaderMessage(bool iris, string folder);
+        public abstract string UninstallLoaderWithIrisMessage(string folder);
+        public abstract string ChooseShader { get; }
+        public abstract string ChooseShaderHint(string version);
+        public abstract string LoadingShaders { get; }
+        public abstract string CouldNotLoadShaders(string error);
+        public abstract string OptiFineIncompatible(string loader);
+        public abstract string OptiFineBlocksMods { get; }
+        public abstract string CheckingShader { get; }
+        public abstract string AllShaderVersions { get; }
+        public abstract string AllShaderVersionsHint { get; }
+
         // Copying worlds
         public abstract string CopyingWorlds { get; }
         public abstract string CopyingWorldsProgress(string filesDone, string filesTotal, double mbDone, double mbTotal);
@@ -373,7 +396,7 @@ namespace MinePractice
         public override string MpAddLine(string line) => $"MinePractice doesn't know where your shell keeps its PATH. Add this line to your shell's settings, then open a new terminal:\n\n{line}";
 
         public override string PrepareForMods => "Prepare for mods";
-        public override string PrepareForModsHint => "Installs Fabric or Quilt. The instance then plays in a folder of its own, with copies of your worlds.";
+        public override string PrepareForModsHint => "Installs a mod loader (Fabric or Quilt) or a shader loader (Iris or OptiFine). The instance then plays in a folder of its own, with copies of your worlds.";
         public override string SharedNeedsNoMods => "Instances with mods need a folder of their own.";
         public override string Mods => "Mods";
         public override string LoaderInstalled(string loader) => $"Mod loader: {loader}";
@@ -398,6 +421,30 @@ namespace MinePractice
         public override string Beta => "beta";
         public override string Install => "Install";
         public override string PickLoaderVersionFirst => "Pick a version first.";
+
+        public override string PrepareForShaders => "Prepare for shaders";
+        public override string PrepareForShadersWithLoaderHint => "Install Iris and Sodium for this instance.";
+        public override string SharedNeedsNoModsOrShaders => "Instances with mods or shaders need a game folder of their own.";
+        public override string Shaders => "Shaders";
+        public override string ShaderInstalled(string shader) => $"Shader: {shader}";
+        public override string ShadersHint(string version) => $"Put shader packs for Minecraft {version} in the shaderpacks folder.";
+        public override string OpenShaderpacksFolder => "Open shaderpacks";
+        public override string ChangeShaderVersion => "Change shader version";
+        public override string UninstallShader => "Uninstall shaders";
+        public override string UninstallShaderTitle(string shader) => $"Uninstall {shader}?";
+        public override string UninstallShaderMessage(bool iris, string folder) => iris
+            ? $"Removes the Iris and Sodium jars installed by MinePractice. Your shader packs, worlds and other mods stay in {folder}."
+            : $"The instance stops loading OptiFine. Your shader packs, worlds and folder stay in {folder}. Nothing is deleted.";
+        public override string UninstallLoaderWithIrisMessage(string folder) => $"The instance stops loading mods and removes the Iris and Sodium jars installed by MinePractice. Your other mods, shader packs and worlds stay in {folder}.";
+        public override string ChooseShader => "Choose a shader loader";
+        public override string ChooseShaderHint(string version) => $"Click a shader loader to install its latest version for Minecraft {version}. Iris adds Fabric and Sodium if needed.";
+        public override string LoadingShaders => "Getting the shader loaders' versions…";
+        public override string CouldNotLoadShaders(string error) => $"Couldn't get the shader loaders: {error}";
+        public override string OptiFineIncompatible(string loader) => $"Doesn't work with {loader}; use Iris instead";
+        public override string OptiFineBlocksMods => "OptiFine doesn't work with Fabric or Quilt. Uninstall OptiFine first to install a mod loader.";
+        public override string CheckingShader => "Checking the shader loader…";
+        public override string AllShaderVersions => "All versions of the shader loaders";
+        public override string AllShaderVersionsHint => "The shader loaders take turns, newest first. #1 is a loader's newest version, #2 the one before it.";
 
         public override string CopyingWorlds => "Copying your worlds";
         public override string CopyingWorldsProgress(string filesDone, string filesTotal, double mbDone, double mbTotal) =>
@@ -622,7 +669,7 @@ namespace MinePractice
         public override string MpAddLine(string line) => $"MinePractice 不知道您的 shell 在哪里保存它的 PATH。请将这一行添加到您的 shell 的设置中，然后打开一个新的终端：\n\n{line}";
 
         public override string PrepareForMods => "为添加模组作准备";
-        public override string PrepareForModsHint => "安装 Fabric 或 Quilt。这个实例然后在其自己的文件夹中游玩，您的世界会被复制到那里。";
+        public override string PrepareForModsHint => "安装模组加载器（Fabric 或 Quilt）或光影加载器（Iris 或 OptiFine）。该实例将在其自己的文件夹中游玩，您的世界会被复制到那里。";
         public override string SharedNeedsNoMods => "具有模组的实例需要其自己的文件夹。";
         public override string Mods => "模组";
         public override string LoaderInstalled(string loader) => $"模组加载器：{loader}";
@@ -647,6 +694,30 @@ namespace MinePractice
         public override string Beta => "测试版";
         public override string Install => "安装";
         public override string PickLoaderVersionFirst => "请首先挑选一个版本。";
+
+        public override string PrepareForShaders => "为添加光影作准备";
+        public override string PrepareForShadersWithLoaderHint => "为此实例安装 Iris 和 Sodium。";
+        public override string SharedNeedsNoModsOrShaders => "具有模组或光影的实例需要其自己的文件夹。";
+        public override string Shaders => "光影";
+        public override string ShaderInstalled(string shader) => $"光影加载器：{shader}";
+        public override string ShadersHint(string version) => $"请将适用于 Minecraft {version} 的光影包放入光影包文件夹。";
+        public override string OpenShaderpacksFolder => "打开光影包文件夹";
+        public override string ChangeShaderVersion => "更改光影版本";
+        public override string UninstallShader => "卸载光影";
+        public override string UninstallShaderTitle(string shader) => $"卸载 {shader}？";
+        public override string UninstallShaderMessage(bool iris, string folder) => iris
+            ? $"这将移除由 MinePractice 安装的 Iris 和 Sodium 文件。您的光影包、世界和其他模组停留在 {folder} 中。"
+            : $"该实例将停止加载 OptiFine。您的光影包、世界和文件夹停留在 {folder} 中。没有任何东西会被删除。";
+        public override string UninstallLoaderWithIrisMessage(string folder) => $"该实例将停止加载模组，并移除由 MinePractice 安装的 Iris 和 Sodium 文件。您的其他模组、光影包和世界停留在 {folder} 中。";
+        public override string ChooseShader => "选择光影加载器";
+        public override string ChooseShaderHint(string version) => $"单击一个光影加载器以安装其适用于 Minecraft {version} 的最新版本。如有必要，Iris 会自动安装 Fabric 和 Sodium。";
+        public override string LoadingShaders => "正在获取光影加载器的版本…";
+        public override string CouldNotLoadShaders(string error) => $"无法获取光影加载器：{error}";
+        public override string OptiFineIncompatible(string loader) => $"与 {loader} 不兼容；请改用 Iris";
+        public override string OptiFineBlocksMods => "OptiFine 与 Fabric 或 Quilt 不兼容。请先卸载 OptiFine 再安装模组加载器。";
+        public override string CheckingShader => "正在检查光影加载器…";
+        public override string AllShaderVersions => "光影加载器的所有版本";
+        public override string AllShaderVersionsHint => "光影加载器轮流排列，最新的在前。#1 是一个加载器的最新版本，#2 是它之前的那一个。";
 
         public override string CopyingWorlds => "正在复制您的世界";
         public override string CopyingWorldsProgress(string filesDone, string filesTotal, double mbDone, double mbTotal) =>
@@ -764,6 +835,8 @@ namespace MinePractice
                 "account_expired" => "您的登录已经过期。请在“更多功能”中的“账户”里再次登录。",
                 "cancelled" => "它被取消了。",
                 "no_loader_build" => "这个模组加载器尚无适用于该 Minecraft 版本的版本。",
+                "no_shader_build" => "这个光影加载器尚无适用于该 Minecraft 版本的版本。",
+                "incompatible_loader" => "这个光影加载器与当前的模组加载器不兼容。",
                 "folder_conflict" => "要复制的世界已经更改了，或者有一个世界还没有答案。请再试一次。",
                 "disk_full" => "磁盘已满。没有任何东西被更改。",
                 "copy_failed" => "复制您的世界失败了。没有任何东西被更改。",

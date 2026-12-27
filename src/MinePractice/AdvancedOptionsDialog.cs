@@ -65,6 +65,8 @@ namespace MinePractice
             Title = s.AdvancedOptions;
             FontFamily = s.FontFamily;
             var loader = instance?.Loader;
+            var shader = instance?.Shader;
+            var hasExtras = loader != null || shader != null;
 
             _mojang = Radio(s.MojangRecommended, !draft.Bmclapi);
             _bmclapi = Radio(s.BmclapiMirror, draft.Bmclapi);
@@ -113,18 +115,18 @@ namespace MinePractice
             {
                 var folder = draft.Folder ?? instance.Folder;
                 _sharedFolder = Radio(s.FolderShared, folder == "shared");
-                _sharedFolder.IsEnabled = loader == null;
+                _sharedFolder.IsEnabled = !hasExtras;
                 // alpha2 draws a disabled radio button like any other: grey it out.
-                _sharedFolder.Opacity = loader == null ? 1 : 0.45;
+                _sharedFolder.Opacity = !hasExtras ? 1 : 0.45;
                 _ownFolder = Radio(s.FolderOwn, folder == "own");
                 _customFolder = new RadioButton { Content = s.FolderCustom, IsChecked = folder == "custom", VerticalAlignment = VerticalAlignment.Center };
                 _customFolderPath = new TextBox { Text = draft.CustomFolder ?? instance.CustomFolder ?? string.Empty, Margin = new Thickness(8, 0, 0, 0) };
                 _javaPath = new TextBox { Text = draft.JavaPath ?? instance.JavaPath ?? string.Empty };
                 OneOf(_sharedFolder, _ownFolder, _customFolder);
                 columnsPanel.Children.Add(InstanceColumn(instance));
-                if (loader != null)
+                if (hasExtras)
                 {
-                    columnsPanel.Children.Add(ModsColumn(instance, loader));
+                    columnsPanel.Children.Add(ModsColumn(instance, loader, shader));
                 }
             }
             else
@@ -158,7 +160,7 @@ namespace MinePractice
                     columnsPanel,
                 },
             };
-            var width = TwoColumns + (loader != null ? ColumnGap + ModsColumnWidth : 0) + Ui.DialogMargin.Left + Ui.DialogMargin.Right;
+            var width = TwoColumns + (hasExtras ? ColumnGap + ModsColumnWidth : 0) + Ui.DialogMargin.Left + Ui.DialogMargin.Right;
             Ui.Dialog(this, width, body, Ui.Footer(about, _save, cancel), height: Ui.DialogHeight(TwoColumns + Ui.DialogMargin.Left + Ui.DialogMargin.Right));
         }
 
@@ -325,54 +327,96 @@ namespace MinePractice
                 },
             };
 
-            if (instance.Loader != null)
+            if (instance.Loader != null || instance.Shader != null)
             {
-                var why = Hint(s.SharedNeedsNoMods);
+                var why = Hint(s.SharedNeedsNoModsOrShaders);
                 why.Margin = new Thickness(0, 8, 0, 0);
                 panel.Children.Add(why);
             }
             else
             {
-                var prepare = Ui.Button(s.PrepareForMods);
-                prepare.Margin = new Thickness(0, 8, 0, 4);
-                prepare.HorizontalAlignment = HorizontalAlignment.Left;
-                prepare.Click += async (sender, e) => await PrepareForMods();
-                panel.Children.Add(prepare);
+                var prepareMods = Ui.Button(s.PrepareForMods);
+                prepareMods.Click += async (sender, e) => await PrepareForMods();
+                var prepareShaders = Ui.Button(s.PrepareForShaders);
+                prepareShaders.Click += async (sender, e) => await PrepareForShaders();
+                panel.Children.Add(new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Gap = 8,
+                    Margin = new Thickness(0, 8, 0, 4),
+                    Children = new Controls { prepareMods, prepareShaders },
+                });
                 panel.Children.Add(Hint(s.PrepareForModsHint));
             }
 
             return panel;
         }
 
-        // Only prepared instances have it: the loader, the mods folder, uninstalling.
-        private Control ModsColumn(InstanceInfo instance, LoaderInfo loader)
+        // Only prepared instances have it: mods and/or shaders, folders and uninstalling.
+        private Control ModsColumn(InstanceInfo instance, LoaderInfo? loader, ShaderInfo? shader)
         {
             var s = Strings.Current;
-            var open = Ui.Button(s.OpenModsFolder);
-            open.Click += async (sender, e) => await OpenModsFolder();
-            var change = Ui.Button(s.ChangeLoaderVersion);
-            change.Click += async (sender, e) => await PrepareForMods();
-            var uninstall = Ui.Button(s.UninstallLoader);
-            uninstall.Click += async (sender, e) => await UninstallLoader();
-
-            return new StackPanel
+            var column = new StackPanel
             {
                 Width = ModsColumnWidth,
                 Margin = new Thickness(ColumnGap, 0, 0, 0),
-                Children = new Controls
-                {
-                    Section(s.Mods),
-                    Label(s.LoaderInstalled(loader.Name), ModsColumnWidth),
-                    Hint(s.ModsHint(instance.Version), ModsColumnWidth),
-                    new StackPanel
-                    {
-                        Gap = 8,
-                        Margin = new Thickness(0, 12, 0, 0),
-                        HorizontalAlignment = HorizontalAlignment.Left,
-                        Children = new Controls { open, change, uninstall },
-                    },
-                },
             };
+
+            if (loader != null)
+            {
+                var open = Ui.Button(s.OpenModsFolder);
+                open.Click += async (sender, e) => await OpenFolder("mods");
+                var change = Ui.Button(s.ChangeLoaderVersion);
+                change.Click += async (sender, e) => await PrepareForMods();
+                var uninstall = Ui.Button(s.UninstallLoader);
+                uninstall.Click += async (sender, e) => await UninstallLoader();
+                column.Children.Add(Section(s.Mods));
+                column.Children.Add(Label(s.LoaderInstalled(loader.Name), ModsColumnWidth));
+                column.Children.Add(Hint(s.ModsHint(instance.Version), ModsColumnWidth));
+                column.Children.Add(new StackPanel
+                {
+                    Gap = 6,
+                    Margin = new Thickness(0, 8, 0, 0),
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    Children = new Controls { open, change, uninstall },
+                });
+            }
+            else
+            {
+                column.Children.Add(Section(s.Mods));
+                column.Children.Add(Hint(s.OptiFineBlocksMods, ModsColumnWidth));
+            }
+
+            column.Children.Add(Section(s.Shaders));
+            if (shader != null)
+            {
+                var openShaders = Ui.Button(s.OpenShaderpacksFolder);
+                openShaders.Click += async (sender, e) => await OpenFolder("shaderpacks");
+                var changeShader = Ui.Button(s.ChangeShaderVersion);
+                changeShader.Click += async (sender, e) => await PrepareForShaders();
+                var uninstallShader = Ui.Button(s.UninstallShader);
+                uninstallShader.Click += async (sender, e) => await UninstallShader();
+                column.Children.Add(Label(s.ShaderInstalled(shader.Name), ModsColumnWidth));
+                column.Children.Add(Hint(s.ShadersHint(instance.Version), ModsColumnWidth));
+                column.Children.Add(new StackPanel
+                {
+                    Gap = 6,
+                    Margin = new Thickness(0, 8, 0, 0),
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    Children = new Controls { openShaders, changeShader, uninstallShader },
+                });
+            }
+            else
+            {
+                var prepareShaders = Ui.Button(s.PrepareForShaders);
+                prepareShaders.Margin = new Thickness(0, 4, 0, 4);
+                prepareShaders.HorizontalAlignment = HorizontalAlignment.Left;
+                prepareShaders.Click += async (sender, e) => await PrepareForShaders();
+                column.Children.Add(prepareShaders);
+                column.Children.Add(Hint(s.PrepareForShadersWithLoaderHint, ModsColumnWidth));
+            }
+
+            return column;
         }
 
         // Like a Windows message box: there's room for a long message with a path in it.
@@ -390,6 +434,20 @@ namespace MinePractice
             }
 
             var prepared = await LoaderDialog.Run(_backend, _instance, _progress);
+            if (prepared != null)
+            {
+                CloseAndReopen(InstanceInfo.FromJson(prepared));
+            }
+        }
+
+        private async Task PrepareForShaders()
+        {
+            if (_instance == null)
+            {
+                return;
+            }
+
+            var prepared = await ShaderDialog.Run(_backend, _instance, _progress);
             if (prepared != null)
             {
                 CloseAndReopen(InstanceInfo.FromJson(prepared));
@@ -458,11 +516,11 @@ namespace MinePractice
             }
         }
 
-        private async Task OpenModsFolder()
+        private async Task OpenFolder(string folder)
         {
             try
             {
-                await _backend.RequestAsync("instances.open_folder", new { id = _instance!.Id, folder = "mods" });
+                await _backend.RequestAsync("instances.open_folder", new { id = _instance!.Id, folder });
             }
             catch (BackendException e)
             {
@@ -474,8 +532,11 @@ namespace MinePractice
         {
             var s = Strings.Current;
             var instance = _instance!;
+            var message = instance.Shader?.Type == "iris"
+                ? s.UninstallLoaderWithIrisMessage(instance.GameDir)
+                : s.UninstallLoaderMessage(instance.GameDir);
             if (!await ConfirmDialog.Ask(s.UninstallLoaderTitle(instance.Loader!.Name),
-                    s.UninstallLoaderMessage(instance.GameDir), s.UninstallLoader, "danger"))
+                    message, s.UninstallLoader, "danger"))
             {
                 return;
             }
@@ -483,6 +544,27 @@ namespace MinePractice
             try
             {
                 var updated = await _backend.RequestAsync("instances.update", new JObject { ["id"] = instance.Id, ["loader"] = null });
+                CloseAndReopen(InstanceInfo.FromJson(updated));
+            }
+            catch (BackendException e)
+            {
+                await ShowError(s.Describe(e));
+            }
+        }
+
+        private async Task UninstallShader()
+        {
+            var s = Strings.Current;
+            var instance = _instance!;
+            if (!await ConfirmDialog.Ask(s.UninstallShaderTitle(instance.Shader!.Name),
+                    s.UninstallShaderMessage(instance.Shader.Type == "iris", instance.GameDir), s.UninstallShader, "danger"))
+            {
+                return;
+            }
+
+            try
+            {
+                var updated = await _backend.RequestAsync("instances.update", new JObject { ["id"] = instance.Id, ["shader"] = null });
                 CloseAndReopen(InstanceInfo.FromJson(updated));
             }
             catch (BackendException e)
