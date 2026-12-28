@@ -57,6 +57,23 @@ class LaunchCommandTest < Minitest::Test
     assert_equal ";", command("26.4", platform: WINDOWS).classpath[/[;:](?=\/data\/versions)/]
   end
 
+  # Forge and NeoForge keep the client jar off the module path by its name,
+  # which is the vanilla jar's, not the loader version's.
+  def test_client_jar_name_in_jvm_arguments_is_the_vanilla_jar
+    vanilla = fixture_version("26.4")
+    loader = MinePractice::VersionDetails.new(
+      "id" => "26.4-neoforge-1", "inheritsFrom" => "26.4", "mainClass" => "Main", "libraries" => [],
+      "arguments" => { "jvm" => ["-DignoreList=client-extra,${version_name}.jar"], "game" => [] }
+    )
+    details = MinePractice::VersionDetails.merge(vanilla, loader)
+    installed = command("26.4").instance_variable_get(:@installed).with(details: details)
+    argv = MinePractice::LaunchCommand.new(installed: installed, account: MinePractice::OfflineAccount.new("Steve"),
+                                           game_dir: "/game", platform: LINUX).argv
+
+    assert_includes argv, "-DignoreList=client-extra,26.4.jar"
+    assert_equal "26.4-neoforge-1", value_after(argv, "--version")
+  end
+
   def test_legacy_command
     argv = command("1.8.9").argv
 

@@ -133,8 +133,8 @@ module MinePractice
                                                        "安装一个模组加载器（除非您另有说明，否则是 Fabric）"],
                           args: ["INSTANCE"], picks: :instance,
                           options: [
-                            option("--loader", :loader, "LOADER", ["Mod loader name (fabric, neoforge or quilt)",
-                                                                   "模组加载器名称（fabric、neoforge 或 quilt）"],
+                            option("--loader", :loader, "LOADER", ["Mod loader name (fabric, forge, neoforge or quilt)",
+                                                                   "模组加载器名称（fabric、forge、neoforge 或 quilt）"],
                                    values: Loaders::IDS),
                             option("--loader-version", :loader_version, "VERSION",
                                    ["This loader version instead of the latest (see `mp loaders`)",
@@ -198,8 +198,8 @@ module MinePractice
                             "列出适用于一个 Minecraft 版本的 Iris 和 OptiFine 版本"],
                 args: ["VERSION"],
                 options: [
-                  option("--loader", :loader, "LOADER", ["Mod loader for Iris (fabric, neoforge or quilt)",
-                                                         "用于 Iris 的模组加载器（fabric、neoforge 或 quilt）"],
+                  option("--loader", :loader, "LOADER", ["Mod loader for Iris (fabric, forge, neoforge or quilt)",
+                                                         "用于 Iris 的模组加载器（fabric、forge、neoforge 或 quilt）"],
                          values: Loaders::IDS),
                   JSON_OPTION,
                 ],
