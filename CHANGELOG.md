@@ -9,6 +9,11 @@ milestone; patch versions bring fixes and smaller additions
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-28
+
+Mod loaders complete (M4): NeoForge, Forge (modern and legacy), and copying
+worlds to or from custom folders.
+
 ### Added
 
 - **Forge** mod loader support (modern `1.13+` via `install_profile.json`
@@ -23,6 +28,12 @@ milestone; patch versions bring fixes and smaller additions
   along with the same progress, conflict handling and cancel support as
   switching between the shared folder and its own folder (leaving the source
   worlds intact).
+
+### Fixed
+
+- Modern Forge and NeoForge now name the vanilla client jar correctly in JVM
+  arguments (`${version_name}.jar`), preventing startup crashes
+  (`ResolutionException`).
 
 ## [0.5.4] - 2026-12-27
 
@@ -328,7 +339,8 @@ The first release: pick a version, press Play.
 - Chinese input methods may not show the text being typed in the Linux build.
 - The packages aren't code-signed, so Windows SmartScreen warns about them.
 
-[Unreleased]: https://github.com/Bill092738/MinePractice/compare/0.5.4...HEAD
+[Unreleased]: https://github.com/Bill092738/MinePractice/compare/0.6.0...HEAD
+[0.6.0]: https://github.com/Bill092738/MinePractice/compare/0.5.4...0.6.0
 [0.5.4]: https://github.com/Bill092738/MinePractice/compare/0.5.3...0.5.4
 [0.5.3]: https://github.com/Bill092738/MinePractice/compare/0.5.1...0.5.3
 [0.5.1]: https://github.com/Bill092738/MinePractice/compare/0.5.0...0.5.1

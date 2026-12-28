@@ -24,9 +24,11 @@ finishes one or two milestones below and goes all the way to the packages:
 | 0.3 | M6: Java 25 comes with the launcher, so current Minecraft needs no Java download | Released |
 | 0.4 | M3: Optional Third party accounts. Signing in to LittleSkin with a password works; through the browser waits for LittleSkin's approval | Pending |
 | 0.4.2 | Side quest: new logo, and About MinePractice in Advanced options | Released |
-| 0.5 | M4: Fabric and Quilt, then NeoForge and Forge | 0.5.0 released with Fabric and Quilt; NeoForge and Forge are next |
-| 0.5.3 | Side quest: the `mp` command line to the standard in [CLI-UX.md](CLI-UX.md), and the Python package | Ready to release |
-| 0.6 | M5: Modrinth mods and modpacks | |
+| 0.5 | M4: Fabric and Quilt, then NeoForge and Forge | 0.5.0 released with Fabric and Quilt |
+| 0.5.3 | Side quest: the `mp` command line to the standard in [CLI-UX.md](CLI-UX.md), and the Python package | Released |
+| 0.5.4 | Side quest: shader loaders (Iris + Sodium and OptiFine) | Released |
+| 0.6 | M4 complete: custom folder world copy, NeoForge and Forge (modern + legacy) | Released |
+| 0.7 | M5: Modrinth mods and modpacks | |
 | later | M7: Microsoft accounts | |
 
 M6 was moved up to 0.3, before M3: the launcher's own page and README say it
@@ -158,15 +160,16 @@ Accounts with skins, without needing Microsoft or Mojang.
 
 **Done when:** a LittleSkin account can sign in and its skin shows in game.
 
-## M4: Mod loaders
+## M4: Mod loaders ✅
 
 - [x] Fabric and Quilt (simple: their meta APIs give a ready-made version JSON).
       Opt-in per instance (**为添加模组作准备** in Advanced options), with
       the instance's worlds copied into a game folder of its own. Design and
       plan: [MOD-LOADERS.md](MOD-LOADERS.md).
-- [ ] Moving an instance to a custom folder with its worlds (0.5.x).
-- [ ] NeoForge, then Forge (hard: their installers run "processors" that differ
-      between versions).
+- [x] Shader loaders: Iris (+ Sodium) and OptiFine (**为添加光影作准备**, 0.5.4).
+- [x] Copying an instance's worlds to or from a custom folder (0.6.0).
+- [x] NeoForge and Forge (modern `1.13+` processors and legacy `<= 1.12.2`
+      `versionInfo`, 0.6.0).
 
 **Done when:** a Fabric instance with Fabric API starts.
 

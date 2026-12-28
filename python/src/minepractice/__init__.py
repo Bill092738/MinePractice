@@ -28,7 +28,7 @@ from ._errors import (
 )
 from ._locate import locate
 
-__version__ = "0.5.4"
+__version__ = "0.6.0"
 __all__ = [
     "MinePractice", "MinePracticeError", "NotFoundError", "ProtocolError", "UnsupportedMethodError",
     "BackendExitedError", "PROTOCOL", "PROTOCOL_MINOR", "locate",
