@@ -396,7 +396,7 @@ namespace MinePractice
         public override string MpAddLine(string line) => $"MinePractice doesn't know where your shell keeps its PATH. Add this line to your shell's settings, then open a new terminal:\n\n{line}";
 
         public override string PrepareForMods => "Prepare for mods";
-        public override string PrepareForModsHint => "Installs a mod loader (Fabric, NeoForge or Quilt) or a shader loader (Iris or OptiFine). The instance then plays in a folder of its own, with copies of your worlds.";
+        public override string PrepareForModsHint => "Installs a mod loader (Fabric, Forge, NeoForge or Quilt) or a shader loader (Iris or OptiFine). The instance then plays in a folder of its own, with copies of your worlds.";
         public override string SharedNeedsNoMods => "Instances with mods need a folder of their own.";
         public override string Mods => "Mods";
         public override string LoaderInstalled(string loader) => $"Mod loader: {loader}";
@@ -441,7 +441,7 @@ namespace MinePractice
         public override string LoadingShaders => "Getting the shader loaders' versions…";
         public override string CouldNotLoadShaders(string error) => $"Couldn't get the shader loaders: {error}";
         public override string OptiFineIncompatible(string loader) => $"Doesn't work with {loader}; use Iris instead";
-        public override string OptiFineBlocksMods => "OptiFine doesn't work with Fabric, NeoForge or Quilt. Uninstall OptiFine first to install a mod loader.";
+        public override string OptiFineBlocksMods => "OptiFine doesn't work with Fabric, Forge, NeoForge or Quilt. Uninstall OptiFine first to install a mod loader.";
         public override string CheckingShader => "Checking the shader loader…";
         public override string AllShaderVersions => "All versions of the shader loaders";
         public override string AllShaderVersionsHint => "The shader loaders take turns, newest first. #1 is a loader's newest version, #2 the one before it.";
@@ -669,7 +669,7 @@ namespace MinePractice
         public override string MpAddLine(string line) => $"MinePractice 不知道您的 shell 在哪里保存它的 PATH。请将这一行添加到您的 shell 的设置中，然后打开一个新的终端：\n\n{line}";
 
         public override string PrepareForMods => "为添加模组作准备";
-        public override string PrepareForModsHint => "安装模组加载器（Fabric、NeoForge 或 Quilt）或光影加载器（Iris 或 OptiFine）。该实例将在其自己的文件夹中游玩，您的世界会被复制到那里。";
+        public override string PrepareForModsHint => "安装模组加载器（Fabric、Forge、NeoForge 或 Quilt）或光影加载器（Iris 或 OptiFine）。该实例将在其自己的文件夹中游玩，您的世界会被复制到那里。";
         public override string SharedNeedsNoMods => "具有模组的实例需要其自己的文件夹。";
         public override string Mods => "模组";
         public override string LoaderInstalled(string loader) => $"模组加载器：{loader}";
@@ -714,7 +714,7 @@ namespace MinePractice
         public override string LoadingShaders => "正在获取光影加载器的版本…";
         public override string CouldNotLoadShaders(string error) => $"无法获取光影加载器：{error}";
         public override string OptiFineIncompatible(string loader) => $"与 {loader} 不兼容；请改用 Iris";
-        public override string OptiFineBlocksMods => "OptiFine 与 Fabric、NeoForge 或 Quilt 不兼容。请先卸载 OptiFine 再安装模组加载器。";
+        public override string OptiFineBlocksMods => "OptiFine 与 Fabric、Forge、NeoForge 或 Quilt 不兼容。请先卸载 OptiFine 再安装模组加载器。";
         public override string CheckingShader => "正在检查光影加载器…";
         public override string AllShaderVersions => "光影加载器的所有版本";
         public override string AllShaderVersionsHint => "光影加载器轮流排列，最新的在前。#1 是一个加载器的最新版本，#2 是它之前的那一个。";

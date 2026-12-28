@@ -163,4 +163,30 @@ class ForgeInstallerTest < Minitest::Test
     assert_equal "incompatible_loader", optifine[:reason_code]
     assert_match(/NeoForge/, optifine[:reason])
   end
+
+  def test_forge_legacy_url_and_recommended_promotion
+    xml = <<~XML
+      <metadata><versioning><versions>
+        <version>1.8.9-11.15.1.2318-1.8.9</version>
+        <version>1.12.2-14.23.5.2859</version>
+        <version>1.12.2-14.23.5.2864</version>
+      </versions></versioning></metadata>
+    XML
+    promos = { "promos" => { "1.12.2-recommended" => "14.23.5.2859" } }
+    http = FakeHttp.new(
+      MinePractice::Loaders::FORGE_METADATA_URL => xml,
+      MinePractice::Loaders::FORGE_PROMOTIONS_URL => promos
+    )
+    loaders = MinePractice::Loaders.new(http: http)
+    entry_112 = loaders.list("1.12.2")[:loaders].find { |l| l[:type] == "forge" }
+    entry_189 = loaders.list("1.8.9")[:loaders].find { |l| l[:type] == "forge" }
+
+    assert_equal "14.23.5.2859", entry_112[:latest]
+    assert_equal %w[14.23.5.2864 14.23.5.2859], entry_112[:versions].map(&:version)
+    assert_equal "11.15.1.2318-1.8.9", entry_189[:latest]
+    assert_equal "https://maven.minecraftforge.net/net/minecraftforge/forge/1.8.9-11.15.1.2318-1.8.9/forge-1.8.9-11.15.1.2318-1.8.9-installer.jar",
+                 loaders.installer_url("forge", "1.8.9", "11.15.1.2318-1.8.9")
+    assert_equal "https://maven.minecraftforge.net/net/minecraftforge/forge/1.12.2-14.23.5.2859/forge-1.12.2-14.23.5.2859-installer.jar",
+                 loaders.installer_url("forge", "1.12.2", "14.23.5.2859")
+  end
 end

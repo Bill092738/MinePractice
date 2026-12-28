@@ -49,8 +49,12 @@ module MinePractice
         end
         merged["arguments"] = arguments
       else
-        extra = Array(child.game_arguments).select { |a| a.is_a?(String) }
-        merged["minecraftArguments"] = [parent.legacy_arguments, *extra].compact.join(" ")
+        if child.legacy_arguments && !child.legacy_arguments.empty?
+          merged["minecraftArguments"] = child.legacy_arguments
+        else
+          extra = Array(child.game_arguments).select { |a| a.is_a?(String) }
+          merged["minecraftArguments"] = [parent.legacy_arguments, *extra].compact.join(" ")
+        end
       end
       new(merged)
     end
