@@ -11,6 +11,10 @@ milestone; patch versions bring fixes and smaller additions
 
 ### Added
 
+- **Forge** mod loader support (modern `1.13+` via `install_profile.json`
+  processors and legacy `<= 1.12.2` via `versionInfo` universal jars) in
+  Prepare for mods (now a 2×2 grid for Fabric, Forge, NeoForge and Quilt) and
+  `mp instances prepare-mods --loader forge`.
 - **NeoForge** mod loader support in Prepare for mods and `mp loaders` /
   `mp instances prepare-mods --loader neoforge` (downloads from NeoForge's
   Maven or the BMCLAPI mirror, runs client `processors` automatically, and

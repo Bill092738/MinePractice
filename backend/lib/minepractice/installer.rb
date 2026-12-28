@@ -92,7 +92,7 @@ module MinePractice
         else
           profile = installer_loader_profile(loader, version_id, vanilla_jar: vanilla_jar, java_path: resolved_java,
                                                                  progress: progress)
-          details = VersionDetails.merge(vanilla, VersionDetails.new(profile), allow_legacy: false)
+          details = VersionDetails.merge(vanilla, VersionDetails.new(profile), allow_legacy: loader["type"] == "forge")
         end
       end
 

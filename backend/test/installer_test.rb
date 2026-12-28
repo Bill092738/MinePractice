@@ -454,7 +454,7 @@ class LoaderInstallTest < Minitest::Test
 
       assert_equal "no_loader_build", error.code
       assert_nil a.call("instances.list")[:instances].first[:loader]
-      assert_raises(MinePractice::InvalidRequestError) { a.call("instances.prepare_mods", { "id" => "q", "loader" => "forge" }) }
+      assert_raises(MinePractice::InvalidRequestError) { a.call("instances.prepare_mods", { "id" => "q", "loader" => "liteloader" }) }
     end
   end
 

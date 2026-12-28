@@ -16,17 +16,21 @@ module MinePractice
 
     Type = Data.define(:id, :name, :meta)
 
+    FORGE_MAVEN = "https://maven.minecraftforge.net"
+    FORGE_METADATA_URL = "#{FORGE_MAVEN}/net/minecraftforge/forge/maven-metadata.xml"
+    FORGE_PROMOTIONS_URL = "https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json"
     NEOFORGE_MAVEN = "https://maven.neoforged.net/releases"
     NEOFORGE_METADATA_URL = "#{NEOFORGE_MAVEN}/net/neoforged/neoforge/maven-metadata.xml"
 
     TYPES = [
       Type.new(id: "fabric", name: "Fabric", meta: "https://meta.fabricmc.net/v2"),
+      Type.new(id: "forge", name: "Forge", meta: FORGE_MAVEN),
       Type.new(id: "neoforge", name: "NeoForge", meta: NEOFORGE_MAVEN),
       Type.new(id: "quilt", name: "Quilt", meta: "https://meta.quiltmc.org/v3"),
     ].freeze
     IDS = TYPES.map(&:id).freeze
 
-    def self.installer_based?(type) = type == "neoforge"
+    def self.installer_based?(type) = %w[forge neoforge].include?(type)
 
     # NeoForge version prefix matching a Minecraft version:
     # - 1.20.4 -> "20.4."
@@ -128,10 +132,13 @@ module MinePractice
       profile
     end
 
-    def installer_url(type, _minecraft, loader)
+    def installer_url(type, minecraft, loader)
       case type
       when "neoforge"
         "#{NEOFORGE_MAVEN}/net/neoforged/neoforge/#{esc(loader)}/neoforge-#{esc(loader)}-installer.jar"
+      when "forge"
+        coord = loader.start_with?("#{minecraft}-") ? loader : "#{minecraft}-#{loader}"
+        "#{FORGE_MAVEN}/net/minecraftforge/forge/#{esc(coord)}/forge-#{esc(coord)}-installer.jar"
       else
         raise ArgumentError, "#{type} does not use an installer jar"
       end
@@ -140,6 +147,7 @@ module MinePractice
     private
 
     def loader_entry(type, minecraft)
+      return forge_entry(type, minecraft) if type.id == "forge"
       return neoforge_entry(type, minecraft) if type.id == "neoforge"
 
       builds, has_build, cached = fetch_or_saved(type, minecraft)
@@ -181,6 +189,48 @@ module MinePractice
       end
       JsonFile.write(@layout.loader_cache(type.id), { "raw_versions" => versions }) if @layout
       [versions, false]
+    end
+
+    def forge_entry(type, minecraft)
+      all_versions, promos, cached = fetch_or_saved_forge(type)
+      prefix = "#{minecraft}-"
+      recommended = promos["#{minecraft}-recommended"]
+      builds = all_versions.select { |v| v.start_with?(prefix) }
+                           .map { |v| v.delete_prefix(prefix) }
+                           .sort_by { |v| self.class.version_sort_key(v) }
+                           .reverse
+                           .map { |v| Build.new(type: type.id, version: v, stable: true) }
+      latest = if recommended && builds.any? { |b| b.version == recommended || b.version.start_with?("#{recommended}-") }
+                 builds.find { |b| b.version == recommended || b.version.start_with?("#{recommended}-") }.version
+               else
+                 builds.first&.version
+               end
+      reason = builds.empty? ? "#{type.name} has no build for #{minecraft} yet." : nil
+      { type: type.id, name: type.name, available: !builds.empty?, reason: reason,
+        reason_code: builds.empty? ? "no_build" : nil, latest: latest, versions: builds, cached: cached }
+    end
+
+    def fetch_or_saved_forge(type)
+      begin
+        xml = @http.get(FORGE_METADATA_URL)
+        versions = xml.scan(%r{<version>([^<]+)</version>}).flatten.map(&:strip).reject(&:empty?).uniq
+        raise BadResponseError, "Forge's version list isn't valid metadata" if versions.empty?
+
+        promos = begin
+          data = @http.get_json(FORGE_PROMOTIONS_URL)
+          data.is_a?(Hash) && data["promos"].is_a?(Hash) ? data["promos"] : {}
+        rescue HttpError, BadResponseError
+          {}
+        end
+      rescue HttpError
+        saved = @layout && JsonFile.read(@layout.loader_cache(type.id))
+        raise unless saved.is_a?(Hash) && saved["raw_versions"].is_a?(Array)
+
+        return [saved["raw_versions"].select { |v| v.is_a?(String) },
+                saved["promos"].is_a?(Hash) ? saved["promos"] : {}, true]
+      end
+      JsonFile.write(@layout.loader_cache(type.id), { "raw_versions" => versions, "promos" => promos }) if @layout
+      [versions, promos, false]
     end
 
     # [builds, whether there's one for +minecraft+, cached]. Online, both
