@@ -15,6 +15,7 @@ class LoadersTest < Minitest::Test
       "#{QUILT}/versions/game" => fixture_json("loaders/quilt-game.json"),
       "#{FABRIC}/versions/loader/1.21.4/0.20.1/profile/json" => fixture_json("loaders/fabric-profile-1.21.4.json"),
       "#{QUILT}/versions/loader/1.21.4/0.30.2/profile/json" => fixture_json("loaders/quilt-profile-1.21.4.json"),
+      MinePractice::Loaders::NEOFORGE_METADATA_URL => "<metadata><versioning><versions><version>21.4.120-beta</version><version>21.4.121</version><version>26.4.1.7-beta</version><version>21.1.269</version></versions></versioning></metadata>",
       "https://maven.fabricmc.net/net/fabricmc/intermediary/1.21.4/intermediary-1.21.4.jar.sha1" =>
         "de610a8c6216662541bf345ba07ab8d099e1ec25",
       "https://maven.fabricmc.net/net/fabricmc/fabric-loader/0.20.1/fabric-loader-0.20.1.jar.sha1" =>
@@ -32,11 +33,12 @@ class LoadersTest < Minitest::Test
 
   def test_lists_both_loaders_for_a_version_they_support
     data = loaders.first.list("1.21.4")
-    fabric, quilt = data[:loaders]
+    fabric, neoforge, quilt = data[:loaders]
 
-    assert_equal %w[fabric quilt], data[:loaders].map { |l| l[:type] }
+    assert_equal %w[fabric neoforge quilt], data[:loaders].map { |l| l[:type] }
     assert_equal ["Fabric", true, nil, "0.20.1"], fabric.values_at(:name, :available, :reason, :latest)
     assert_equal 12, fabric[:versions].size
+    assert_equal ["NeoForge", true, "21.4.121"], neoforge.values_at(:name, :available, :latest)
     assert_equal ["Quilt", true, "0.30.2"], quilt.values_at(:name, :available, :latest)
     refute data[:cached]
   end
@@ -65,33 +67,34 @@ class LoadersTest < Minitest::Test
 
   def test_no_build_for_a_version
     data = loaders.first.list("26.4.1")
-    fabric, quilt = data[:loaders]
+    fabric, neoforge, quilt = data[:loaders]
 
     assert fabric[:available]
+    assert neoforge[:available]
     refute quilt[:available]
     assert_equal "Quilt has no build for 26.4.1 yet.", quilt[:reason]
     assert_equal "no_build", quilt[:reason_code]
     assert_nil fabric[:reason_code]
     assert_empty quilt[:versions]
     assert_nil quilt[:latest]
-    assert_equal %w[fabric], data[:all].map { |b| b[:type] }.uniq
+    assert_equal %w[fabric neoforge], data[:all].map { |b| b[:type] }.uniq
   end
 
   def test_all_takes_turns_newest_first
     all = loaders.first.list("1.21.4")[:all]
 
-    assert_equal 24, all.size
-    assert_equal [%w[fabric 0.20.1 1], %w[quilt 0.31.0-beta.6 1], %w[fabric 0.20.0 2], %w[quilt 0.30.2 2]],
+    assert_equal 26, all.size
+    assert_equal [%w[fabric 0.20.1 1], %w[neoforge 21.4.121 1], %w[quilt 0.31.0-beta.6 1], %w[fabric 0.20.0 2]],
                  all.first(4).map { |b| [b[:type], b[:version], b[:rank].to_s] }
-    assert_equal({ type: "quilt", name: "Quilt", version: "0.30.2", stable: true, rank: 2 }, all[3])
+    assert_equal({ type: "quilt", name: "Quilt", version: "0.30.2", stable: true, rank: 2 }, all[5])
   end
 
   def test_a_loader_that_runs_out_drops_out
     short = fixture_json("loaders/quilt-loader.json").first(2)
     all = loaders(self.class.responses.merge("#{QUILT}/versions/loader" => short)).first.list("1.21.4")[:all]
 
-    assert_equal %w[fabric quilt fabric quilt fabric fabric], all.first(6).map { |b| b[:type] }
-    assert_equal 14, all.size
+    assert_equal %w[fabric neoforge quilt fabric neoforge quilt], all.first(6).map { |b| b[:type] }
+    assert_equal 16, all.size
     assert_equal 12, all.last[:rank]
   end
 
@@ -101,7 +104,7 @@ class LoadersTest < Minitest::Test
     data = loaders({}, layout: dirs).first.list("1.16.5")
 
     assert data[:cached]
-    assert_equal [true, true], data[:loaders].map { |l| l[:available] }
+    assert_equal [true, false, true], data[:loaders].map { |l| l[:available] }
     assert_equal "0.20.1", data[:loaders].first[:latest]
     refute loaders({}, layout: dirs).first.list("1.8.9")[:loaders].first[:available]
   end
@@ -118,7 +121,7 @@ class LoadersTest < Minitest::Test
     refute quilt[:available]
     assert_match(/Quilt's server can't be reached/, quilt[:reason])
     assert_equal "unreachable", quilt[:reason_code]
-    assert_equal %w[fabric], data[:all].map { |b| b[:type] }.uniq
+    assert_equal %w[fabric neoforge], data[:all].map { |b| b[:type] }.uniq
   end
 
   def test_latest

@@ -98,7 +98,7 @@ module MinePractice
     def initialize(http: Http.new, env: ENV, platform: Platform.current, downloader: Downloader.new,
                    game_runner: GameProcess, helper: nil, bundled_java: :locate,
                    sleeper: ->(seconds) { sleep(seconds) }, opener: nil, folder_opener: nil, windows_path: nil,
-                   shader_patcher: nil)
+                   shader_patcher: nil, processor_runner: nil)
       @http = http
       @env = env
       @platform = platform
@@ -111,6 +111,7 @@ module MinePractice
       @folder_opener = folder_opener || ->(path) { Browser.open_folder(path, platform: platform, env: env) }
       @windows_path = windows_path
       @shader_patcher = shader_patcher
+      @processor_runner = processor_runner
       @lock = Mutex.new
       @account_lock = Mutex.new
       @running = Set.new
@@ -636,7 +637,7 @@ module MinePractice
     def install(version_id, context, **options)
       Installer.new(layout: layout, http: http, platform: @platform,
                     downloader: @downloader.with_source(settings.download_source), bundled_java: @bundled_java,
-                    shader_patcher: @shader_patcher)
+                    shader_patcher: @shader_patcher, processor_runner: @processor_runner)
                .install(version_id, **options, progress: ->(**data) { context.progress(**data) })
     end
 

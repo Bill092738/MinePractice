@@ -7,6 +7,7 @@ require_relative "asset_index"
 require_relative "bundled_java"
 require_relative "downloader"
 require_relative "errors"
+require_relative "forge_installer"
 require_relative "http"
 require_relative "java_runtime"
 require_relative "json_file"
@@ -30,14 +31,16 @@ module MinePractice
 
     # +bundled_java+: the BundledJava that comes with the launcher, or nil.
     # +shader_patcher+: optional callable for OptiFine Patcher (tests).
+    # +processor_runner+: optional callable for Forge/NeoForge processors (tests).
     def initialize(layout:, http: Http.new, platform: Platform.current, downloader: Downloader.new,
-                   bundled_java: nil, shader_patcher: nil)
+                   bundled_java: nil, shader_patcher: nil, processor_runner: nil)
       @layout = layout
       @http = http
       @platform = platform
       @downloader = downloader
       @bundled_java = bundled_java
       @shader_patcher = shader_patcher
+      @processor_runner = processor_runner
     end
 
     # +progress+ is called with keyword arguments: always +stage+ ("version",
@@ -57,7 +60,8 @@ module MinePractice
       progress.call(stage: "version")
       vanilla = details = version_details(version_id)
       optifine = loader.nil? && shader && shader["type"] == "optifine"
-      if loader
+      installer_loader = loader && Loaders.installer_based?(loader["type"])
+      if loader && !installer_loader
         progress.call(stage: "loader")
         details = VersionDetails.merge(vanilla, VersionDetails.new(loader_profile(loader, version_id)))
       end
@@ -68,8 +72,8 @@ module MinePractice
       runtime = java_path ? nil : java_plan(java, details.java[:component])
       resolved_java = java_path || java.java_path(details.java[:component])
 
-      if optifine
-        progress.call(stage: "shader")
+      if optifine || installer_loader
+        progress.call(stage: optifine ? "shader" : "loader")
         client = vanilla.client_jar
         vanilla_jar = @layout.client_jar(vanilla.jar_id)
         needed = [Download.new(url: client.url, path: vanilla_jar, sha1: client.sha1, size: client.size)]
@@ -82,8 +86,14 @@ module MinePractice
           java.finish(runtime)
           runtime = nil
         end
-        profile = optifine_profile(shader, version_id, vanilla_jar: vanilla_jar, java_path: resolved_java)
-        details = VersionDetails.merge(vanilla, VersionDetails.new(profile), allow_legacy: true)
+        if optifine
+          profile = optifine_profile(shader, version_id, vanilla_jar: vanilla_jar, java_path: resolved_java)
+          details = VersionDetails.merge(vanilla, VersionDetails.new(profile), allow_legacy: true)
+        else
+          profile = installer_loader_profile(loader, version_id, vanilla_jar: vanilla_jar, java_path: resolved_java,
+                                                                 progress: progress)
+          details = VersionDetails.merge(vanilla, VersionDetails.new(profile), allow_legacy: false)
+        end
       end
 
       progress.call(stage: "assets")
@@ -141,6 +151,22 @@ module MinePractice
       profile = Loaders.new(http: @http).profile(type, minecraft, version).merge("id" => id)
       JsonFile.write(path, profile)
       profile
+    end
+
+    def installer_loader_profile(loader, minecraft, vanilla_jar:, java_path:, progress:)
+      type = loader.fetch("type")
+      version = loader.fetch("version")
+      id = @layout.loader_version_id(type, minecraft, version)
+      path = @layout.version_json(id)
+      saved = JsonFile.read(path)
+      return saved if saved.is_a?(Hash) && saved["id"] == id
+
+      url = Loaders.new(http: @http).installer_url(type, minecraft, version)
+      installer_jar = File.join(@layout.version_dir(id), "#{type}-#{version}-installer.jar")
+      @downloader.fetch_all([Download.new(url: url, path: installer_jar)])
+      ForgeInstaller.new(downloader: @downloader, platform: @platform, processor_runner: @processor_runner)
+                    .install(installer_jar: installer_jar, vanilla_jar: vanilla_jar, java_path: java_path,
+                             id: id, layout: @layout, progress: progress)
     end
 
     def optifine_profile(shader, minecraft, vanilla_jar:, java_path:)

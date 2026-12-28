@@ -6,24 +6,49 @@ require_relative "json_file"
 require_relative "maven"
 
 module MinePractice
-  # The mod loaders MinePractice can install, Fabric and Quilt, through their
-  # meta servers (meta.fabricmc.net, meta.quiltmc.org). Both give a
-  # ready-made version file ("profile") that builds on the vanilla one; see
-  # VersionDetails.merge.
-  #
-  # Neither says when a loader version came out, so lists keep the server's
-  # order, newest first.
+  # The mod loaders MinePractice can install:
+  # - Fabric and Quilt through their meta servers (meta.fabricmc.net, meta.quiltmc.org).
+  # - NeoForge through its Maven repository (maven.neoforged.net), installed
+  #   with ForgeInstaller.
   class Loaders
     # One loader version. +stable+ is false for test versions.
     Build = Data.define(:type, :version, :stable)
 
     Type = Data.define(:id, :name, :meta)
 
+    NEOFORGE_MAVEN = "https://maven.neoforged.net/releases"
+    NEOFORGE_METADATA_URL = "#{NEOFORGE_MAVEN}/net/neoforged/neoforge/maven-metadata.xml"
+
     TYPES = [
       Type.new(id: "fabric", name: "Fabric", meta: "https://meta.fabricmc.net/v2"),
+      Type.new(id: "neoforge", name: "NeoForge", meta: NEOFORGE_MAVEN),
       Type.new(id: "quilt", name: "Quilt", meta: "https://meta.quiltmc.org/v3"),
     ].freeze
     IDS = TYPES.map(&:id).freeze
+
+    def self.installer_based?(type) = type == "neoforge"
+
+    # NeoForge version prefix matching a Minecraft version:
+    # - 1.20.4 -> "20.4."
+    # - 1.21   -> "21.0."
+    # - 26.4   -> "26.4.0."
+    # - 26.4.1 -> "26.4.1."
+    def self.neoforge_prefix(minecraft)
+      parts = minecraft.to_s.split(".")
+      return nil unless parts.size >= 2 && parts.all? { |p| p.match?(/\A\d+\z/) }
+
+      if parts[0] == "1"
+        "#{parts[1]}.#{parts[2] || '0'}."
+      else
+        "#{parts[0]}.#{parts[1]}.#{parts[2] || '0'}."
+      end
+    end
+
+    def self.version_sort_key(version)
+      nums = version.to_s.split(/[^0-9]+/).reject(&:empty?).map(&:to_i)
+      stable = version.to_s.include?("-") ? 0 : 1
+      [nums, stable, version.to_s]
+    end
 
     # Checksums are asked for in parallel, this many at once.
     SHA1_THREADS = 4
@@ -103,15 +128,59 @@ module MinePractice
       profile
     end
 
+    def installer_url(type, _minecraft, loader)
+      case type
+      when "neoforge"
+        "#{NEOFORGE_MAVEN}/net/neoforged/neoforge/#{esc(loader)}/neoforge-#{esc(loader)}-installer.jar"
+      else
+        raise ArgumentError, "#{type} does not use an installer jar"
+      end
+    end
+
     private
 
     def loader_entry(type, minecraft)
+      return neoforge_entry(type, minecraft) if type.id == "neoforge"
+
       builds, has_build, cached = fetch_or_saved(type, minecraft)
       versions = has_build ? builds : []
       latest = (versions.find(&:stable) || versions.first)&.version
       reason = has_build ? nil : "#{type.name} has no build for #{minecraft} yet."
       { type: type.id, name: type.name, available: has_build, reason: reason,
         reason_code: has_build ? nil : "no_build", latest: latest, versions: versions, cached: cached }
+    end
+
+    def neoforge_entry(type, minecraft)
+      prefix = self.class.neoforge_prefix(minecraft)
+      if prefix.nil?
+        return { type: type.id, name: type.name, available: false, reason: "#{type.name} has no build for #{minecraft} yet.",
+                 reason_code: "no_build", latest: nil, versions: [], cached: false }
+      end
+
+      all_versions, cached = fetch_or_saved_neoforge(type)
+      builds = all_versions.select { |v| v.start_with?(prefix) }
+                           .sort_by { |v| self.class.version_sort_key(v) }
+                           .reverse
+                           .map { |v| Build.new(type: type.id, version: v, stable: !v.include?("-")) }
+      latest = (builds.find(&:stable) || builds.first)&.version
+      reason = builds.empty? ? "#{type.name} has no build for #{minecraft} yet." : nil
+      { type: type.id, name: type.name, available: !builds.empty?, reason: reason,
+        reason_code: builds.empty? ? "no_build" : nil, latest: latest, versions: builds, cached: cached }
+    end
+
+    def fetch_or_saved_neoforge(type)
+      begin
+        xml = @http.get(NEOFORGE_METADATA_URL)
+        versions = xml.scan(%r{<version>([^<]+)</version>}).flatten.map(&:strip).reject(&:empty?).uniq
+        raise BadResponseError, "NeoForge's version list isn't valid metadata" if versions.empty?
+      rescue HttpError
+        saved = @layout && JsonFile.read(@layout.loader_cache(type.id))
+        raise unless saved.is_a?(Hash) && saved["raw_versions"].is_a?(Array)
+
+        return [saved["raw_versions"].select { |v| v.is_a?(String) }, true]
+      end
+      JsonFile.write(@layout.loader_cache(type.id), { "raw_versions" => versions }) if @layout
+      [versions, false]
     end
 
     # [builds, whether there's one for +minecraft+, cached]. Online, both

@@ -157,8 +157,11 @@ module MinePractice
     # and the library's repository URL. Loaders' version files put the
     # checksum and size of such a library in the entry itself.
     def file_ref(download, maven_name, lib)
-      if download
-        FileRef.new(path: download["path"] || Maven.path(maven_name), url: download.fetch("url"),
+      if download && download["url"].is_a?(String) && !download["url"].empty?
+        FileRef.new(path: download["path"] || Maven.path(maven_name), url: download["url"],
+                    sha1: download["sha1"], size: download["size"])
+      elsif download
+        FileRef.new(path: download["path"] || Maven.path(maven_name), url: nil,
                     sha1: download["sha1"], size: download["size"])
       elsif lib["local"] == true
         FileRef.new(path: Maven.path(maven_name), url: nil, sha1: nil, size: nil)

@@ -24,6 +24,7 @@ module MinePractice
       # holds intermediary, which Quilt uses too.
       "https://meta.fabricmc.net" => "#{BMCLAPI_ROOT}/fabric-meta",
       "https://maven.fabricmc.net" => "#{BMCLAPI_ROOT}/maven",
+      "https://maven.neoforged.net/releases" => "#{BMCLAPI_ROOT}/maven",
     }.freeze
 
     attr_reader :name

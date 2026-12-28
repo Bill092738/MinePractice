@@ -32,7 +32,7 @@ namespace MinePractice
         private readonly ProgressBar _progress;
         private readonly Button _moreVersions;
         private readonly Button _cancel;
-        // Whether each block's loader can be installed, in the order of the blocks.
+        private readonly List<Button> _buttons = new List<Button>();
         private readonly List<bool> _available = new List<bool>();
         private JToken? _all;
         private bool _busy;
@@ -46,8 +46,8 @@ namespace MinePractice
             Title = s.ChooseLoader;
             FontFamily = s.FontFamily;
             // Fixed heights: the window is sized to its content once, when it opens,
-            // and the blocks and messages only arrive later.
-            _blocks = new StackPanel { Orientation = Orientation.Horizontal, Gap = 12, Height = 96, Margin = new Thickness(0, 16, 0, 0) };
+            // and the blocks and messages only arrive later. Two columns, up to two rows.
+            _blocks = new StackPanel { Orientation = Orientation.Vertical, Gap = 12, Height = 204, Margin = new Thickness(0, 16, 0, 0) };
             _status = Ui.Hint(s.LoadingLoaders);
             _status.Width = TextWidth;
             _status.Height = 48;
@@ -95,9 +95,17 @@ namespace MinePractice
             {
                 var result = await _backend.RequestAsync("loaders.list", new { minecraft = _instance.Version });
                 _all = result["all"];
-                foreach (var loader in result["loaders"] ?? new JArray())
+                var items = (result["loaders"] ?? new JArray()).ToList();
+                for (var i = 0; i < items.Count; i += 2)
                 {
-                    _blocks.Children.Add(Block(loader));
+                    var row = new StackPanel { Orientation = Orientation.Horizontal, Gap = 12 };
+                    row.Children.Add(Block(items[i]));
+                    if (i + 1 < items.Count)
+                    {
+                        row.Children.Add(Block(items[i + 1]));
+                    }
+
+                    _blocks.Children.Add(row);
                 }
 
                 _moreVersions.IsEnabled = _all != null && _all.Any();
@@ -142,6 +150,7 @@ namespace MinePractice
                 },
             };
             block.Click += async (sender, e) => await Install(type, name, latest!);
+            _buttons.Add(block);
             _available.Add(available);
             return block;
         }
@@ -163,10 +172,9 @@ namespace MinePractice
         private void SetBusy(bool busy)
         {
             _busy = busy;
-            var blocks = _blocks.Children.OfType<Button>().ToList();
-            for (var i = 0; i < blocks.Count; i++)
+            for (var i = 0; i < _buttons.Count; i++)
             {
-                blocks[i].IsEnabled = !busy && i < _available.Count && _available[i];
+                _buttons[i].IsEnabled = !busy && i < _available.Count && _available[i];
             }
 
             _moreVersions.IsEnabled = !busy && _all != null;

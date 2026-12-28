@@ -11,6 +11,10 @@ milestone; patch versions bring fixes and smaller additions
 
 ### Added
 
+- **NeoForge** mod loader support in Prepare for mods and `mp loaders` /
+  `mp instances prepare-mods --loader neoforge` (downloads from NeoForge's
+  Maven or the BMCLAPI mirror, runs client `processors` automatically, and
+  supports Iris + Sodium shaders on NeoForge instances).
 - Changing an instance to or from a **custom folder** now copies its worlds
   along with the same progress, conflict handling and cancel support as
   switching between the shared folder and its own folder (leaving the source
