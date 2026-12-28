@@ -285,22 +285,28 @@ module MinePractice
       folder_plan(instance, folder_param(params), params["custom_folder"]).to_h
     end
 
-    # params: "id", "folder" ("shared" or "own"), "resolutions" (world name
+    # params: "id", "folder" ("shared", "own" or "custom"), "custom_folder"
+    # (for "custom"; defaults to the instance's), "resolutions" (world name
     # => "keep_both", "replace" or "skip", for every world whose name is
     # taken), "operation" (optional, a name for operations.cancel). Copies
-    # the instance's worlds into the new folder, then saves the folder.
+    # the instance's worlds into the new folder, leaving the source intact,
+    # then saves the folder.
     def instances_change_folder(params, context)
       folder = folder_param(params)
-      if folder == "custom"
-        raise InvalidRequestError, "Moving worlds to a folder you choose comes in a later version; " \
-                                   "use instances.update to change the folder without copying"
-      end
+      custom_folder = folder == "custom" ? params["custom_folder"] : nil
 
       operation(params, "id", "'s worlds are being copied") do |instance, cancelled|
         raise InvalidRequestError, Instances::SHARED_WITH_MODS if instance.loader && folder == "shared"
+        raise InvalidRequestError, Instances::SHARED_WITH_SHADERS if instance.shader && folder == "shared"
 
-        result = copy_worlds(instance, folder_plan(instance, folder, nil), params, context, cancelled)
-        updated = @lock.synchronize { instances.update(instance.id, { "folder" => folder }) }
+        plan = folder_plan(instance, folder, custom_folder)
+        result = copy_worlds(instance, plan, params, context, cancelled)
+        changes = { "folder" => folder }
+        if folder == "custom"
+          target = custom_folder.nil? || custom_folder == "" ? instance.custom_folder : custom_folder
+          changes["custom_folder"] = target
+        end
+        updated = @lock.synchronize { instances.update(instance.id, changes) }
         { instance: instance_data(updated), backups: result[:backups], renamed: result[:renamed] }
       end
     end

@@ -406,12 +406,12 @@ Fails with `copy_failed` if the worlds can't be read.
 
 ### `instances.change_folder`
 
-Params: `id`, `folder` (`"shared"` or `"own"`), `resolutions` and
-`operation` (as for `instances.prepare_mods`). Copies the instance's worlds
-into that folder, then saves it. With a loader, `"shared"` is refused.
-`"custom"` is refused for now: copying to a folder the player chooses comes
-in a later version, and `instances.update` changes to one without copying.
-Progress: `copying`. Returns `{"instance", "backups", "renamed"}`, like
+Params: `id`, `folder` (`"shared"`, `"own"` or `"custom"`), `custom_folder`
+(for `"custom"`, optional: defaults to the instance's current one),
+`resolutions` and `operation` (as for `instances.prepare_mods`). Copies the
+instance's worlds into that folder (leaving the source intact), then saves it.
+With a mod loader or shader loader, `"shared"` is refused. Progress:
+`copying`. Returns `{"instance", "backups", "renamed"}`, like
 `instances.prepare_mods`.
 
 ### `shaders.list`

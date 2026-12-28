@@ -9,6 +9,13 @@ milestone; patch versions bring fixes and smaller additions
 
 ## [Unreleased]
 
+### Added
+
+- Changing an instance to or from a **custom folder** now copies its worlds
+  along with the same progress, conflict handling and cancel support as
+  switching between the shared folder and its own folder (leaving the source
+  worlds intact).
+
 ## [0.5.4] - 2026-12-27
 
 Shader loaders: Iris (with Sodium) and OptiFine.
