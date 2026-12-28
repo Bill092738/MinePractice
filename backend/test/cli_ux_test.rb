@@ -158,7 +158,7 @@ class CliSuggestionTest < Minitest::Test
     status, _, err = mp(@api, "instances", "prepare-mods", "x", "--loader", "fabirc")
 
     assert_equal 2, status
-    assert_match(/--loader can't be "fabirc": use fabric or quilt\nDid you mean `--loader fabric`\?/, err)
+    assert_match(/--loader can't be "fabirc": use fabric, neoforge or quilt\nDid you mean `--loader fabric`\?/, err)
   end
 
   def test_missing_value_and_too_many_arguments
@@ -436,7 +436,7 @@ class CliCompletionTest < Minitest::Test
     assert_equal %w[1.21.4 1.8.9], complete("launch", "@")
     assert_equal %w[1.8.9], complete("launch", "--name", "Steve", "@1.8")
     assert_equal %w[offline], complete("accounts", "use", "@")
-    assert_equal %w[fabric quilt], complete("instances", "prepare-mods", "1.21.4", "--loader", "@")
+    assert_equal %w[fabric neoforge quilt], complete("instances", "prepare-mods", "1.21.4", "--loader", "@")
     assert_equal %w[mojang bmclapi], complete("settings", "set", "download_source", "@")
     assert_equal %w[zh], complete("--lang", "@z")
     assert_equal %w[1.21.4 1.8.9], complete("--lang", "zh", "launch", "@")

@@ -358,7 +358,7 @@ Params:
 | Name | Type | Notes |
 | --- | --- | --- |
 | `id` | string | Instance id |
-| `loader` | string | `"fabric"` or `"quilt"` |
+| `loader` | string | `"fabric"`, `"neoforge"` or `"quilt"` |
 | `loader_version` | string | Optional: the loader's `latest` for the instance's version |
 | `resolutions` | object | Optional: world name to `"keep_both"`, `"replace"` or `"skip"`, for every world whose name is taken in the instance's own folder (see `instances.folder_plan`) |
 | `operation` | string | Optional: a name for `operations.cancel` |
