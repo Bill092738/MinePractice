@@ -594,30 +594,23 @@ namespace MinePractice
                 if (_instance != null)
                 {
                     var folder = ChosenFolder();
+                    var customFolder = folder == "custom" ? (_customFolderPath!.Text ?? string.Empty).Trim() : null;
                     var changes = new JObject
                     {
                         ["id"] = _instance.Id,
                         ["java_path"] = (_javaPath!.Text ?? string.Empty).Trim(),
                     };
 
-                    // Between the shared folder and its own, the worlds come along.
-                    if ((_instance.Folder == "shared" && folder == "own") || (_instance.Folder == "own" && folder == "shared"))
+                    // Changing folders (including to/from a custom folder) copies the worlds along, leaving the source intact.
+                    var folderChanged = folder != _instance.Folder
+                        || (folder == "custom" && !string.Equals(customFolder, _instance.CustomFolder ?? string.Empty, StringComparison.Ordinal));
+                    if (folderChanged)
                     {
-                        if (!await MoveWorlds(folder))
+                        if (!await MoveWorlds(folder, customFolder))
                         {
                             _save.IsEnabled = true;
                             return;
                         }
-                    }
-                    else
-                    {
-                        changes["folder"] = folder;
-                    }
-
-                    // The path box only counts when its option is chosen.
-                    if (folder == "custom")
-                    {
-                        changes["custom_folder"] = (_customFolderPath!.Text ?? string.Empty).Trim();
                     }
 
                     await _backend.RequestAsync("instances.update", changes);
@@ -634,18 +627,32 @@ namespace MinePractice
         }
 
         // Copies the worlds into the new folder and saves it. False if the player backed out.
-        private async Task<bool> MoveWorlds(string folder)
+        private async Task<bool> MoveWorlds(string folder, string? customFolder)
         {
             var instance = _instance!;
-            var plan = await _backend.RequestAsync("instances.folder_plan", new { id = instance.Id, folder });
+            var planRequest = new JObject { ["id"] = instance.Id, ["folder"] = folder };
+            if (folder == "custom" && !string.IsNullOrEmpty(customFolder))
+            {
+                planRequest["custom_folder"] = customFolder;
+            }
+
+            var plan = await _backend.RequestAsync("instances.folder_plan", planRequest);
             var result = await FolderCopyDialog.Run(_backend, instance, plan, folder == "shared", (resolutions, operation, events) =>
-                _backend.RequestAsync("instances.change_folder", new JObject
+            {
+                var request = new JObject
                 {
                     ["id"] = instance.Id,
                     ["folder"] = folder,
                     ["resolutions"] = resolutions,
                     ["operation"] = operation,
-                }, events), _progress);
+                };
+                if (folder == "custom" && !string.IsNullOrEmpty(customFolder))
+                {
+                    request["custom_folder"] = customFolder;
+                }
+
+                return _backend.RequestAsync("instances.change_folder", request, events);
+            }, _progress);
             return result != null;
         }
     }

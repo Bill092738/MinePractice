@@ -180,12 +180,14 @@ class Instances(_Part):
         """What changing the folder would copy, and which world names are taken."""
         return self._mp.call("instances.folder_plan", without_none(id=id, folder=folder, custom_folder=custom_folder))
 
-    def change_folder(self, id: str, folder: str, *, resolutions: Optional[Dict[str, str]] = None,
+    def change_folder(self, id: str, folder: str, *, custom_folder: Optional[str] = None,
+                      resolutions: Optional[Dict[str, str]] = None,
                       operation: Optional[str] = None, on_progress: Optional[Callback] = None) -> Json:
-        """Copies the instance's worlds to "shared" or "own", then uses it.
-        Ctrl+C cancels the copy cleanly."""
+        """Copies the instance's worlds to "shared", "own" or "custom", then
+        uses it (leaving the source intact). Ctrl+C cancels the copy cleanly."""
         operation = operation or _operation_name()
-        params = without_none(id=id, folder=folder, resolutions=resolutions, operation=operation)
+        params = without_none(id=id, folder=folder, custom_folder=custom_folder, resolutions=resolutions,
+                              operation=operation)
         return self._mp.call("instances.change_folder", params, on_event=progress_events(on_progress),
                              operation=operation)
 

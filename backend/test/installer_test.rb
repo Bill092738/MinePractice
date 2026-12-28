@@ -547,9 +547,44 @@ class LoaderInstallTest < Minitest::Test
       assert_equal "shared", result[:instance][:folder]
       assert_equal "m", File.read(File.join(dir, "game", "saves", "Modded", "level.dat"))
       assert File.file?(File.join(world, "level.dat"))
+    end
+  end
+
+  def test_change_folder_to_and_from_custom_copies_worlds_and_keeps_source
+    Dir.mktmpdir do |dir|
+      shared_world = File.join(dir, "game", "saves", "Home")
+      FileUtils.mkdir_p(shared_world)
+      File.write(File.join(shared_world, "level.dat"), "home")
+      custom_a = File.join(dir, "custom-a")
+      custom_b = File.join(dir, "custom-b")
+
+      a = api(dir, FakeHttp.new(responses))
+      a.call("instances.create", { "name" => "My Custom", "version" => "1.21.4" })
+
       assert_raises(MinePractice::InvalidRequestError) do
-        a.call("instances.change_folder", { "id" => "my-mods", "folder" => "custom" })
+        a.call("instances.change_folder", { "id" => "my-custom", "folder" => "custom" })
       end
+      assert_raises(MinePractice::InvalidRequestError) do
+        a.call("instances.change_folder", { "id" => "my-custom", "folder" => "custom", "custom_folder" => "relative/path" })
+      end
+
+      result = a.call("instances.change_folder", { "id" => "my-custom", "folder" => "custom", "custom_folder" => custom_a })
+      assert_equal "custom", result[:instance][:folder]
+      assert_equal custom_a, result[:instance][:custom_folder]
+      assert_equal "home", File.read(File.join(custom_a, "saves", "Home", "level.dat"))
+      assert File.file?(File.join(shared_world, "level.dat"))
+
+      # Moving from one custom folder to another custom folder also copies worlds and keeps the first.
+      result2 = a.call("instances.change_folder", { "id" => "my-custom", "folder" => "custom", "custom_folder" => custom_b })
+      assert_equal custom_b, result2[:instance][:custom_folder]
+      assert_equal "home", File.read(File.join(custom_b, "saves", "Home", "level.dat"))
+      assert File.file?(File.join(custom_a, "saves", "Home", "level.dat"))
+
+      # Moving from custom back to own copies worlds and keeps the custom folder untouched.
+      result3 = a.call("instances.change_folder", { "id" => "my-custom", "folder" => "own" })
+      assert_equal "own", result3[:instance][:folder]
+      assert_equal "home", File.read(File.join(dir, "instances", "my-custom", "game", "saves", "Home", "level.dat"))
+      assert File.file?(File.join(custom_b, "saves", "Home", "level.dat"))
     end
   end
 
