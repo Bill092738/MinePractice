@@ -55,7 +55,19 @@ module MinePractice
         template = ["-Djava.library.path=${natives_directory}", "-cp", "${classpath}"]
         template.unshift("-XstartOnFirstThread") if @platform.os == "osx"
       end
-      expand(template, features: {})
+      # Forge and NeoForge name the client jar as "${version_name}.jar" here, to
+      # keep it off the module path. Theirs is the vanilla jar, not one named
+      # after the loader's version.
+      jar_name = File.basename(@installed.layout.client_jar(@installed.details.jar_id), ".jar")
+      expand(template.map { |arg| name_client_jar(arg, jar_name) }, features: {})
+    end
+
+    def name_client_jar(arg, jar_name)
+      case arg
+      when String then arg.gsub("${version_name}.jar") { "#{jar_name}.jar" }
+      when Hash then arg.merge("value" => Array(arg["value"]).map { |value| name_client_jar(value, jar_name) })
+      else arg
+      end
     end
 
     def game_arguments
