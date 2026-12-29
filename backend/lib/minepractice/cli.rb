@@ -696,7 +696,8 @@ module MinePractice
 
     def add_account(options, positional)
       server = positional.first || "littleskin"
-      return add_account_in_browser(server) if options[:browser]
+      return add_account_in_browser("accounts.login_microsoft", {}) if server.casecmp?("microsoft")
+      return add_account_in_browser("accounts.login_browser", { "server" => server }) if options[:browser]
       raise UsageError.new(@text[:needs_user], command: @command) unless options[:user]
 
       password = read_password
@@ -720,7 +721,7 @@ module MinePractice
       index ? profiles[index] : raise(Cancelled)
     end
 
-    def add_account_in_browser(server)
+    def add_account_in_browser(method, params)
       shower = Object.new
       err = @err
       text = @text
@@ -731,7 +732,7 @@ module MinePractice
         err.puts(text[:open_and_enter, uri: data[:verification_uri_complete] || data[:verification_uri],
                                        code: data[:user_code]])
       end
-      account = @api.call("accounts.login_browser", { "server" => server }, shower)[:account]
+      account = @api.call(method, params, shower)[:account]
       say(@text[:signed_in, name: account[:name], server: account[:server_name]])
     end
 

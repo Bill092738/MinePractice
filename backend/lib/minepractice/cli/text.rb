@@ -63,7 +63,7 @@ module MinePractice
         "helper_unavailable" => "一个被需要的部件（mp-helper）不是可用的。",
         "server_unreachable" => "我们无法到达该服务器。",
         "bad_file" => "一个文件无法被读取。它可能是损坏的。",
-        "auth_failed" => "皮肤服务器拒绝了登录。",
+        "auth_failed" => "登录被拒绝了。",
         "account_expired" => "您的登录已经过期。请用 `mp accounts add` 再次登录。",
         "cancelled" => "它被取消了。",
         "no_loader_build" => "这个模组加载器尚无适用于该 Minecraft 版本的版本。",

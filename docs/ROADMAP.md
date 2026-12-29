@@ -29,7 +29,8 @@ finishes one or two milestones below and goes all the way to the packages:
 | 0.5.4 | Side quest: shader loaders (Iris + Sodium and OptiFine) | Released |
 | 0.6 | M4 complete: custom folder world copy, NeoForge and Forge (modern + legacy) | Released |
 | 0.7 | M5: Modrinth mods and modpacks | Released |
-| later | M7: Microsoft accounts | |
+| 0.7.1 | Groundwork for M7: signing in with Microsoft, switched off until it is approved | Released |
+| later | M7: Microsoft accounts | Waits for the application |
 
 M6 was moved up to 0.3, before M3: the launcher's own page and README say it
 brings its own Java, and until 0.3 it downloaded even Java 25 on first play.
@@ -186,14 +187,16 @@ Optimized 6.5.0, checked on Linux with software rendering.)
 
 ## M7: Microsoft accounts
 
-Deliberately last: it needs paperwork, not just code.
+Deliberately last: it needs paperwork, not just code. The code is ready since
+0.7.1; [MICROSOFT.md](MICROSOFT.md) says what to apply for and how to turn it on.
 
 - [ ] Register an Azure app (free), and get Mojang's approval for the
       Minecraft API. New third-party apps must apply, and that can take a while.
-- [ ] Device code flow: the UI shows a code and a link, and the user signs in
+- [x] Device code flow: the UI shows a code and a link, and the user signs in
       with their browser. No embedded browser is needed.
-- [ ] Token chain: Microsoft → Xbox Live → XSTS → Minecraft services → profile.
-- [ ] Store and refresh tokens safely; support signing out.
+- [x] Token chain: Microsoft → Xbox Live → XSTS → Minecraft services → profile.
+- [x] Store and refresh tokens safely; support signing out.
+- [ ] Try it with a real account.
 
 **Done when:** a real Microsoft account can sign in and play on online servers.
 

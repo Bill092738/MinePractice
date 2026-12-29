@@ -307,6 +307,11 @@ namespace MinePractice
         // Adding an account
         public abstract string AddAccount { get; }
         public abstract string AddAccountHint { get; }
+        public abstract string MicrosoftAccount { get; }
+        public abstract string SignInWith { get; }
+        public abstract string AddAnyAccountHint { get; }
+        public abstract string MicrosoftHint { get; }
+        public abstract string MicrosoftCodeHint { get; }
         public abstract string SkinServer { get; }
         public abstract string LittleSkinRecommended { get; }
         public abstract string OtherSkinServer { get; }
@@ -613,6 +618,11 @@ namespace MinePractice
         public override string GettingAuthlibInjector => "Getting authlib-injector, which skin servers need. This happens once…";
 
         public override string AddAccount => "Add an account";
+        public override string MicrosoftAccount => "Microsoft account";
+        public override string SignInWith => "Sign in with";
+        public override string AddAnyAccountHint => "Sign in with the account you bought Minecraft with, or with a skin server account.";
+        public override string MicrosoftHint => "For the account that owns Minecraft: Java Edition. You sign in on Microsoft's own page: press “Sign in in the browser”.";
+        public override string MicrosoftCodeHint => "Open Microsoft's page, enter this code and sign in there. Then come back here.";
         public override string AddAccountHint => "Sign in with your skin server account. No account yet? Press Register.";
         public override string SkinServer => "Skin server";
         public override string LittleSkinRecommended => "LittleSkin (recommended)";
@@ -933,6 +943,11 @@ namespace MinePractice
         public override string GettingAuthlibInjector => "正在获取 authlib-injector，皮肤服务器需要它。这只发生一次… 请坐和放宽。";
 
         public override string AddAccount => "添加一个账户";
+        public override string MicrosoftAccount => "Microsoft 账户";
+        public override string SignInWith => "登录方式";
+        public override string AddAnyAccountHint => "用您购买 Minecraft 的账户登录，或者用一个皮肤服务器账户登录。";
+        public override string MicrosoftHint => "适用于拥有 Minecraft: Java 版的账户。您在 Microsoft 自己的页面上登录：请按“在浏览器中登录”。";
+        public override string MicrosoftCodeHint => "打开 Microsoft 的页面，输入这个代码并在那里登录。然后回到这里。";
         public override string AddAccountHint => "用您的皮肤服务器账户登录。还没有账户？按压“注册”。";
         public override string SkinServer => "皮肤服务器";
         public override string LittleSkinRecommended => "LittleSkin（推荐的）";
@@ -973,7 +988,7 @@ namespace MinePractice
                 "helper_unavailable" => "一个被需要的部件（mp-helper）不是可用的。",
                 "server_unreachable" => "我们无法到达该服务器。",
                 "bad_file" => "一个文件无法被读取。它可能是损坏的。",
-                "auth_failed" => "皮肤服务器拒绝了登录。",
+                "auth_failed" => "登录被拒绝了。",
                 "account_expired" => "您的登录已经过期。请在“更多功能”中的“账户”里再次登录。",
                 "cancelled" => "它被取消了。",
                 "no_loader_build" => "这个模组加载器尚无适用于该 Minecraft 版本的版本。",

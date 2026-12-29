@@ -37,6 +37,16 @@ module MinePractice
     def jvm_arguments = []
   end
 
+  # A Microsoft account as the game is started with it: the game's own way,
+  # so nothing has to be added.
+  MicrosoftAccount = Data.define(:name, :uuid, :access_token) do
+    def self.for(account) = new(name: account.profile_name, uuid: account.profile_id, access_token: account.access_token)
+
+    def user_type = "msa"
+
+    def jvm_arguments = []
+  end
+
   # A skin-server account as the game is started with it: authlib-injector
   # as a Java agent, pointed at the server, with the server's metadata
   # passed along so the game doesn't fetch it again.

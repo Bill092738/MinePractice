@@ -4,14 +4,16 @@ require "digest"
 require "time"
 require_relative "errors"
 require_relative "json_file"
+require_relative "microsoft"
 require_relative "yggdrasil"
 
 module MinePractice
-  # A skin-server account: one player (profile) on one Yggdrasil server,
+  # A Microsoft or skin-server account: one player (profile) on one server,
   # with the tokens that let it play. The password is never kept.
   #
   # +method+ is "password" (Yggdrasil's authserver: access and client token)
-  # or "browser" (Yggdrasil Connect: access and refresh token, client id).
+  # "browser" (Yggdrasil Connect: access and refresh token, client id) or
+  # "microsoft" (a Minecraft access token, and Microsoft's refresh token).
   Account = Data.define(:id, :server, :server_name, :method, :username, :profile_id, :profile_name,
                         :access_token, :client_token, :refresh_token, :expires_at, :client_id, :issuer,
                         :token_endpoint, :metadata, :added_at) do
@@ -27,6 +29,8 @@ module MinePractice
     rescue ArgumentError
       nil
     end
+
+    def microsoft? = method == Microsoft::METHOD
 
     def to_file = to_h.transform_keys(&:to_s)
 
