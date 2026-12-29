@@ -28,7 +28,7 @@ finishes one or two milestones below and goes all the way to the packages:
 | 0.5.3 | Side quest: the `mp` command line to the standard in [CLI-UX.md](CLI-UX.md), and the Python package | Released |
 | 0.5.4 | Side quest: shader loaders (Iris + Sodium and OptiFine) | Released |
 | 0.6 | M4 complete: custom folder world copy, NeoForge and Forge (modern + legacy) | Released |
-| 0.7 | M5: Modrinth mods and modpacks | Ready for release |
+| 0.7 | M5: Modrinth mods and modpacks | Released |
 | later | M7: Microsoft accounts | |
 
 M6 was moved up to 0.3, before M3: the launcher's own page and README say it
