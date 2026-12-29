@@ -9,6 +9,38 @@ milestone; patch versions bring fixes and smaller additions
 
 ## [Unreleased]
 
+Mods and modpacks from Modrinth (M5).
+
+### Added
+
+- **Modpacks**: **From a modpack** in New instance finds one on Modrinth or
+  opens a `.mrpack` file, and makes a new instance of it, with its mod loader,
+  mods and settings. Optional files are yours to tick. Cancelling or a failed
+  download leaves nothing behind.
+- **Mods**: **Manage mods** in Advanced options lists an instance's mods, also
+  ones you added by hand, turns them on and off and removes them. **Add mods**
+  searches Modrinth for mods that fit, and brings what they need.
+- `mp mods` and `mp modpacks` on the command line, and `mods` and `modpacks`
+  in the Python package.
+- Protocol version 2.3 (`content.*`, `modpack.*`).
+
+### Changed
+
+- **Prepare for shaders** uses the Iris and Sodium an instance already has as
+  mods, instead of adding second copies the game won't start with.
+- Changing the game folder of an instance with mods says first that the mods
+  stay behind.
+
+### Fixed
+
+- A large download whose connection ends early goes on from where it stopped,
+  instead of starting over and giving up after three tries.
+
+### Known limits
+
+- Files from Modrinth have no mirror; the speed from mainland China is
+  untested. So is everything here on Windows.
+
 ## [0.6.0] - 2026-12-28
 
 Mod loaders complete (M4): NeoForge, Forge (modern and legacy), and copying

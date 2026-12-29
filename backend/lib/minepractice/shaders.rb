@@ -8,6 +8,7 @@ require_relative "downloader"
 require_relative "errors"
 require_relative "json_file"
 require_relative "loaders"
+require_relative "modrinth"
 require_relative "zip_reader"
 
 module MinePractice
@@ -25,8 +26,6 @@ module MinePractice
     ].freeze
     IDS = TYPES.map(&:id).freeze
 
-    MODRINTH_API = "https://api.modrinth.com/v2"
-    MODRINTH_SODIUM_ID = "AANobbMI"
     OPTIFINE_API = "https://bmclapi2.bangbang93.com/optifine"
     DEFAULT_IRIS_LOADER = "fabric"
 
@@ -39,8 +38,7 @@ module MinePractice
 
     # Safe single file name check for managed mod jars.
     def self.safe_filename?(name)
-      name.is_a?(String) && !name.empty? && name == File.basename(name) &&
-        !name.include?("/") && !name.include?("\\") && name.end_with?(".jar")
+      Modrinth.safe_filename?(name)
     end
 
     # +http+: a Http/SourcedHttp (or fake in tests).
@@ -48,6 +46,7 @@ module MinePractice
     # +patcher+: callable (java_path, installer_jar, vanilla_jar, output_jar) for OptiFine Patcher.
     def initialize(http:, layout: nil, patcher: nil)
       @http = http
+      @modrinth = Modrinth.new(http: http)
       @layout = layout
       @patcher = patcher || method(:run_optifine_patcher)
     end
@@ -100,8 +99,16 @@ module MinePractice
     # Resolves the Modrinth download descriptors for Iris and its companion
     # Sodium jar on +minecraft+ and +loader_type+ ("fabric" or "quilt").
     # Returns { version:, files: [{ filename:, url:, sha1:, size: }] }.
-    def iris_downloads(minecraft, loader_type, version = nil)
-      entries = fetch_iris_entries(minecraft, loader_type)
+    #
+    # +sodium+ is the Modrinth id of a Sodium version that is already there.
+    # Unless +version+ is given, the Iris made for it is preferred; then
+    # files has only Iris, and keeps_sodium is true.
+    def iris_downloads(minecraft, loader_type, version = nil, sodium: nil)
+      entries = fetch_versions("iris", minecraft, loader_type)
+      if sodium && version.nil? && (match = iris_for_sodium(entries, sodium))
+        return { version: match.fetch("version_number"), files: [primary_file(match, "Iris")], keeps_sodium: true }
+      end
+
       iris = pick_iris_entry(entries, minecraft, loader_type, version)
       iris_file = primary_file(iris, "Iris")
       sodium = resolve_sodium_entry(iris, minecraft, loader_type)
@@ -178,27 +185,15 @@ module MinePractice
     end
 
     def fetch_iris_builds(minecraft, loader_type)
-      fetch_iris_entries(minecraft, loader_type).filter_map do |entry|
-        next unless entry.is_a?(Hash) && entry["version_number"].is_a?(String)
+      fetch_versions("iris", minecraft, loader_type).filter_map do |entry|
+        next unless entry["version_number"].is_a?(String)
 
         Build.new(type: "iris", version: entry["version_number"], stable: entry["version_type"] == "release")
       end
     end
 
-    def fetch_iris_entries(minecraft, loader_type)
-      query = URI.encode_www_form(game_versions: JSON.generate([minecraft]), loaders: JSON.generate([loader_type]))
-      data = @http.get_json("#{MODRINTH_API}/project/iris/version?#{query}")
-      raise BadResponseError, "Modrinth's Iris version list isn't a list" unless data.is_a?(Array)
-
-      data
-    end
-
-    def fetch_sodium_entries(minecraft, loader_type)
-      query = URI.encode_www_form(game_versions: JSON.generate([minecraft]), loaders: JSON.generate([loader_type]))
-      data = @http.get_json("#{MODRINTH_API}/project/sodium/version?#{query}")
-      raise BadResponseError, "Modrinth's Sodium version list isn't a list" unless data.is_a?(Array)
-
-      data
+    def fetch_versions(project, minecraft, loader_type)
+      @modrinth.versions(project, minecraft: minecraft, loaders: [loader_type])
     end
 
     def fetch_optifine_builds(minecraft)
@@ -214,12 +209,18 @@ module MinePractice
       end.reverse
     end
 
+    def iris_for_sodium(entries, sodium)
+      Modrinth.pick(entries.select do |e|
+        e["version_number"].is_a?(String) && Array(e["dependencies"]).any? { |d| d.is_a?(Hash) && d["version_id"] == sodium }
+      end)
+    end
+
     def pick_iris_entry(entries, minecraft, loader_type, version)
-      valid = entries.select { |e| e.is_a?(Hash) && e["version_number"].is_a?(String) }
+      valid = entries.select { |e| e["version_number"].is_a?(String) }
       entry = if version
                 valid.find { |e| e["version_number"] == version }
               else
-                valid.find { |e| e["version_type"] == "release" } || valid.first
+                Modrinth.pick(valid)
               end
       return entry if entry
 
@@ -232,30 +233,18 @@ module MinePractice
 
     def resolve_sodium_entry(iris_entry, minecraft, loader_type)
       dep = Array(iris_entry["dependencies"]).find do |d|
-        d.is_a?(Hash) && d["project_id"] == MODRINTH_SODIUM_ID && d["dependency_type"] != "incompatible"
+        d.is_a?(Hash) && d["project_id"] == Modrinth::SODIUM_ID && d["dependency_type"] != "incompatible"
       end
       if dep && dep["version_id"].is_a?(String) && !dep["version_id"].empty?
-        pinned = @http.get_json("#{MODRINTH_API}/version/#{esc(dep['version_id'])}")
-        return pinned if pinned.is_a?(Hash) && pinned["files"].is_a?(Array)
+        return @modrinth.version(dep["version_id"])
       end
 
-      candidates = fetch_sodium_entries(minecraft, loader_type).select { |e| e.is_a?(Hash) && e["files"].is_a?(Array) }
-      entry = candidates.find { |e| e["version_type"] == "release" } || candidates.first
-      entry or raise no_build("Sodium has no build for Minecraft #{minecraft} (#{loader_type}) yet.")
+      candidates = fetch_versions("sodium", minecraft, loader_type).select { |e| e["files"].is_a?(Array) }
+      Modrinth.pick(candidates) or raise no_build("Sodium has no build for Minecraft #{minecraft} (#{loader_type}) yet.")
     end
 
     def primary_file(entry, label)
-      files = Array(entry["files"]).select { |f| f.is_a?(Hash) && f["url"].is_a?(String) && f["filename"].is_a?(String) }
-      file = files.find { |f| f["primary"] == true } || files.first
-      raise BadResponseError, "#{label} version #{entry['version_number']} has no download file" unless file
-
-      filename = file["filename"]
-      raise BadResponseError, "#{label} download file #{filename.inspect} isn't a valid jar name" unless self.class.safe_filename?(filename)
-
-      hashes = file["hashes"].is_a?(Hash) ? file["hashes"] : {}
-      sha1 = hashes["sha1"]
-      sha1 = nil unless sha1.is_a?(String) && sha1.match?(/\A\h{40}\z/i)
-      { filename: filename, url: file["url"], sha1: sha1&.downcase, size: file["size"].is_a?(Integer) ? file["size"] : nil }
+      Modrinth.file(entry, label).then { |f| { filename: f.filename, url: f.url, sha1: f.sha1, size: f.size } }
     end
 
     def optifine_launchwrapper_library(zip, entry_names, layout)

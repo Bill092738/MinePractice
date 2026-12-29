@@ -150,7 +150,7 @@ namespace MinePractice
                     Children = new Controls { new TextBlock { Text = name, FontSize = 18, FontWeight = Perspex.Media.FontWeight.Light }, below },
                 },
             };
-            block.Click += async (sender, e) => await Install(type, name, latest!);
+            block.Click += async (sender, e) => await Install(type, name, latest!, exact: false);
             _available.Add(available);
             return block;
         }
@@ -166,7 +166,7 @@ namespace MinePractice
             var build = await LoaderVersionsDialog.Run(_all, s.AllShaderVersions, s.AllShaderVersionsHint);
             if (build != null)
             {
-                await Install(build.Type, build.Name, build.Version);
+                await Install(build.Type, build.Name, build.Version, exact: true);
             }
         }
 
@@ -185,7 +185,9 @@ namespace MinePractice
             _progress.Value = 0;
         }
 
-        private async Task Install(string type, string name, string version)
+        // Without an exact version the backend chooses: the latest, or the Iris
+        // and Sodium a modpack brought, which its other mods are made for.
+        private async Task Install(string type, string name, string version, bool exact)
         {
             if (_busy)
             {
@@ -195,7 +197,7 @@ namespace MinePractice
             var s = Strings.Current;
             SetBusy(true);
             _status.Foreground = Ui.Muted;
-            _status.Text = s.Installing($"{name} {version}");
+            _status.Text = s.Installing(exact ? $"{name} {version}" : name);
             try
             {
                 var plan = _instance.Folder == "shared"
@@ -221,14 +223,21 @@ namespace MinePractice
                     }
                 });
                 var result = await FolderCopyDialog.Run(_backend, _instance, plan, false, (resolutions, operation, progress) =>
-                    _backend.RequestAsync("instances.prepare_shaders", new JObject
+                {
+                    var request = new JObject
                     {
                         ["id"] = _instance.Id,
                         ["shader"] = type,
-                        ["shader_version"] = version,
                         ["resolutions"] = resolutions,
                         ["operation"] = operation,
-                    }, progress), events);
+                    };
+                    if (exact)
+                    {
+                        request["shader_version"] = version;
+                    }
+
+                    return _backend.RequestAsync("instances.prepare_shaders", request, progress);
+                }, events);
                 if (result != null)
                 {
                     Close(result["instance"]);

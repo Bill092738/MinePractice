@@ -364,8 +364,8 @@ namespace MinePractice
 
             if (loader != null)
             {
-                var open = Ui.Button(s.OpenModsFolder);
-                open.Click += async (sender, e) => await OpenFolder("mods");
+                var manage = Ui.Button(s.ManageMods);
+                manage.Click += async (sender, e) => await ModsDialog.Run(_backend, _instance!);
                 var change = Ui.Button(s.ChangeLoaderVersion);
                 change.Click += async (sender, e) => await PrepareForMods();
                 var uninstall = Ui.Button(s.UninstallLoader);
@@ -378,7 +378,7 @@ namespace MinePractice
                     Gap = 6,
                     Margin = new Thickness(0, 8, 0, 0),
                     HorizontalAlignment = HorizontalAlignment.Left,
-                    Children = new Controls { open, change, uninstall },
+                    Children = new Controls { manage, change, uninstall },
                 });
             }
             else
@@ -637,6 +637,13 @@ namespace MinePractice
             }
 
             var plan = await _backend.RequestAsync("instances.folder_plan", planRequest);
+            var left = (int?)plan["mods_left_behind"] ?? 0;
+            if (left > 0 && !await ConfirmDialog.Ask(
+                    Strings.Current.ModsStayBehindTitle, Strings.Current.ModsStayBehind(left, instance.GameDir), Strings.Current.Continue))
+            {
+                return false;
+            }
+
             var result = await FolderCopyDialog.Run(_backend, instance, plan, folder == "shared", (resolutions, operation, events) =>
             {
                 var request = new JObject

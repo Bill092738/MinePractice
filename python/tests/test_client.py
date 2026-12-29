@@ -28,7 +28,7 @@ class HandshakeTest(unittest.TestCase):
         with fake() as mp:
             self.assertEqual(mp.version, "9.9.9")
             self.assertEqual(mp.protocol, (2, 1))
-            self.assertEqual(mp.hello()["seen"], {"protocol": 2, "protocol_minor": 2})
+            self.assertEqual(mp.hello()["seen"], {"protocol": 2, "protocol_minor": 3})
             self.assertTrue(mp.supports("instances.list"))
             self.assertFalse(mp.supports("instances.prepare_mods"))
 

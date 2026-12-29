@@ -47,6 +47,8 @@ One function per protocol method, so an editor can complete them:
 | `mp.instances.prepare_mods(id, loader="fabric", loader_version=, resolutions=)`, `.remove_loader(id)` | mod loaders |
 | `mp.instances.folder_plan(id, folder)`, `.change_folder(id, folder, resolutions=)`, `.open_folder(id, folder=)` | game folders |
 | `mp.loaders.list(minecraft)` | Fabric's and Quilt's versions |
+| `mp.mods.search(query, instance=)`, `.list(id)`, `.plan(id, project)`, `.install(id, project)`, `.set_enabled(id, mod, enabled)`, `.remove(id, mod)` | mods from Modrinth |
+| `mp.modpacks.search(query)`, `.inspect(project)`, `.import_pack(project, file=, name=, optional=)` | modpacks, as new instances |
 | `mp.settings.get()`, `mp.settings.set(**values)` | settings |
 | `mp.accounts.list()`, `.login(username, password, server=, profile=)`, `.login_browser(server, on_code=)`, `.select(id)`, `.remove(id)`, ... | skin-server accounts |
 | `mp.servers.list(instance)`, `mp.ping(address)` | server status (needs mp-helper) |
@@ -56,7 +58,8 @@ One function per protocol method, so an editor can complete them:
 Results are the protocol's JSON objects as dicts, fields this package
 doesn't know yet included. A failed request raises `MinePracticeError`, whose
 `code` is the protocol's error code (`"instance_running"`, `"http_error"`,
-...). Ctrl+C during `prepare_mods` or `change_folder` cancels the operation,
+...). Ctrl+C during a long operation (`prepare_mods`, `change_folder`,
+`mods.install`, `modpacks.import_pack`, ...) cancels the operation,
 waits until nothing is half done, then raises `KeyboardInterrupt`.
 
 ## Versions

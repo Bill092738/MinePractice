@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "fileutils"
+require "securerandom"
 require "time"
 require_relative "errors"
 require_relative "json_file"
@@ -78,6 +79,8 @@ module MinePractice
   class Instances
     FOLDERS = %w[shared own custom].freeze
     MAX_NAME = 40
+    STAGING_PREFIX = ".importing-"
+    STAGING_MAX_AGE = 24 * 60 * 60
     # Folder names Windows doesn't allow.
     RESERVED = /\A(con|prn|aux|nul|com\d|lpt\d)\z/
     SHARED_WITH_MODS = "Instances with mods need a game folder of their own"
@@ -97,7 +100,7 @@ module MinePractice
     # (times only have whole seconds) go by id, so the order never changes.
     def all
       ids = Dir.exist?(@layout.instances) ? Dir.children(@layout.instances) : []
-      ids.filter_map { |id| load(id) }
+      ids.reject { |id| id.start_with?(STAGING_PREFIX) }.filter_map { |id| load(id) }
          .sort { |a, b| [b.last_played_at || "", b.created_at || "", a.id] <=> [a.last_played_at || "", a.created_at || "", b.id] }
     end
 
@@ -115,6 +118,44 @@ module MinePractice
                               custom_folder: nil, java_path: nil, created_at: now, last_played_at: nil,
                               loader: nil, played_with_mods: false, shader: nil)
       save(instance)
+    end
+
+    # Raises InvalidRequestError if a new instance can't be called +name+.
+    def check_new_name(name) = check_unique_name(name)
+
+    # +name+, or as much of it as fits, with a number if it's taken.
+    def free_name(name)
+      base = name.gsub(/[[:cntrl:]]+/, " ").strip
+      base = "Modpack" if base.empty?
+      taken = all.map(&:name)
+      (1..).each do |n|
+        suffix = n == 1 ? "" : " #{n}"
+        candidate = base[0, MAX_NAME - suffix.length].strip + suffix
+        return candidate unless taken.include?(candidate)
+      end
+    end
+
+    # A folder to build a new instance in, which #adopt turns into one. Old
+    # ones, left by a crash, are removed; a recent one may belong to another
+    # copy of the launcher that is still at work.
+    def staging_dir
+      Dir.glob(File.join(@layout.instances, "#{STAGING_PREFIX}*"), File::FNM_DOTMATCH).each do |dir|
+        FileUtils.rm_rf(dir) if File.mtime(dir) < Time.now - STAGING_MAX_AGE
+      end
+      File.join(@layout.instances, "#{STAGING_PREFIX}#{SecureRandom.hex(6)}").tap { |dir| FileUtils.mkdir_p(dir) }
+    end
+
+    # Makes the instance built in +staging+ (its game folder is game/ in
+    # there) real, all at once.
+    def adopt(staging, name:, version:, loader:)
+      name = check_unique_name(name)
+      saved_loader = loader && (Instance.loader_from(loader) || raise(ArgumentError, "bad loader"))
+      instance = Instance.new(id: unique_id(name), name: name, version: version, folder: "own", custom_folder: nil,
+                              java_path: nil, created_at: now, last_played_at: nil, loader: saved_loader,
+                              played_with_mods: false, shader: nil)
+      JsonFile.write(File.join(staging, "instance.json"), instance.to_file)
+      File.rename(staging, @layout.instance_dir(instance.id))
+      instance
     end
 
     # +changes+: any of "name", "version", "folder", "custom_folder",

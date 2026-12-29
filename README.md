@@ -25,12 +25,12 @@ The name is *mine* (Minecraft, and "my own") + *practice*. It is also a
 learning project: the UI runs on an early version of the framework that later
 became Avalonia, which lives in this repository and gets fixed as needed.
 
-> **Status: early development.** Version 0.5 can download and start any
-> Minecraft version, vanilla or with Fabric or Quilt, offline or with a
-> LittleSkin account. It keeps several instances side by side, each with its
+> **Status: early development.** It can download and start any Minecraft
+> version, vanilla or with Fabric, Forge, NeoForge or Quilt, offline or with a
+> LittleSkin account, and it installs mods and modpacks from Modrinth. It keeps several instances side by side, each with its
 > own game folder if you want, and brings Java 25 for current Minecraft (older
-> versions get their Java downloaded by the launcher). NeoForge and Forge come
-> next, then Modrinth mods and modpacks (0.6). See the
+> versions get their Java downloaded by the launcher). Microsoft accounts come
+> later. See the
 > [changelog](CHANGELOG.md) and the
 > [roadmap](docs/ROADMAP.md).
 
@@ -57,10 +57,10 @@ Planned features. Checked ones work today.
 - [x] **Instances.** Each instance has its own version. They share your worlds, or get a game folder of their own for mods.
 - [x] **Server status.** See which of your multiplayer servers are online, with their players and message of the day, or check any address. In **More features**.
 - [x] **Reliable downloads.** Parallel downloads with checksum checks and resume, and an optional [BMCLAPI](https://bmclapidoc.bangbang93.com) mirror for faster downloads in mainland China.
-- [x] **Mod loaders.** Fabric or Quilt for an instance, from **Prepare for mods** in Advanced options. The instance gets a game folder of its own, and your worlds are copied there.
+- [x] **Mod loaders.** Fabric, Forge, NeoForge or Quilt for an instance, from **Prepare for mods** in Advanced options. The instance gets a game folder of its own, and your worlds are copied there.
 - [x] **A command line.** `mp` does what the window does, from a terminal: help for every command, suggestions for typos, lists to choose from with the arrow keys, Chinese, and tab completion for bash, zsh, fish and PowerShell. It offers to put itself on your PATH the first time. See [docs/CLI.md](docs/CLI.md).
 - [x] **From Python.** The [`minepractice` package](python/README.md) drives the launcher from a Python program or the REPL.
-- [ ] **Mods and modpacks.** NeoForge and Forge; mods and `.mrpack` modpacks from [Modrinth](https://modrinth.com).
+- [x] **Mods and modpacks.** Search [Modrinth](https://modrinth.com) and add mods with everything they need, or turn a modpack (from Modrinth or a `.mrpack` file) into a new instance. These files come from Modrinth's own servers; how fast that is from mainland China is untested.
 - [ ] **Simple packages.** An AppImage on Linux. An MSI on Windows that installs for your user only, so it needs no admin rights.
 
 ## Download

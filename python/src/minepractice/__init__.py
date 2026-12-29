@@ -60,6 +60,8 @@ class MinePractice:
         self.versions = Versions(self)
         self.loaders = Loaders(self)
         self.shaders = Shaders(self)
+        self.mods = Mods(self)
+        self.modpacks = Modpacks(self)
         self.settings = Settings(self)
         self.accounts = Accounts(self)
         self.servers = Servers(self)
@@ -242,6 +244,60 @@ class Shaders(_Part):
     def list(self, minecraft: str, *, loader: Optional[str] = None) -> Json:
         """Iris's and OptiFine's versions for a Minecraft version."""
         return self._mp.call("shaders.list", without_none(minecraft=minecraft, loader=loader))
+
+
+class Mods(_Part):
+    """An instance's mods, from Modrinth. The instance needs a mod loader."""
+
+    def search(self, query: str = "", *, instance: Optional[str] = None, offset: int = 0, limit: int = 20) -> Json:
+        """Mods on Modrinth, only those that fit the instance if one is given."""
+        return self._mp.call("content.search", without_none(type="mod", query=query, instance=instance,
+                                                            offset=offset, limit=limit))
+
+    def versions(self, project: str, *, instance: Optional[str] = None) -> Json:
+        return self._mp.call("content.versions", without_none(project=project, instance=instance))
+
+    def list(self, id: str) -> Json:
+        return self._mp.call("content.list", {"id": id})
+
+    def plan(self, id: str, project: str, *, version_id: Optional[str] = None) -> Json:
+        """What installing a mod would add, replace and keep. Changes nothing."""
+        return self._mp.call("content.plan", without_none(id=id, project=project, version_id=version_id))
+
+    def install(self, id: str, project: str, *, version_id: Optional[str] = None, operation: Optional[str] = None,
+                on_progress: Optional[Callback] = None) -> Json:
+        """Installs a mod and everything it needs. Ctrl+C cancels cleanly."""
+        operation = operation or _operation_name()
+        params = without_none(id=id, project=project, version_id=version_id, operation=operation)
+        return self._mp.call("content.install", params, on_event=progress_events(on_progress), operation=operation)
+
+    def set_enabled(self, id: str, mod: str, enabled: bool) -> Json:
+        return self._mp.call("content.set_enabled", {"id": id, "mod": mod, "enabled": enabled})
+
+    def remove(self, id: str, mod: str) -> Json:
+        return self._mp.call("content.remove", {"id": id, "mod": mod})
+
+
+class Modpacks(_Part):
+    """Modrinth modpacks: pass a project (id or short name), or the full path of a .mrpack file."""
+
+    def search(self, query: str = "", *, offset: int = 0, limit: int = 20) -> Json:
+        return self._mp.call("content.search", {"type": "modpack", "query": query, "offset": offset, "limit": limit})
+
+    def inspect(self, project: Optional[str] = None, *, file: Optional[str] = None,
+                version_id: Optional[str] = None) -> Json:
+        """What importing it would install."""
+        return self._mp.call("modpack.inspect", without_none(project=project, file=file, version_id=version_id))
+
+    def import_pack(self, project: Optional[str] = None, *, file: Optional[str] = None,
+                    version_id: Optional[str] = None, name: Optional[str] = None, optional: Any = None,
+                    operation: Optional[str] = None, on_progress: Optional[Callback] = None) -> Json:
+        """Makes a new instance from a modpack. optional: paths of optional
+        files to install too, or True for all. Ctrl+C cancels cleanly."""
+        operation = operation or _operation_name()
+        params = without_none(project=project, file=file, version_id=version_id, name=name, optional=optional,
+                              operation=operation)
+        return self._mp.call("modpack.import", params, on_event=progress_events(on_progress), operation=operation)
 
 
 class Settings(_Part):

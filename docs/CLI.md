@@ -86,7 +86,22 @@ Quilt: latest 0.30.2; 312 versions, newest 0.31.0-beta.8 (beta), 0.31.0-beta.7 (
 
 $ mp instances prepare-mods 1.21.4
 1.21.4 has Fabric 0.20.1 and plays in ~/.local/share/minepractice/instances/1.21.4/game. Put mods in its mods folder.
+
+$ mp mods search 1.21.4 "mod menu"
+$ mp mods add 1.21.4 modmenu
+$ mp mods list 1.21.4
 ```
+
+`mp mods add` also installs what the mod needs, and says what that is; in a
+terminal it asks first. A whole modpack becomes a new instance:
+
+```text
+$ mp modpacks import fabulously-optimized
+Imported Fabulously Optimized (id fabulously-optimized, Minecraft 1.21.1)
+$ mp modpacks import ./MyPack.mrpack --name "My pack"
+```
+
+Mods are programs that run with your rights: add only ones you trust.
 
 ## Help
 
@@ -213,7 +228,7 @@ instances and accounts. cmd has no programmable completion.
 ## In scripts
 
 - Results go to stdout; progress, questions, warnings and errors to stderr.
-- `--json` on `versions`, `instances`, `accounts`, `loaders`, `settings`,
+- `--json` on `versions`, `instances`, `mods`, `modpacks search`, `accounts`, `loaders`, `settings`,
   `servers`, `ping` and `paths` prints the launcher's own JSON, the same
   in every language.
 - Exit codes: 0 when it worked, 1 when it couldn't be done, 2 when the

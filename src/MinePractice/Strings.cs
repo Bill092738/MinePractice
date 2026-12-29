@@ -161,6 +161,54 @@ namespace MinePractice
         public abstract string Install { get; }
         public abstract string PickLoaderVersionFirst { get; }
 
+        // Mods and modpacks
+        public abstract string FromModpack { get; }
+        public abstract string FromModpackHint { get; }
+        public abstract string OpenModpackFile { get; }
+        public abstract string ModpackFiles { get; }
+        public abstract string Open { get; }
+        public abstract string PickModpackFirst { get; }
+        public abstract string ReadingModpack { get; }
+        public abstract string ImportModpack { get; }
+        public abstract string Import { get; }
+        public abstract string ModpackPlays(string minecraft, string? loader);
+        public abstract string ModpackSize(int files, double megabytes);
+        public abstract string ModpackTrust(int jars);
+        public abstract string OptionalFiles { get; }
+        public abstract string ImportCancelled { get; }
+        public abstract string Cancelling { get; }
+        public abstract string UnpackingModpack { get; }
+        public abstract string Searching { get; }
+        public abstract string NothingFound { get; }
+        public abstract string CouldNotSearch(string error);
+        public abstract string ByAuthor(string author, long downloads);
+        public abstract string Installed { get; }
+        public abstract string ManageMods { get; }
+        public abstract string AddMods { get; }
+        public abstract string AddModsHint(string version, string loader);
+        public abstract string PickModFirst { get; }
+        public abstract string CheckingMod { get; }
+        public abstract string ModAlreadyThere(string mod);
+        public abstract string ModsAdded(string mods);
+        public abstract string AlsoInstalls(string mods);
+        public abstract string Replaces(string mods);
+        public abstract string NeededButOff(string mods);
+        public abstract string WantsOtherVersion(string mods);
+        public abstract string TurnOff { get; }
+        public abstract string TurnOn { get; }
+        public abstract string IsOff { get; }
+        public abstract string RemoveModTitle(string mod);
+        public abstract string RemoveModMessage { get; }
+        public abstract string OthersNeedIt(string mods);
+        public abstract string FromThePack { get; }
+        public abstract string NeededByOthers { get; }
+        public abstract string ReadingMods { get; }
+        public abstract string NoModsYet { get; }
+        public abstract string ModsOffline { get; }
+        public abstract string ModCount(int count);
+        public abstract string ModsStayBehindTitle { get; }
+        public abstract string ModsStayBehind(int count, string folder);
+
         // Shaders (Advanced options and the shader dialogs)
         public abstract string PrepareForShaders { get; }
         public abstract string PrepareForShadersWithLoaderHint { get; }
@@ -421,6 +469,53 @@ namespace MinePractice
         public override string Beta => "beta";
         public override string Install => "Install";
         public override string PickLoaderVersionFirst => "Pick a version first.";
+
+        public override string FromModpack => "From a modpack";
+        public override string FromModpackHint => "A modpack is a collection of mods that somebody put together. It becomes a new instance, with a game folder of its own. These are from Modrinth.";
+        public override string OpenModpackFile => "Open a file…";
+        public override string ModpackFiles => "Modrinth modpacks";
+        public override string Open => "Open";
+        public override string PickModpackFirst => "Pick a modpack first.";
+        public override string ReadingModpack => "Reading the modpack…";
+        public override string ImportModpack => "Import a modpack";
+        public override string Import => "Import";
+        public override string ModpackPlays(string minecraft, string? loader) => $"Minecraft {minecraft}" + (loader == null ? string.Empty : $" with {loader}");
+        public override string ModpackSize(int files, double megabytes) => $"{files} files to download, {megabytes:0} MB in all. Minecraft itself may come on top.";
+        public override string ModpackTrust(int jars) => jars == 0 ? "Mods are programs: import only modpacks you trust." : $"Mods are programs. {jars} of these came inside the pack, not from Modrinth: import it only if you trust its author.";
+        public override string OptionalFiles => "Optional: tick what you want";
+        public override string ImportCancelled => "The import was cancelled. Nothing was changed.";
+        public override string Cancelling => "Cancelling…";
+        public override string UnpackingModpack => "Unpacking the modpack's files…";
+        public override string Searching => "Searching…";
+        public override string NothingFound => "Nothing found.";
+        public override string CouldNotSearch(string error) => $"Couldn't search Modrinth: {error}";
+        public override string ByAuthor(string author, long downloads) => $"by {author} · {downloads:N0} downloads";
+        public override string Installed => "Installed";
+        public override string ManageMods => "Manage mods…";
+        public override string AddMods => "Add mods";
+        public override string AddModsHint(string version, string loader) => $"Mods from Modrinth for Minecraft {version} and {loader}. What a mod needs comes with it. Mods are programs: add only ones you trust.";
+        public override string PickModFirst => "Pick a mod first.";
+        public override string CheckingMod => "Checking what the mod needs…";
+        public override string ModAlreadyThere(string mod) => $"{mod} is already there, in the version that fits best.";
+        public override string ModsAdded(string mods) => $"Added: {mods}";
+        public override string AlsoInstalls(string mods) => $"This also installs what it needs: {mods}.";
+        public override string Replaces(string mods) => $"This replaces {mods}.";
+        public override string NeededButOff(string mods) => $"It needs mods that are turned off: {mods}. Turn them on afterwards.";
+        public override string WantsOtherVersion(string mods) => $"It asks for another version of {mods} than the one you have, which stays. If the game doesn't start, look there first.";
+        public override string TurnOff => "Turn off";
+        public override string TurnOn => "Turn on";
+        public override string IsOff => "Off";
+        public override string RemoveModTitle(string mod) => $"Remove {mod}?";
+        public override string RemoveModMessage => "Its file is deleted. You can add it again later.";
+        public override string OthersNeedIt(string mods) => $"These mods need it and may not work without it: {mods}.";
+        public override string FromThePack => "From the modpack";
+        public override string NeededByOthers => "Needed by another mod";
+        public override string ReadingMods => "Looking at the mods…";
+        public override string NoModsYet => "No mods yet.";
+        public override string ModsOffline => "No connection: some mods show only their file names.";
+        public override string ModCount(int count) => count == 1 ? "1 mod" : $"{count} mods";
+        public override string ModsStayBehindTitle => "The mods stay behind";
+        public override string ModsStayBehind(int count, string folder) => $"Only worlds are copied to the new folder. The instance's {count} mods stay in {folder}, and it won't load them until you copy them yourself.";
 
         public override string PrepareForShaders => "Prepare for shaders";
         public override string PrepareForShadersWithLoaderHint => "Install Iris and Sodium for this instance.";
@@ -695,6 +790,53 @@ namespace MinePractice
         public override string Install => "安装";
         public override string PickLoaderVersionFirst => "请首先挑选一个版本。";
 
+        public override string FromModpack => "从整合包";
+        public override string FromModpackHint => "整合包是某人放在一起的一组模组。它会成为一个新的实例，具有其自己的游戏文件夹。这些来自 Modrinth。";
+        public override string OpenModpackFile => "打开文件…";
+        public override string ModpackFiles => "Modrinth 整合包";
+        public override string Open => "打开";
+        public override string PickModpackFirst => "请首先选择一个整合包。";
+        public override string ReadingModpack => "正在读取整合包…";
+        public override string ImportModpack => "导入整合包";
+        public override string Import => "导入";
+        public override string ModpackPlays(string minecraft, string? loader) => $"Minecraft {minecraft}" + (loader == null ? string.Empty : $"，使用 {loader}");
+        public override string ModpackSize(int files, double megabytes) => $"要下载 {files} 个文件，总共 {megabytes:0} MB。可能还需要下载 Minecraft 自身。";
+        public override string ModpackTrust(int jars) => jars == 0 ? "模组是程序：请仅导入您信任的整合包。" : $"模组是程序。其中 {jars} 个来自整合包的内部，而不是来自 Modrinth：请仅在您信任它的作者时导入它。";
+        public override string OptionalFiles => "可选：请勾选您想要的";
+        public override string ImportCancelled => "导入被取消了。没有任何东西被更改。";
+        public override string Cancelling => "正在取消…";
+        public override string UnpackingModpack => "正在解包整合包的文件…";
+        public override string Searching => "正在搜索…";
+        public override string NothingFound => "没有找到任何东西。";
+        public override string CouldNotSearch(string error) => $"无法搜索 Modrinth：{error}";
+        public override string ByAuthor(string author, long downloads) => $"作者 {author} · {downloads:N0} 次下载";
+        public override string Installed => "已安装";
+        public override string ManageMods => "管理模组…";
+        public override string AddMods => "添加模组";
+        public override string AddModsHint(string version, string loader) => $"来自 Modrinth 的模组，适用于 Minecraft {version} 和 {loader}。一个模组所需要的东西会随它而来。模组是程序：请仅添加您信任的那些。";
+        public override string PickModFirst => "请首先选择一个模组。";
+        public override string CheckingMod => "正在检查该模组需要什么…";
+        public override string ModAlreadyThere(string mod) => $"{mod} 已经在那里了，并且是最合适的版本。";
+        public override string ModsAdded(string mods) => $"已添加：{mods}";
+        public override string AlsoInstalls(string mods) => $"这也会安装它所需要的：{mods}。";
+        public override string Replaces(string mods) => $"这会替换 {mods}。";
+        public override string NeededButOff(string mods) => $"它需要已停用的模组：{mods}。请在之后启用它们。";
+        public override string WantsOtherVersion(string mods) => $"它要求 {mods} 的另一个版本，而您拥有的那个会被保留。如果游戏无法启动，请首先查看那里。";
+        public override string TurnOff => "停用";
+        public override string TurnOn => "启用";
+        public override string IsOff => "已停用";
+        public override string RemoveModTitle(string mod) => $"移除 {mod}？";
+        public override string RemoveModMessage => "它的文件会被删除。您可以稍后再次添加它。";
+        public override string OthersNeedIt(string mods) => $"这些模组需要它，没有它可能不工作：{mods}。";
+        public override string FromThePack => "来自整合包";
+        public override string NeededByOthers => "被另一个模组需要";
+        public override string ReadingMods => "正在查看模组…";
+        public override string NoModsYet => "还没有模组。";
+        public override string ModsOffline => "没有连接：一些模组仅显示它们的文件名。";
+        public override string ModCount(int count) => $"{count} 个模组";
+        public override string ModsStayBehindTitle => "模组会留在原处";
+        public override string ModsStayBehind(int count, string folder) => $"只有世界会被复制到新的文件夹。该实例的 {count} 个模组停留在 {folder} 中，在您自己复制它们之前，它不会加载它们。";
+
         public override string PrepareForShaders => "为添加光影作准备";
         public override string PrepareForShadersWithLoaderHint => "为此实例安装 Iris 和 Sodium。";
         public override string SharedNeedsNoModsOrShaders => "具有模组或光影的实例需要其自己的文件夹。";
@@ -837,6 +979,13 @@ namespace MinePractice
                 "no_loader_build" => "这个模组加载器尚无适用于该 Minecraft 版本的版本。",
                 "no_shader_build" => "这个光影加载器尚无适用于该 Minecraft 版本的版本。",
                 "incompatible_loader" => "这个光影加载器与当前的模组加载器不兼容。",
+                "bad_modpack" => "这个整合包无法被使用。",
+                "unknown_project" => "Modrinth 没有叫做这个的东西。",
+                "unknown_mod" => "该实例没有这个模组。",
+                "no_loader" => "该实例还没有模组加载器。请首先为添加模组作准备。",
+                "no_fitting_version" => "没有适合该实例的版本。",
+                "incompatible_mods" => "这些模组不能一起工作。",
+                "managed_by_shader" => "这个模组由光影加载器安装。请改为在那里卸载它。",
                 "folder_conflict" => "要复制的世界已经更改了，或者有一个世界还没有答案。请再试一次。",
                 "disk_full" => "磁盘已满。没有任何东西被更改。",
                 "copy_failed" => "复制您的世界失败了。没有任何东西被更改。",

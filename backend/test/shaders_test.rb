@@ -3,9 +3,9 @@
 require_relative "test_helper"
 
 class ShadersTest < Minitest::Test
-  MODRINTH = MinePractice::Shaders::MODRINTH_API
+  MODRINTH = MinePractice::Modrinth::API
   OPTIFINE = MinePractice::Shaders::OPTIFINE_API
-  SODIUM_ID = MinePractice::Shaders::MODRINTH_SODIUM_ID
+  SODIUM_ID = MinePractice::Modrinth::SODIUM_ID
   FABRIC = "https://meta.fabricmc.net/v2"
   JAVA_ALL = MinePractice::JavaRuntime::ALL_URL
 

@@ -52,7 +52,7 @@ const chinese = {
     "用密码登录 LittleSkin 或其他皮肤站，带着自己的皮肤玩；也可以离线玩，取什么名字都行。已安装的版本没有网络也能启动。LittleSkin 的浏览器登录正在与 LittleSkin 协调中。",
   "features.next.title": "模组和光影",
   "features.next.text":
-    "在高级选项里点一下，就能为实例装好 Fabric、Forge、NeoForge 或 Quilt，也能装上 Iris 或 OptiFine 来使用光影。实例会有自己的游戏文件夹，你的存档也会复制过去。接下来是 Modrinth 的模组和整合包。",
+    "在高级选项里点一下，就能为实例装好 Fabric、Forge、NeoForge 或 Quilt，也能装上 Iris 或 OptiFine 来使用光影。实例会有自己的游戏文件夹，你的存档也会复制过去。模组和整合包可以直接从 Modrinth 安装，需要的依赖会一起装好。",
   "features.next.link": "查看路线图",
 
   "download.title": "下载",
@@ -143,7 +143,7 @@ const hebrew: Strings = {
     "התחברו ל‑LittleSkin או לשרת סקינים אחר עם הסיסמה שלכם ושחקו עם הסקין שלכם, או שחקו במצב לא מקוון בכל שם שתבחרו. גרסאות מותקנות מופעלות גם ללא חיבור לאינטרנט. ההתחברות ל‑LittleSkin דרך הדפדפן נמצאת בתהליך תיאום מול LittleSkin.",
   "features.next.title": "מודים ושיידרים",
   "features.next.text":
-    `לחיצה אחת ב"אפשרויות מתקדמות" מכינה עותק ל‑Fabric,${rlm} ל‑Forge,${rlm} ל‑NeoForge או ל‑Quilt,${rlm} או לשיידרים עם Iris או OptiFine.${rlm} העותק מקבל תיקיית משחק משלו, עם עותקים של העולמות שלכם. בהמשך יגיעו מודים וערכות מודים מ‑Modrinth.`,
+    `לחיצה אחת ב"אפשרויות מתקדמות" מכינה עותק ל‑Fabric,${rlm} ל‑Forge,${rlm} ל‑NeoForge או ל‑Quilt,${rlm} או לשיידרים עם Iris או OptiFine.${rlm} העותק מקבל תיקיית משחק משלו, עם עותקים של העולמות שלכם. מודים וערכות מודים מותקנים ישירות מ‑Modrinth,${rlm} עם כל מה שהם צריכים.`,
   "features.next.link": "למפת הדרכים",
 
   "download.title": "הורדה",
@@ -226,7 +226,7 @@ const arabic: Strings = {
     "سجّل الدخول إلى LittleSkin أو خادم سكنات آخر بكلمة مرورك والعب بالسكن الخاص بك، أو العب دون اتصال بأي اسم. تعمل الإصدارات المثبّتة دون اتصال بالإنترنت. أما تسجيل الدخول إلى LittleSkin عبر المتصفح فيجري ترتيبه مع LittleSkin.",
   "features.next.title": "المودات والشيدرز",
   "features.next.text":
-    "نقرة واحدة في «الخيارات المتقدمة» تجهّز النسخة لـFabric أو Forge أو NeoForge أو Quilt، أو للشيدرز عبر Iris أو OptiFine. وتحصل النسخة على مجلد لعبة خاص بها فيه نُسخ من عوالمك. ويأتي بعد ذلك دعم المودات وحزم المودات من Modrinth.",
+    "نقرة واحدة في «الخيارات المتقدمة» تجهّز النسخة لـFabric أو Forge أو NeoForge أو Quilt، أو للشيدرز عبر Iris أو OptiFine. وتحصل النسخة على مجلد لعبة خاص بها فيه نُسخ من عوالمك. وتُثبَّت المودات وحزم المودات مباشرةً من Modrinth مع كل ما تحتاج إليه.",
   "features.next.link": "اطّلع على خارطة الطريق",
 
   "download.title": "التنزيل",

@@ -28,7 +28,7 @@ finishes one or two milestones below and goes all the way to the packages:
 | 0.5.3 | Side quest: the `mp` command line to the standard in [CLI-UX.md](CLI-UX.md), and the Python package | Released |
 | 0.5.4 | Side quest: shader loaders (Iris + Sodium and OptiFine) | Released |
 | 0.6 | M4 complete: custom folder world copy, NeoForge and Forge (modern + legacy) | Released |
-| 0.7 | M5: Modrinth mods and modpacks | |
+| 0.7 | M5: Modrinth mods and modpacks | Ready for release |
 | later | M7: Microsoft accounts | |
 
 M6 was moved up to 0.3, before M3: the launcher's own page and README say it
@@ -173,13 +173,16 @@ Accounts with skins, without needing Microsoft or Mojang.
 
 **Done when:** a Fabric instance with Fabric API starts.
 
-## M5: Content
+## M5: Content ✅
 
-- [ ] Search and install mods from Modrinth (open API), including dependencies.
-- [ ] Import `.mrpack` modpacks.
+Design: [CONTENT.md](CONTENT.md).
+
+- [x] Search and install mods from Modrinth (open API), including dependencies.
+- [x] Import `.mrpack` modpacks.
 - [ ] (Optional) CurseForge: needs an API key.
 
-**Done when:** a Modrinth modpack can be imported and launched.
+**Done when:** a Modrinth modpack can be imported and launched. ✔ (Fabulously
+Optimized 6.5.0, checked on Linux with software rendering.)
 
 ## M7: Microsoft accounts
 
@@ -212,7 +215,9 @@ Improvements to the vendored Perspex, done as they're needed:
 
 - [ ] Chinese input: the GTK backend commits text from the input method, but
       doesn't show what's being typed (preedit). Check fcitx.
-- [ ] File/folder picker: alpha2 has none. Wrap GTK's `FileChooserDialog`.
+- [x] File picker: alpha2 has none, so `FilePicker.cs` wraps GTK's
+      `FileChooserDialog` and Windows' common dialog (untested there).
+- [ ] Folder picker, for custom game folders.
 - [x] "Cairo.Pattern is leaking" warnings: the Cairo backend never disposed
       its patterns. Fixed (VENDOR.md, change 5).
 - [ ] Port the upstream unit tests to the SDK build (would catch regressions

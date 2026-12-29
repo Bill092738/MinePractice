@@ -64,6 +64,10 @@ module MinePractice
       def instances = File.join(root, "instances")
       def instance_dir(id) = File.join(instances, id)
       def instance_file(id) = File.join(instance_dir(id), "instance.json")
+      # What is known about the instance's mods, and the modpack it came from.
+      def content_file(id) = File.join(instance_dir(id), "content.json")
+      # Modpacks between looking at one and importing it.
+      def modpack_cache = File.join(root, "modpacks")
       # An instance's own game folder, when it doesn't share game_dir.
       def instance_game_dir(id) = File.join(instance_dir(id), "game")
       def settings_file = File.join(root, "settings.json")
