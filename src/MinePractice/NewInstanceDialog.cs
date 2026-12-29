@@ -13,7 +13,8 @@ using Perspex.Layout;
 namespace MinePractice
 {
     /// <summary>
-    /// Creates an instance: pick a Minecraft version, optionally rename it.
+    /// Creates an instance: pick a Minecraft version, optionally rename it, or
+    /// go on to <see cref="ModpackDialog"/>.
     /// Completes with the new instance's id, or null if cancelled.
     /// </summary>
     public sealed class NewInstanceDialog : Window
@@ -54,6 +55,15 @@ namespace MinePractice
             _create.Click += (s, e) => Create();
             var cancel = Ui.Button(s.Cancel);
             cancel.Click += (s, e) => Close();
+            var modpack = Ui.Button(s.FromModpack + "…");
+            modpack.Click += async (sender, e) =>
+            {
+                var id = await ModpackDialog.Run(_backend);
+                if (id != null)
+                {
+                    Close(id);
+                }
+            };
 
             var body = new Grid
             {
@@ -78,7 +88,7 @@ namespace MinePractice
                     Ui.At(new Decorator { Child = _status, Margin = new Thickness(0, 8, 0, 0) }, 6),
                 },
             };
-            Ui.Dialog(this, TextWidth + Ui.DialogMargin.Left + Ui.DialogMargin.Right, body, Ui.Footer(null, _create, cancel), fills: true);
+            Ui.Dialog(this, TextWidth + Ui.DialogMargin.Left + Ui.DialogMargin.Right, body, Ui.Footer(modpack, _create, cancel), fills: true);
 
             // Subscribing reports the current value at once, so the controls must exist by now.
             _versions.GetObservable(SelectingItemsControl.SelectedItemProperty).Subscribe(OnVersionSelected);

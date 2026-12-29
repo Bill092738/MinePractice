@@ -155,7 +155,7 @@ class ForgeInstallerTest < Minitest::Test
 
   def test_shaders_list_for_neoforge_disables_optifine
     query = URI.encode_www_form(game_versions: JSON.generate(["1.21.4"]), loaders: JSON.generate(["neoforge"]))
-    http = FakeHttp.new("#{MinePractice::Shaders::MODRINTH_API}/project/iris/version?#{query}" => [])
+    http = FakeHttp.new("#{MinePractice::Modrinth::API}/project/iris/version?#{query}" => [])
     data = MinePractice::Shaders.new(http: http).list("1.21.4", loader: "neoforge")
     optifine = data[:shaders].find { |s| s[:type] == "optifine" }
 

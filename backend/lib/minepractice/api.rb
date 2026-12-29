@@ -8,6 +8,7 @@ require_relative "accounts"
 require_relative "authlib_injector"
 require_relative "browser"
 require_relative "bundled_java"
+require_relative "content"
 require_relative "cli/path_setup"
 require_relative "download_source"
 require_relative "downloader"
@@ -19,6 +20,8 @@ require_relative "installer"
 require_relative "instances"
 require_relative "launch_command"
 require_relative "loaders"
+require_relative "modpack"
+require_relative "modrinth"
 require_relative "offline_account"
 require_relative "paths"
 require_relative "platform"
@@ -59,6 +62,15 @@ module MinePractice
       "operations.cancel" => :operations_cancel,
       "loaders.list" => :loaders_list,
       "shaders.list" => :shaders_list,
+      "content.search" => :content_search,
+      "content.versions" => :content_versions,
+      "content.list" => :content_list,
+      "content.plan" => :content_plan,
+      "content.install" => :content_install,
+      "content.set_enabled" => :content_set_enabled,
+      "content.remove" => :content_remove,
+      "modpack.inspect" => :modpack_inspect,
+      "modpack.import" => :modpack_import,
       "game.launch" => :game_launch,
       "features.list" => :features_list,
       "servers.list" => :servers_list,
@@ -114,6 +126,8 @@ module MinePractice
       @processor_runner = processor_runner
       @lock = Mutex.new
       @account_lock = Mutex.new
+      # Changes to an instance's content.json.
+      @content_lock = Mutex.new
       @running = Set.new
       @logins = {}
       # Instances in the middle of a long operation (preparing for mods,
@@ -283,7 +297,9 @@ module MinePractice
     # taken there. Nothing is changed.
     def instances_folder_plan(params, _context)
       instance = instances.find(string_param(params, "id"))
-      folder_plan(instance, folder_param(params), params["custom_folder"]).to_h
+      plan = folder_plan(instance, folder_param(params), params["custom_folder"])
+      mods = plan.from == plan.to ? 0 : content_of(instance).mods.size
+      plan.to_h.merge(mods_left_behind: mods)
     end
 
     # params: "id", "folder" ("shared", "own" or "custom"), "custom_folder"
@@ -342,9 +358,9 @@ module MinePractice
     end
 
     # params: "id", "shader" ("iris" or "optifine"), "shader_version"
-    # (optional: the latest), "resolutions" and "operation" (as for
-    # instances.change_folder). Installs Iris (+ Sodium, adding Fabric if the
-    # instance has no mod loader yet) or OptiFine (vanilla only). Copies the
+    # (optional: the latest, or the Iris the instance already has as a mod),
+    # "resolutions" and "operation" (as for instances.change_folder).
+    # Installs Iris (+ Sodium, adding Fabric if the instance has no mod loader yet) or OptiFine (vanilla only). Copies the
     # worlds into the instance's own folder if it used the shared one.
     def instances_prepare_shaders(params, context)
       type = string_param(params, "shader")
@@ -379,8 +395,162 @@ module MinePractice
       { path: path }
     end
 
-    # params: "operation", as given to instances.change_folder or
-    # instances.prepare_mods. That operation stops and fails with
+    # params: "type" ("mod" or "modpack"), "query" (optional; without one, the
+    # most downloaded), "instance" (optional: only what fits it), "offset"
+    # and "limit" (optional).
+    def content_search(params, _context)
+      type = params["type"]
+      raise InvalidRequestError, "\"type\" must be one of #{Modrinth::PROJECT_TYPES.join(', ')}" unless Modrinth::PROJECT_TYPES.include?(type)
+
+      query = params.fetch("query", "")
+      raise InvalidRequestError, "\"query\" must be a string" unless query.is_a?(String)
+
+      offset = whole_number(params, "offset", 0, 0..100_000)
+      instance = params["instance"] && modded_instance(params, "instance")
+      data = modrinth.search(query, type: type, minecraft: instance&.version, loader: instance&.loader&.fetch("type"),
+                                    offset: offset, limit: whole_number(params, "limit", 20, 1..Modrinth::MAX_RESULTS))
+      installed = instance ? content_of(instance).mods.filter_map(&:project) : []
+      hits = data["hits"].select { |h| h.is_a?(Hash) && h["project_id"].is_a?(String) }.map do |h|
+        { project: h["project_id"], slug: h["slug"], title: h["title"], summary: h["description"], author: h["author"],
+          downloads: h["downloads"], installed: installed.include?(h["project_id"]) }
+      end
+      { total: data["total_hits"], offset: offset, results: hits }
+    end
+
+    # params: "project" (an id or slug), "instance" (optional: only what fits it).
+    def content_versions(params, _context)
+      project = string_param(params, "project")
+      instance = params["instance"] && modded_instance(params, "instance")
+      loaders = instance && Modrinth.loaders_for(instance.loader["type"])
+      versions = modrinth.versions(project, minecraft: instance&.version, loaders: loaders)
+      best = Modrinth.pick(versions, loaders: loaders || [])
+      { versions: versions.map do |v|
+        { id: v["id"], number: v["version_number"], type: v["version_type"], minecraft: v["game_versions"],
+          loaders: v["loaders"], date: v["date_published"], recommended: v.equal?(best) }
+      end }
+    end
+
+    # params: "id". The mods in the instance's mods folder. "offline" is true
+    # if Modrinth couldn't be asked about the ones it hasn't seen before.
+    def content_list(params, _context)
+      instance = instances.find(string_param(params, "id"))
+      content = content_of(instance)
+      offline = false
+      mods = begin
+        @content_lock.synchronize { content.identify(modrinth) }
+      rescue HttpError, BadResponseError
+        offline = true
+        content.mods
+      end
+      { mods: mods.map { |m| mod_data(instance, m) }, pack: content.pack, offline: offline }
+    end
+
+    # params: "id", "project" (an id or slug), "version_id" (optional: the
+    # best one). What installing it would add, replace and keep. Changes nothing.
+    def content_plan(params, _context)
+      instance = modded_instance(params, "id")
+      plan_data(plan_content(instance, content_of(instance), params))
+    end
+
+    # params: as for content.plan, plus "operation" (optional). Makes the
+    # plan again and carries it out: every file is downloaded and checked
+    # before the mods folder changes.
+    def content_install(params, context)
+      operation(params, "id", "'s mods are being changed") do |instance, cancelled|
+        need_loader(instance)
+        content = content_of(instance)
+        plan = plan_content(instance, content, params)
+        with_staging do |staging|
+          files = plan.additions.map { |a| [plan.mod_for(a), File.join(staging, a.file.filename)] }
+          downloads = plan.additions.zip(files).map do |a, (_, path)|
+            Download.new(url: a.file.url, path: path, sha1: a.file.sha1, sha512: a.file.sha512, size: a.file.size)
+          end
+          download(downloads, context, cancelled)
+          @content_lock.synchronize { content.add(files, replaced: plan.replaced) }
+        end
+        plan_data(plan).merge(mods: content.mods.map { |m| mod_data(instance, m) })
+      end
+    end
+
+    # params: "id", "mod" (a project id, file name or title), "enabled".
+    def content_set_enabled(params, _context)
+      enabled = params["enabled"]
+      raise InvalidRequestError, "\"enabled\" must be true or false" unless [true, false].include?(enabled)
+
+      operation(params, "id", "'s mods are being changed") do |instance, _cancelled|
+        content = content_of(instance)
+        mod = content.find(string_param(params, "mod"))
+        refuse_shader_mod(instance, [mod])
+        needed_by = enabled ? [] : content.needed_by(mod)
+        @content_lock.synchronize { content.set_enabled(mod, enabled) }
+        { mod: mod_data(instance, mod.with(enabled: enabled)), needed_by: needed_by.map(&:label) }
+      end
+    end
+
+    # params: "id", "mod" (as for content.set_enabled). "needed_by" names the
+    # mods that needed it; content.list says so beforehand.
+    def content_remove(params, _context)
+      operation(params, "id", "'s mods are being changed") do |instance, _cancelled|
+        content = content_of(instance)
+        mod = content.find(string_param(params, "mod"))
+        refuse_shader_mod(instance, [mod])
+        needed_by = content.needed_by(mod)
+        @content_lock.synchronize { content.remove(mod) }
+        if mod.project == Modrinth::IRIS_ID && instance.shader&.dig("type") == "iris"
+          @lock.synchronize { instances.update(instance.id, { "shader" => nil }) }
+        end
+        { mod: mod_data(instance, mod), needed_by: needed_by.map(&:label) }
+      end
+    end
+
+    # params: "file" (the full path of a .mrpack), or "project" (an id or
+    # slug on Modrinth) with "version_id" (optional: the newest release).
+    # What importing the modpack would install.
+    def modpack_inspect(params, context)
+      pack, source = open_modpack(params, context, -> { false })
+      modpack_data(pack, source)
+    end
+
+    # params: as for modpack.inspect, plus "name" (optional: the pack's),
+    # "optional" (optional: paths of optional files to install, or true for
+    # all) and "operation" (optional). Makes a new instance from the pack. It
+    # appears once everything is there; a failure or cancel leaves nothing.
+    def modpack_import(params, context)
+      instances.check_new_name(params["name"]) if params["name"]
+      named_operation(params) do |cancelled|
+        pack, source = open_modpack(params, context, cancelled)
+        files = pack.required + chosen_optional(pack, params["optional"])
+        staging = instances.staging_dir
+        begin
+          game_dir = File.join(staging, "game")
+          FileUtils.mkdir_p(game_dir)
+          install(pack.minecraft, context, cancelled: cancelled, loader: pack.loader, game_dir: game_dir)
+          downloads = files.map do |f|
+            Download.new(url: f.url, path: File.join(game_dir, f.path), sha1: f.sha1, sha512: f.sha512, size: f.size)
+          end
+          download(downloads, context, cancelled)
+          context.progress(stage: "overrides")
+          pack.extract_overrides(game_dir) { stop_if(cancelled) }
+          remember_pack(File.join(staging, "content.json"), game_dir, pack, source, files)
+          stop_if(cancelled)
+          instance = @lock.synchronize do
+            instances.adopt(staging, name: params["name"] || instances.free_name(pack.name), version: pack.minecraft,
+                                     loader: pack.loader)
+          end
+          FileUtils.rm_f(source[:cached]) if source[:cached]
+          { instance: instance_data(instance), pack: modpack_data(pack, source) }
+        rescue SystemCallError => e
+          raise DiskFullError, "There isn't enough space on the disk for this modpack." if e.is_a?(Errno::ENOSPC)
+
+          raise ModpackError, "The modpack's files couldn't be written: #{e.message}"
+        ensure
+          FileUtils.rm_rf(staging)
+        end
+      end
+    end
+
+    # params: "operation", as given to instances.change_folder,
+    # instances.prepare_mods, content.install or modpack.import. That operation stops and fails with
     # "cancelled". Returns {cancelled: false} if it isn't running.
     def operations_cancel(params, _context)
       name = string_param(params, "operation")
@@ -634,9 +804,10 @@ module MinePractice
       nil
     end
 
-    def install(version_id, context, **options)
+    # With +cancelled+, downloads stop when it returns true.
+    def install(version_id, context, cancelled: nil, **options)
       Installer.new(layout: layout, http: http, platform: @platform,
-                    downloader: @downloader.with_source(settings.download_source), bundled_java: @bundled_java,
+                    downloader: @downloader.with_source(settings.download_source).with_cancel(cancelled), bundled_java: @bundled_java,
                     shader_patcher: @shader_patcher, processor_runner: @processor_runner)
                .install(version_id, **options, progress: ->(**data) { context.progress(**data) })
     end
@@ -850,6 +1021,163 @@ module MinePractice
       end
     end
 
+    # Runs an operation that can be cancelled but belongs to no instance yet.
+    def named_operation(params)
+      name = params.fetch("operation") { SecureRandom.hex(8) }
+      raise InvalidRequestError, "\"operation\" must be a string" unless name.is_a?(String) && !name.empty?
+
+      @lock.synchronize do
+        raise InvalidRequestError, "an operation named #{name.inspect} is already running" if @operations.key?(name)
+
+        @operations[name] = false
+      end
+      begin
+        yield -> { @lock.synchronize { @operations[name] } }
+      ensure
+        @lock.synchronize { @operations.delete(name) }
+      end
+    end
+
+    def stop_if(cancelled)
+      raise CancelledError, "Cancelled. Nothing was changed." if cancelled.call
+    end
+
+    def modrinth = Modrinth.new(http: http)
+    def content_of(instance) = Content.new(layout.content_file(instance.id), instance.game_dir(layout))
+
+    def modded_instance(params, key) = instances.find(string_param(params, key)).tap { |i| need_loader(i) }
+
+    def need_loader(instance)
+      return if instance.loader
+
+      raise InvalidRequestError.new("#{instance.name} has no mod loader yet. Prepare it for mods first.", code: "no_loader")
+    end
+
+    def whole_number(params, key, default, range)
+      value = params.fetch(key, default)
+      return value if value.is_a?(Integer) && range.cover?(value)
+
+      raise InvalidRequestError, "#{key.inspect} must be a whole number from #{range.min} to #{range.max}"
+    end
+
+    # A new folder for downloads, on the same disk as the data, gone afterwards.
+    def with_staging
+      staging = File.join(layout.versions, "content-tmp-#{SecureRandom.hex(6)}")
+      FileUtils.mkdir_p(staging)
+      yield staging
+    ensure
+      FileUtils.rm_rf(staging)
+    end
+
+    def download(downloads, context, cancelled)
+      stop_if(cancelled)
+      @downloader.with_source(settings.download_source).with_cancel(cancelled).fetch_all(downloads, progress: lambda { |p|
+        context.progress(stage: "downloading", files_done: p.files_done, files_total: p.files_total,
+                         bytes_done: p.bytes_done, bytes_total: p.bytes_total)
+      })
+    end
+
+    def plan_content(instance, content, params)
+      version_id = params["version_id"]
+      raise InvalidRequestError, "\"version_id\" must be a string" unless version_id.nil? || version_id.is_a?(String)
+
+      installed = @content_lock.synchronize { content.identify(modrinth) }
+      plan = ContentPlan.new(modrinth: modrinth, minecraft: instance.version, loader: instance.loader["type"], installed: installed)
+      plan.add(string_param(params, "project"), version_id)
+      refuse_shader_mod(instance, plan.replaced)
+      plan
+    end
+
+    def plan_data(plan)
+      { additions: plan.additions.map do |a|
+          { project: a.project, title: a.title, number: a.version["version_number"], type: a.version["version_type"],
+            filename: a.file.filename, bytes: a.file.size, from: a.from, needed_by: a.needed_by }
+        end,
+        replaced: plan.replaced.map { |m| { project: m.project, title: m.label, number: m.number } },
+        kept: plan.kept.map { |k| { project: k.mod.project, title: k.mod.label, number: k.mod.number, enabled: k.mod.enabled, other_version_wanted: k.pinned } },
+        optional: plan.optional, bytes: plan.bytes }
+    end
+
+    def mod_data(instance, mod)
+      { project: mod.project, title: mod.label, number: mod.number, filename: mod.filename, bytes: mod.size, from: mod.from,
+        enabled: mod.enabled, managed_by_shader: shader_mod?(instance, mod),
+        needed_by: content_of(instance).needed_by(mod).map(&:label) }
+    end
+
+    def shader_mod?(instance, mod) = Array(instance.shader&.dig("files")).include?(mod.filename)
+
+    # Iris and its Sodium belong to the shader setting, which would lose track of them.
+    def refuse_shader_mod(instance, mods)
+      mod = mods.find { |m| shader_mod?(instance, m) } or return
+
+      raise InvalidRequestError.new("#{mod.label} was installed by Prepare for shaders. Remove the shader loader there instead.",
+                                    code: "managed_by_shader")
+    end
+
+    # The Modpack params name, and where it's from: {project:, version:,
+    # cached:}, all nil for a file.
+    def open_modpack(params, context, cancelled)
+      if params["file"]
+        file = string_param(params, "file")
+        raise InvalidRequestError, "There is no file #{file}" unless File.absolute_path?(file) && File.file?(file)
+
+        return [Modpack.new(file, windows: @platform.windows?), { project: nil, version: nil, cached: nil }]
+      end
+
+      project = modrinth.project(string_param(params, "project"))
+      raise InvalidRequestError, "#{project['title']} isn't a modpack" unless project["project_type"] == "modpack"
+
+      version = params["version_id"] ? modrinth.version(string_param(params, "version_id")) : Modrinth.pick(modrinth.versions(project["id"]))
+      unless version && version["project_id"] == project["id"]
+        raise InvalidRequestError.new("#{project['title']} has no such version", code: "no_fitting_version")
+      end
+
+      cached = download_modpack(project, version, context, cancelled)
+      [Modpack.new(cached, windows: @platform.windows?), { project: project["id"], version: version["id"], cached: cached }]
+    end
+
+    # Kept between looking at a pack and importing it, and for a day if it isn't.
+    def download_modpack(project, version, context, cancelled)
+      file = Modrinth.file(version, project["title"], extension: ".mrpack")
+      raise BadResponseError, "Modrinth gives no checksum for #{project['title']}" unless file.sha1
+
+      Dir.glob(File.join(layout.modpack_cache, "*")).each { |old| FileUtils.rm_f(old) if File.mtime(old) < Time.now - 86_400 }
+      path = File.join(layout.modpack_cache, "#{file.sha1}.mrpack")
+      download([Download.new(url: file.url, path: path, sha1: file.sha1, sha512: file.sha512, size: file.size)], context, cancelled)
+      path
+    end
+
+    def modpack_data(pack, source)
+      { name: pack.name, number: pack.number, summary: pack.summary, minecraft: pack.minecraft,
+        loader: pack.loader&.merge("name" => "#{Loaders.name(pack.loader['type'])} #{pack.loader['version']}"),
+        files: pack.required.size, bytes: pack.required.sum { |f| f.size || 0 } + pack.override_bytes,
+        optional: pack.optional.map { |f| { path: f.path, bytes: f.size } }, override_jars: pack.override_jars,
+        project: source[:project], version_id: source[:version] }
+    end
+
+    def chosen_optional(pack, wanted)
+      return [] if wanted.nil? || wanted == false
+      return pack.optional if wanted == true
+      raise InvalidRequestError, "\"optional\" must be a list of paths, or true" unless wanted.is_a?(Array)
+
+      wanted.map do |path|
+        pack.optional.find { |f| f.path == path } or raise InvalidRequestError, "The modpack has no optional file #{path.inspect}"
+      end
+    end
+
+    # Writes the new instance's content.json. The names of the mods are nice to
+    # have: without Modrinth, content.list finds them later.
+    def remember_pack(path, game_dir, pack, source, files)
+      content = Content.new(path, game_dir)
+      ids = files.to_h { |f| [f.path, f.modrinth_ids] }
+      mods = content.mods.map { |m| ids[m.path] ? m.with(from: "pack", project: ids[m.path][0], version: ids[m.path][1]) : m.with(from: "pack") }
+      about = { "name" => pack.name, "number" => pack.number, "project" => source[:project], "version" => source[:version] }
+      content.record(mods, pack: about)
+      content.identify(modrinth)
+    rescue HttpError, BadResponseError
+      nil
+    end
+
     # The game folder +instance+ would play in with +folder+ ("custom":
     # +custom_folder+, or the one it has), and what copying its worlds there takes.
     def folder_plan(instance, folder, custom_folder)
@@ -900,7 +1228,10 @@ module MinePractice
     def prepare_iris(instance, wanted, params, context, cancelled)
       shaders_client = Shaders.new(http: http, layout: layout, patcher: @shader_patcher)
       loader_type = instance.loader ? instance.loader["type"] : Shaders::DEFAULT_IRIS_LOADER
-      iris_plan = shaders_client.iris_downloads(instance.version, loader_type, wanted)
+      present = instance.loader && instance.folder != "shared" ? iris_mods(instance) : {}
+      return adopt_iris(instance, present) if wanted.nil? && present[Modrinth::IRIS_ID] && present[Modrinth::SODIUM_ID]
+
+      iris_plan = shaders_client.iris_downloads(instance.version, loader_type, wanted, sodium: present[Modrinth::SODIUM_ID]&.version)
       loader = instance.loader || { "type" => loader_type,
                                     "version" => Loaders.new(http: http, layout: layout).latest(loader_type, instance.version) }
       folder = instance.folder == "shared" ? "own" : instance.folder
@@ -925,6 +1256,7 @@ module MinePractice
         result = { backups: [], renamed: {} }
         result = copy_worlds(instance, folder_plan(instance, folder, nil), params, context, cancelled) if folder != instance.folder
 
+        remove_other_iris(instance, target_game_dir, iris_plan)
         mods_dir = File.join(target_game_dir, "mods")
         FileUtils.mkdir_p(mods_dir)
         new_files = iris_plan[:files].map { |f| f[:filename] }
@@ -940,6 +1272,39 @@ module MinePractice
         { instance: instance_data(updated), backups: result[:backups], renamed: result[:renamed] }
       ensure
         FileUtils.rm_rf(staging)
+      end
+    end
+
+    # The turned-on Iris and Sodium that came another way (a modpack, the
+    # player) than the shader setting: {project id => Mod}.
+    def iris_mods(instance)
+      content = content_of(instance)
+      mods = begin
+        @content_lock.synchronize { content.identify(modrinth) }
+      rescue HttpError, BadResponseError
+        content.mods
+      end
+      mods.select { |m| m.enabled && [Modrinth::IRIS_ID, Modrinth::SODIUM_ID].include?(m.project) && !shader_mod?(instance, m) }
+          .to_h { |m| [m.project, m] }
+    end
+
+    # A modpack's Iris and Sodium fit its other mods; newer ones may not. So
+    # they are used as they are, and stay the pack's: no "files" of ours.
+    def adopt_iris(instance, present)
+      FileUtils.mkdir_p(File.join(instance.game_dir(layout), "shaderpacks"))
+      shader = { "type" => "iris", "version" => present[Modrinth::IRIS_ID].number, "files" => [] }
+      updated = @lock.synchronize { instances.set_shader(instance.id, shader, folder: instance.folder) }
+      { instance: instance_data(updated), backups: [], renamed: {} }
+    end
+
+    # Takes out other copies of what +plan+ installs: the game doesn't start
+    # with two.
+    def remove_other_iris(instance, game_dir, plan)
+      content = Content.new(layout.content_file(instance.id), game_dir)
+      names = plan[:files].map { |f| f[:filename] }
+      projects = plan[:keeps_sodium] ? [Modrinth::IRIS_ID] : [Modrinth::IRIS_ID, Modrinth::SODIUM_ID]
+      @content_lock.synchronize do
+        content.mods.each { |mod| content.remove(mod) if projects.include?(mod.project) && !names.include?(mod.filename) }
       end
     end
 

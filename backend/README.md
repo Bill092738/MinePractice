@@ -82,6 +82,9 @@ lib/minepractice/
   cli/path_setup.rb           the first run's offer to put mp on PATH (shell config, Windows registry, AppImage shim)
   installer.rb                makes a version ready to launch (ties the pieces below together)
   instances.rb                instances: name, version, game folder, optional Java, mod loader
+  modrinth.rb                 Modrinth's API: search, projects, versions, lookup by file hash
+  modpack.rb                  reads and checks a .mrpack
+  content.rb                  an instance's mods, and what installing one brings with it
   loaders.rb                  Fabric's and Quilt's meta servers: loader versions and their version files
   world_copy.rb               copies worlds between game folders: planned first, cancellable, with backups
   settings.rb                 settings.json: player name, memory, JVM arguments, download source

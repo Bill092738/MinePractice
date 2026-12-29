@@ -24,7 +24,7 @@ class ServerTest < Minitest::Test
     result = serve('{"id": 1, "method": "hello", "params": {"protocol": 2, "protocol_minor": 9}}')
              .find { |m| m.key?("result") }["result"]
 
-    assert_equal [2, 2, 2], result.values_at("protocol", "protocol_minor", "protocol_oldest")
+    assert_equal [2, 3, 2], result.values_at("protocol", "protocol_minor", "protocol_oldest")
     assert_equal MinePractice::Api::METHODS.keys, result["methods"]
     assert_includes result["methods"], "instances.prepare_mods"
     assert_includes result["methods"], "instances.prepare_shaders"
@@ -105,7 +105,7 @@ class ServerTest < Minitest::Test
     assert_equal %w[minecraft loaders all cached], result.(1).keys
     assert_equal %w[type name available reason reason_code latest versions], result.(1)["loaders"].first.keys
     assert_equal %w[type name version stable rank], result.(1)["all"].first.keys
-    assert_equal({ "worlds" => [], "bytes" => 0, "files" => 0, "large" => false }, result.(2))
+    assert_equal({ "worlds" => [], "bytes" => 0, "files" => 0, "large" => false, "mods_left_behind" => 0 }, result.(2))
     assert_equal({ "cancelled" => false }, result.(3))
     assert_equal File.join(dir, "game", "mods"), result.(4)["path"]
     assert_equal %w[instance backups renamed], result.(5).keys

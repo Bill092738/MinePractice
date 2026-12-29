@@ -191,6 +191,9 @@ module MinePractice
       "instances delete" => :delete_instance, "instances prepare-mods" => :prepare_mods,
       "instances remove-loader" => :remove_loader, "instances prepare-shaders" => :prepare_shaders,
       "instances remove-shader" => :remove_shader, "loaders" => :loaders, "shaders" => :shaders,
+      "mods list" => :list_mods, "mods search" => :search_mods, "mods add" => :add_mod, "mods enable" => :enable_mod,
+      "mods disable" => :disable_mod, "mods remove" => :remove_mod, "modpacks search" => :search_modpacks,
+      "modpacks import" => :import_modpack,
       "accounts list" => :list_accounts, "accounts add" => :add_account, "accounts use" => :use_account,
       "accounts remove" => :remove_account, "settings show" => :show_settings, "settings set" => :set_setting,
       "servers" => :servers, "ping" => :ping, "paths" => :paths, "completions" => :completions,
@@ -498,6 +501,143 @@ module MinePractice
       id = instance_arg(positional)
       updated = @api.call("instances.update", { "id" => id, "shader" => nil })
       say(@text[:removed_shader, name: updated[:name], dir: updated[:game_dir]])
+    end
+
+    def list_mods(options, positional)
+      instance = find_instance(instance_arg(positional))
+      data = @api.call("content.list", { "id" => instance[:id] })
+      return print_json(data) if options[:json]
+
+      @err.puts(@err_style.yellow(@text[:mods_offline])) if data[:offline]
+      @out.puts(@text[:from_pack, name: data[:pack]["name"], number: data[:pack]["number"]]) if data[:pack]
+      return say(@text[:no_mods, name: instance[:name]]) if data[:mods].empty?
+
+      data[:mods].each do |m|
+        off = m[:enabled] ? "" : "  #{@style.yellow(@text[:mod_off])}"
+        @out.puts(format("%-36s %-24s %s%s", m[:title], m[:number], m[:filename], off))
+      end
+      0
+    end
+
+    def search_mods(options, positional)
+      id = positional.first or raise UsageError.new(@text[:needs_instance, command: @command.full_name, example: example], command: @command)
+      search(options, "type" => "mod", "query" => positional[1].to_s, "instance" => find_instance(id)[:id])
+    end
+
+    def search_modpacks(options, positional)
+      search(options, "type" => "modpack", "query" => positional.first.to_s)
+    end
+
+    def search(options, params)
+      data = @api.call("content.search", params)
+      return print_json(data) if options[:json]
+      return say(@text[:nothing_found]) if data[:results].empty?
+
+      data[:results].each do |r|
+        mark = r[:installed] ? "  #{@style.green(@text[:mod_installed])}" : ""
+        @out.puts("#{r[:slug]}  #{r[:title]}#{mark}", "    #{r[:summary]}")
+      end
+      0
+    end
+
+    def mod_args(positional)
+      if positional.size < 2
+        raise UsageError.new(@text[:needs_mod, command: @command.full_name, example: example], command: @command)
+      end
+
+      [find_instance(positional[0]), positional[1]]
+    end
+
+    def add_mod(options, positional)
+      instance, mod = mod_args(positional)
+      params = { "id" => instance[:id], "project" => mod }
+      params["version_id"] = options[:mod_version] if options[:mod_version]
+      plan = @api.call("content.plan", params)
+      return say(@text[:mod_already, mod: mod, name: instance[:name]]) if plan[:additions].empty?
+
+      show_plan(plan)
+      more = plan[:additions].size > 1 || plan[:replaced].any?
+      if more && !options[:yes] && @console.interactive?
+        answer = picker.choose(@text[:add_ask], [@text[:add_yes], @text[:add_no]])
+        raise Cancelled if answer.nil?
+        unless answer.zero?
+          @err.puts(@text[:nothing_changed])
+          return 1
+        end
+      end
+
+      params["operation"] = "cli-#{Process.pid}"
+      reporter = Reporter.new(@out, @err, @console, @text)
+      done = with_cancel_on_interrupt(params["operation"]) { @api.call("content.install", params, reporter) }
+      reporter.done
+      say(@text[:mods_added, mods: @text.list(done[:additions].map { |a| a[:title] }), name: instance[:name]])
+    end
+
+    def show_plan(plan)
+      plan[:additions].each do |a|
+        why = a[:needed_by] ? "  #{@text[:needed_by, mod: a[:needed_by]]}" : ""
+        @err.puts(format("+ %s %s (%.1f MB)%s", a[:title], a[:number], a[:bytes].to_i / Reporter::MB, why))
+      end
+      plan[:replaced].each { |r| @err.puts("- #{r[:title]} #{r[:number]}") }
+      plan[:kept].each do |k|
+        @err.puts(@err_style.yellow(@text[:keeps_version, mod: k[:title], number: k[:number]])) if k[:other_version_wanted]
+        @err.puts(@err_style.yellow(@text[:needed_but_off, mod: k[:title]])) unless k[:enabled]
+      end
+      @err.puts(@text[:goes_well_with, mods: @text.list(plan[:optional].map { |o| o[:title] })]) if plan[:optional].any?
+    end
+
+    def enable_mod(_options, positional) = switch_mod(positional, true)
+    def disable_mod(_options, positional) = switch_mod(positional, false)
+
+    def switch_mod(positional, enabled)
+      instance, mod = mod_args(positional)
+      result = @api.call("content.set_enabled", { "id" => instance[:id], "mod" => find_mod(instance, mod), "enabled" => enabled })
+      warn_needed(result)
+      say(@text[enabled ? :mod_enabled : :mod_disabled, mod: result[:mod][:title]])
+    end
+
+    def remove_mod(_options, positional)
+      instance, mod = mod_args(positional)
+      result = @api.call("content.remove", { "id" => instance[:id], "mod" => find_mod(instance, mod) })
+      warn_needed(result)
+      say(@text[:mod_removed, mod: result[:mod][:title], name: instance[:name]])
+    end
+
+    # Modrinth's short names ("modmenu") work for adding, so they have to
+    # work here too; mods are remembered by id.
+    def find_mod(instance, name)
+      mods = @api.call("content.list", { "id" => instance[:id] })[:mods]
+      return name if mods.any? { |m| [m[:project], m[:filename]].include?(name) || m[:title].casecmp?(name) }
+
+      squeeze = ->(text) { text.downcase.gsub(/[^[:alnum:]]/, "") }
+      same = mods.select { |m| squeeze.call(m[:title]) == squeeze.call(name) }
+      same.size == 1 ? same.first[:filename] : name
+    end
+
+    def warn_needed(result)
+      return if result[:needed_by].empty?
+
+      @err.puts(@err_style.yellow(@text[:still_needed, mod: result[:mod][:title], mods: @text.list(result[:needed_by])]))
+    end
+
+    def import_modpack(options, positional)
+      pack = positional.first or
+        raise UsageError.new(@text[:needs_pack, command: @command.full_name, example: example], command: @command)
+      params = pack.downcase.end_with?(".mrpack") ? { "file" => File.expand_path(pack) } : { "project" => pack }
+      params["version_id"] = options[:pack_version] if options[:pack_version]
+      params["name"] = options[:name] if options[:name]
+      params["optional"] = true if options[:with_optional]
+      params["operation"] = "cli-#{Process.pid}"
+      reporter = Reporter.new(@out, @err, @console, @text)
+      result = with_cancel_on_interrupt(params["operation"]) { @api.call("modpack.import", params, reporter) }
+      reporter.done
+      about = result[:pack]
+      @err.puts(@err_style.yellow(@text[:override_jars, count: about[:override_jars]])) if about[:override_jars].positive?
+      if about[:optional].any? && !options[:with_optional]
+        @err.puts(@text[:optional_left_out, files: @text.list(about[:optional].map { |o| o[:path] })])
+      end
+      made = result[:instance]
+      say(@text[:imported, name: made[:name], id: made[:id], version: made[:version]])
     end
 
     # Ctrl+C cancels the operation instead of ending mp in the middle of it.

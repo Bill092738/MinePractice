@@ -53,7 +53,75 @@ module MinePractice
       end
     end
 
+    # The contents of the entry called +name+, or nil if there is none. Refused
+    # if it is larger than +max_bytes+.
+    def read(name, max_bytes:)
+      entry = entries.find { |e| e.name == name } or return nil
+      raise ZipError, "#{@path}: #{name} is too large" if entry.size > max_bytes
+
+      data = +"".b
+      inflate(entry) { |chunk| data << chunk }
+      data.force_encoding(Encoding::UTF_8)
+    end
+
+    # Writes one entry to +target+, replacing it, without holding it in memory.
+    def extract_entry(entry, target)
+      FileUtils.mkdir_p(File.dirname(target))
+      File.open(target, "wb") { |out| inflate(entry) { |chunk| out.write(chunk) } }
+    end
+
     private
+
+    CHUNK = 256 * 1024
+    private_constant :CHUNK
+
+    # Yields the contents of +entry+ in chunks. Stops as soon as there is more
+    # than its declared size, so a small file can't unpack into a huge one.
+    def inflate(entry)
+      File.open(@path, "rb") do |file|
+        seek_to_data(file, entry)
+        size = 0
+        crc = 0
+        output = lambda do |chunk|
+          size += chunk.bytesize
+          raise ZipError, "#{@path}: #{entry.name} is larger than it says" if size > entry.size
+
+          crc = Zlib.crc32(chunk, crc)
+          yield chunk
+        end
+        unpack(file, entry, output)
+        unless size == entry.size && crc == entry.crc32
+          raise ZipError, "#{@path}: #{entry.name} is corrupt (CRC mismatch)"
+        end
+      end
+    rescue Zlib::Error => e
+      raise ZipError, "#{@path}: #{entry.name} is corrupt (#{e.message})"
+    end
+
+    def unpack(file, entry, output)
+      unless [STORED, DEFLATED].include?(entry.method)
+        raise ZipError, "#{@path}: #{entry.name} uses unsupported compression #{entry.method}"
+      end
+
+      inflater = Zlib::Inflate.new(-Zlib::MAX_WBITS) if entry.method == DEFLATED
+      left = entry.compressed_size
+      while left.positive?
+        raw = file.read([CHUNK, left].min) or raise ZipError, "#{@path}: #{entry.name} is cut off"
+        left -= raw.bytesize
+        # With a block, zlib hands out its output in small pieces.
+        inflater ? inflater.inflate(raw) { |chunk| output.call(chunk) } : output.call(raw)
+      end
+    ensure
+      inflater&.close
+    end
+
+    def seek_to_data(file, entry)
+      file.seek(entry.local_header_offset)
+      signature, name_len, extra_len = file.read(30)&.unpack("V x22 v v")
+      raise ZipError, "#{@path}: damaged entry #{entry.name}" unless signature == LOCAL_FILE_HEADER && extra_len
+
+      file.seek(name_len + extra_len, IO::SEEK_CUR)
+    end
 
     def read_central_directory(file)
       size = file.size
@@ -72,11 +140,13 @@ module MinePractice
 
     def read_central_entry(file)
       header = file.read(46)
+      raise ZipError, "#{@path}: damaged central directory" unless header&.bytesize == 46
+
       signature, method, crc, compressed, size, name_len, extra_len, comment_len, offset =
         header.unpack("V x6 v x4 V V V v v v x8 V")
       raise ZipError, "#{@path}: damaged central directory" unless signature == CENTRAL_FILE_HEADER
 
-      name = file.read(name_len).force_encoding(Encoding::UTF_8)
+      name = file.read(name_len).to_s.force_encoding(Encoding::UTF_8)
       file.seek(extra_len + comment_len, IO::SEEK_CUR)
       Entry.new(name: name, method: method, crc32: crc, compressed_size: compressed, size: size,
                 local_header_offset: offset)

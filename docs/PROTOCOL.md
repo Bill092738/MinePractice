@@ -4,7 +4,7 @@ The UI starts the backend as a child process (`mp serve`) and talks to it over
 stdin/stdout. Every message is one line of UTF-8 JSON. The backend writes
 diagnostics to stderr, never to stdout. It exits when its stdin is closed.
 
-Protocol version: **2.2**. The version has two parts:
+Protocol version: **2.3**. The version has two parts:
 
 - `protocol`, the major part, an integer, changes only when a change would
   break the other side. Version 2 (launcher 0.2) added instances and
@@ -28,7 +28,11 @@ error codes. Version 2.2 adds shader loaders: `shaders.list`,
 `instances.prepare_shaders`, the instance field `shader`, `shaderpacks` in
 `instances.open_folder`, `"shader": null` in `instances.update`, the
 progress stage `shader`, and the error codes `no_shader_build` and
-`incompatible_loader`.
+`incompatible_loader`. Version 2.3 adds mods and modpacks from Modrinth: the
+`content.*` and `modpack.*` methods, `mods_left_behind` in
+`instances.folder_plan`, the progress stage `overrides`, and the error codes
+`bad_modpack`, `unknown_project`, `unknown_mod`, `no_loader`,
+`no_fitting_version`, `incompatible_mods` and `managed_by_shader`.
 
 **Reading tolerantly.** Both sides ignore what they don't know: unknown
 fields in any object, unknown events, and unknown values of a field with a
@@ -102,7 +106,7 @@ and sends events the whole time it runs.
 | `http_error` | A server couldn't be reached, timed out or answered with an error status. |
 | `bad_response` | A server answered with data the backend didn't understand. |
 | `download_failed` | Files couldn't be downloaded or failed their checksum, even after retries. |
-| `bad_archive` | A downloaded archive (a natives jar) couldn't be unpacked. |
+| `bad_archive` | An archive (a natives jar, a modpack) couldn't be unpacked. |
 | `unsupported` | Not possible on this platform, e.g. Mojang has no Java runtime for it. |
 | `instance_running` | The instance's game is running, so it can't be deleted or started again; or the instance is busy (being prepared for mods, its worlds being copied), or a game plays in a folder that is being copied. The message says which. |
 | `helper_unavailable` | mp-helper, which this needs, is missing, couldn't start or has another version. The message says which. |
@@ -117,6 +121,13 @@ and sends events the whole time it runs.
 | `folder_conflict` | The worlds to copy changed since `instances.folder_plan`, or a world whose name is taken has no answer in `resolutions`. Plan again and ask the player. |
 | `disk_full` | The disk ran out of space while copying worlds. Nothing was changed. |
 | `copy_failed` | Copying worlds failed for another reason (a file couldn't be read or written). Nothing was changed. |
+| `bad_modpack` | The modpack is damaged or unsafe, or needs something the launcher can't install. The message says what. |
+| `unknown_project` | Modrinth has no project or version with this name or id. |
+| `unknown_mod` | The instance has no such mod. |
+| `no_loader` | The instance has no mod loader; prepare it for mods first. |
+| `no_fitting_version` | The mod, or one it needs, has no version for the instance's Minecraft and mod loader. The message names both. |
+| `incompatible_mods` | Modrinth says two of the mods don't work together. The message names them. |
+| `managed_by_shader` | The mod (Iris or Sodium) was installed by `instances.prepare_shaders` and is removed by removing the shader loader. |
 | `internal_error` | A bug in the backend (or in mp-helper). Details are on its stderr. |
 
 The UI adds one code of its own, `backend_not_running`: the backend couldn't
@@ -278,8 +289,9 @@ Returns the deleted instance.
 An instance is prepared for mods with `instances.prepare_mods`: the launcher
 installs a mod loader (Fabric or Quilt) and, if the instance played in the
 shared folder, gives it its own folder and copies the shared folder's worlds
-there. Adding mods themselves isn't part of the protocol yet; players put
-them in the `mods` folder (`instances.open_folder`).
+there. Mods are then added from Modrinth (see [Mods and
+modpacks](#mods-and-modpacks)), or by the player, in the `mods` folder
+(`instances.open_folder`).
 
 Moving an instance between the shared folder and its own copies its worlds
 (only the worlds: options, screenshots and resource packs stay behind). A
@@ -392,7 +404,7 @@ that folder would copy, without changing anything:
 
 ```json
 {"worlds": [{"name": "My World", "bytes": 52428800, "files": 640, "conflict": true, "played_with_mods": false}],
- "bytes": 52428800, "files": 640, "large": false}
+ "bytes": 52428800, "files": 640, "large": false, "mods_left_behind": 0}
 ```
 
 A world is a folder in `saves` with a `level.dat`. `conflict`: a world of
@@ -402,7 +414,9 @@ it may not open without the mods; warn before copying it to the shared
 folder. `large` is true above 64 MB or 1,000 files: show a progress window
 with a cancel button. Below both, even a slow laptop drive copies it in about
 two seconds. Moving to the folder the instance already uses copies nothing.
-Fails with `copy_failed` if the worlds can't be read.
+`mods_left_behind` (since 2.3): how many mods are in the folder the instance
+leaves. They aren't copied, so say so first. Fails with `copy_failed` if the
+worlds can't be read.
 
 ### `instances.change_folder`
 
@@ -441,7 +455,7 @@ Params:
 | --- | --- | --- |
 | `id` | string | Instance id |
 | `shader` | string | `"iris"` or `"optifine"` |
-| `shader_version` | string | Optional: the shader loader's `latest` for the instance's version |
+| `shader_version` | string | Optional: the shader loader's `latest` for the instance's version. For Iris, see below |
 | `resolutions` | object | Optional: as for `instances.prepare_mods` |
 | `operation` | string | Optional: a name for `operations.cancel` |
 
@@ -449,7 +463,12 @@ For **Iris**: resolves Iris and companion Sodium jars from Modrinth (verifying
 SHA-1), installs Fabric if the instance has no mod loader yet, downloads the
 jars into a staging directory, copies worlds from the shared folder into `own`
 if needed, moves the jars into `mods/`, creates `shaderpacks/`, and saves
-`loader` and `shader`.
+`loader` and `shader`. If the instance already has Iris and Sodium as mods
+(from a modpack, say) and `shader_version` isn't given, those are used as they
+are: the pack's other mods are made for them. They aren't the launcher's then
+(`files` in `shader` is empty), so removing the shader loader leaves them. With
+only Sodium there, the Iris made for it is preferred. With a
+`shader_version`, both are replaced.
 
 For **OptiFine**: refused with `incompatible_loader` when a mod loader is
 already installed. Downloads the OptiFine installer jar via BMCLAPI, extracts
@@ -469,10 +488,111 @@ The backend picks the path, so nothing else can be opened. Returns `{"path":
 
 ### `operations.cancel`
 
-Params: `operation`, as given to `instances.prepare_mods` or
-`instances.change_folder`. That operation stops and fails with `cancelled`,
+Params: `operation`, as given to `instances.prepare_mods`,
+`instances.prepare_shaders`, `instances.change_folder`, `content.install` or
+`modpack.import`. That operation stops and fails with `cancelled`,
 leaving everything as it was. Returns `{"cancelled": true}`, or false if no
 such operation is running.
+
+## Mods and modpacks
+
+From [Modrinth](https://modrinth.com); the design is in
+[CONTENT.md](CONTENT.md). A `project` is Modrinth's id or short name (slug) of a
+mod or modpack. Files always come from Modrinth's own servers: the
+`download_source` setting has no mirror for them.
+
+### `content.search`
+
+Params: `type` (`"mod"` or `"modpack"`), `query` (optional; without one, the
+most downloaded), `instance` (optional: only what fits its Minecraft version and
+mod loader), `offset` and `limit` (optional: 0 and 20, at most 50).
+
+```json
+{"total": 55, "offset": 0,
+ "results": [{"project": "AANobbMI", "slug": "sodium", "title": "Sodium", "summary": "...",
+              "author": "jellysquid3", "downloads": 271427062, "installed": false}]}
+```
+
+### `content.versions`
+
+Params: `project`, `instance` (optional, as above). Returns `versions`, newest
+first: `id`, `number`, `type` (`"release"`, `"beta"` or `"alpha"`), `minecraft` and
+`loaders` (lists), `date`, and `recommended`, true for the one that is installed
+unless another is asked for.
+
+### `content.list`
+
+Params: `id`, an instance. The jars in its `mods` folder, also those the player
+put there:
+
+```json
+{"mods": [{"project": "mOgUt4GM", "title": "Mod Menu", "number": "11.0.5", "filename": "modmenu-11.0.5.jar",
+           "bytes": 975846, "from": "player", "enabled": true, "managed_by_shader": false, "needed_by": []}],
+ "pack": null, "offline": false}
+```
+
+`from` is `"pack"`, `"player"` (chosen), `"dependency"`, or null for a jar added by
+hand. `project` and `number` are null for a mod that isn't on Modrinth.
+`needed_by` names mods that need this one. `pack` has the `name`, `number`,
+`project` and `version` of the modpack the instance was made from. `offline`:
+Modrinth couldn't be asked about jars it hasn't seen before.
+
+### `content.plan`
+
+Params: `id`, `project`, `version_id` (optional: the recommended one). What
+installing the mod would do. Changes nothing.
+
+```json
+{"additions": [{"project": "mOgUt4GM", "title": "Mod Menu", "number": "11.0.5", "type": "release",
+                "filename": "modmenu-11.0.5.jar", "bytes": 975846, "from": "player", "needed_by": null}],
+ "replaced": [], "kept": [], "optional": [], "bytes": 975846}
+```
+
+`additions` has the mod and everything it requires that isn't there yet.
+`replaced`: other versions of the same mod. `kept`: requirements that are there
+already; `other_version_wanted` is true if exactly another version was asked for,
+and `enabled` false if it is turned off. `optional`: mods it goes well with, which
+aren't installed. No `additions` means the mod is there already, in that version.
+
+### `content.install`
+
+Params: as for `content.plan`, plus `operation` (optional). Plans again, then
+downloads and checks every file before the `mods` folder changes. Progress:
+`downloading`. Returns the plan, plus `mods` as in `content.list`.
+
+### `content.set_enabled`, `content.remove`
+
+Params: `id`, `mod` (a project id, file name or title) and, for `set_enabled`,
+`enabled`. A mod that is off has `.disabled` after its file name. Returns `mod`
+and `needed_by`, the titles of mods that need it; ask before, with
+`content.list`.
+
+### `modpack.inspect`
+
+Params: `file` (the full path of a `.mrpack`), or `project` and `version_id`
+(optional: the newest release), which downloads the pack. What importing it
+would install:
+
+```json
+{"name": "Fabulously Optimized", "number": "6.5.0", "summary": null, "minecraft": "1.21.1",
+ "loader": {"type": "fabric", "version": "0.19.3", "name": "Fabric 0.19.3"},
+ "files": 50, "bytes": 61865984, "optional": [], "override_jars": 0,
+ "project": "1KVo5zza", "version_id": "N276l2ON"}
+```
+
+`loader` is null for a vanilla pack. `optional`: `path` and `bytes` of files the
+player may leave out. `override_jars`: mods that came inside the pack, which can't
+be looked up on Modrinth; tell the player.
+
+### `modpack.import`
+
+Params: as for `modpack.inspect`, plus `name` (optional: the pack's, cut or
+numbered if needed), `optional` (optional: the paths of optional files to
+install, or `true` for all; none by default) and `operation` (optional).
+Installs Minecraft, the loader and the pack's files into a new instance with a
+folder of its own. The instance appears only when all of it is there. Progress:
+the stages of `version.install`, then `downloading` and `overrides`. Returns
+`instance` and `pack` (as `modpack.inspect`).
 
 ### `game.launch`
 
