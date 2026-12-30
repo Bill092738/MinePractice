@@ -3,8 +3,8 @@ using Newtonsoft.Json.Linq;
 namespace MinePractice.Models
 {
     /// <summary>
-    /// A skin-server account as listed by the backend's "accounts.list": one
-    /// player on one skin server (LittleSkin or another Yggdrasil server).
+    /// A Microsoft or skin-server account as listed by the backend's "accounts.list": one
+    /// player on one server (Microsoft, LittleSkin or another Yggdrasil server).
     /// </summary>
     public sealed class AccountInfo
     {
@@ -30,7 +30,7 @@ namespace MinePractice.Models
         /// <summary>The server's API address.</summary>
         public string Server { get; }
 
-        /// <summary>"password" or "browser": how the player signed in.</summary>
+        /// <summary>"password", "browser" or "microsoft": how the player signed in.</summary>
         public string Method { get; }
 
         /// <summary>What the player signed in with (an email or a name); null for the browser.</summary>

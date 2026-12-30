@@ -28,7 +28,7 @@ from ._errors import (
 )
 from ._locate import locate
 
-__version__ = "0.7.0"
+__version__ = "0.7.1"
 __all__ = [
     "MinePractice", "MinePracticeError", "NotFoundError", "ProtocolError", "UnsupportedMethodError",
     "BackendExitedError", "PROTOCOL", "PROTOCOL_MINOR", "locate",
@@ -336,6 +336,13 @@ class Accounts(_Part):
         """Signs in through the browser; on_code gets the code to show."""
         events = progress_events(None, device_code=on_code)
         return self._mp.call("accounts.login_browser", without_none(server=server, login=login), on_event=events)
+
+    def login_microsoft(self, *, on_code: Optional[Callback] = None, login: Optional[str] = None) -> Json:
+        """Signs in with a Microsoft account; on_code gets the code to show.
+        Fails with "unsupported" until features() says microsoft_accounts
+        is available."""
+        events = progress_events(None, device_code=on_code)
+        return self._mp.call("accounts.login_microsoft", without_none(login=login), on_event=events)
 
     def cancel_login(self, login: str) -> Json:
         return self._mp.call("accounts.cancel_login", {"login": login})

@@ -4,7 +4,7 @@ The UI starts the backend as a child process (`mp serve`) and talks to it over
 stdin/stdout. Every message is one line of UTF-8 JSON. The backend writes
 diagnostics to stderr, never to stdout. It exits when its stdin is closed.
 
-Protocol version: **2.3**. The version has two parts:
+Protocol version: **2.4**. The version has two parts:
 
 - `protocol`, the major part, an integer, changes only when a change would
   break the other side. Version 2 (launcher 0.2) added instances and
@@ -32,7 +32,9 @@ progress stage `shader`, and the error codes `no_shader_build` and
 `content.*` and `modpack.*` methods, `mods_left_behind` in
 `instances.folder_plan`, the progress stage `overrides`, and the error codes
 `bad_modpack`, `unknown_project`, `unknown_mod`, `no_loader`,
-`no_fitting_version`, `incompatible_mods` and `managed_by_shader`.
+`no_fitting_version`, `incompatible_mods` and `managed_by_shader`. Version 2.4
+adds `accounts.login_microsoft`, the account `method` `microsoft`, and
+`microsoft_accounts` in `features.list`.
 
 **Reading tolerantly.** Both sides ignore what they don't know: unknown
 fields in any object, unknown events, and unknown values of a field with a
@@ -94,7 +96,7 @@ and sends events the whole time it runs.
 | `progress` | request | Varies by method. Always has `stage`. |
 | `started` | request | `game.launch`: the game is running. `pid`, `log_file`. |
 | `log` | request | `game.launch`: one log entry. `message`, and for the game's own log lines also `level`, `logger`, `thread` and `time` (ISO 8601, UTC). |
-| `device_code` | request | `accounts.login_browser`: the code to show. `login`, `user_code`, `verification_uri`, `verification_uri_complete` (or null), `expires_in` (seconds). |
+| `device_code` | request | `accounts.login_browser` and `accounts.login_microsoft`: the code to show. `login`, `user_code`, `verification_uri`, `verification_uri_complete` (or null), `expires_in` (seconds). |
 
 ## Error codes
 
@@ -112,7 +114,7 @@ and sends events the whole time it runs.
 | `helper_unavailable` | mp-helper, which this needs, is missing, couldn't start or has another version. The message says which. |
 | `server_unreachable` | A Minecraft server couldn't be found or connected to, or didn't answer in time. |
 | `bad_file` | A file of the game (such as `servers.dat`) couldn't be read or is damaged, or a skin isn't a valid skin. |
-| `auth_failed` | A skin server refused to sign in: a wrong password, a player who said no in the browser, or a code that expired. The message is the server's, when it gives one. |
+| `auth_failed` | A skin server, Microsoft, Xbox Live or Minecraft refused to sign in: a wrong password, a player who said no in the browser, or a code that expired. The message is the server's, when it gives one. |
 | `account_expired` | A saved sign-in no longer works; the player has to sign in again. |
 | `cancelled` | A sign-in waiting for the browser was cancelled (`accounts.cancel_login`), or an operation was (`operations.cancel`). |
 | `no_loader_build` | The mod loader has no build for this Minecraft version (yet), or no such loader version. |
@@ -637,8 +639,12 @@ everywhere, and whether they work here:
 
 ```json
 {"features": [{"id": "server_status", "available": false, "reason": "mp-helper was not found"},
-              {"id": "skin_avatars", "available": false, "reason": "mp-helper was not found"}]}
+              {"id": "skin_avatars", "available": false, "reason": "mp-helper was not found"},
+              {"id": "microsoft_accounts", "available": false, "reason": "MinePractice isn't registered ..."}]}
 ```
+
+`microsoft_accounts` (since 2.4) says whether `accounts.login_microsoft` works;
+don't offer it otherwise.
 
 `server_status` needs mp-helper, the native helper the backend runs for
 `servers.list` and `server.ping` (see [D-HELPERS.md](D-HELPERS.md));
@@ -679,7 +685,8 @@ text without formatting codes; `motd` can have two lines. Fails with
 
 ## Accounts
 
-Skin-server accounts: LittleSkin, or any server that speaks Yggdrasil as
+Microsoft accounts (`accounts.login_microsoft`), and skin-server accounts:
+LittleSkin, or any server that speaks Yggdrasil as
 [authlib-injector](https://github.com/yushijinhun/authlib-injector) describes
 it. An account is one player on one server. Passwords are used to sign in and
 never kept; `accounts.json` in the data dir keeps the tokens (readable only by
@@ -694,7 +701,7 @@ An account, as these methods return it:
 | `uuid` | string | The player's UUID, without dashes |
 | `server` | string | The server's API address |
 | `server_name` | string | The server's name, from its metadata |
-| `method` | string | `"password"` or `"browser"`: how the player signed in |
+| `method` | string | `"password"`, `"browser"` or `"microsoft"`: how the player signed in |
 | `username` | string or null | What the player signed in with (email or name); null for the browser |
 | `selected` | boolean | Whether Play uses it |
 | `avatar` | string or null | The picture of its face made last time (`accounts.avatar`), if any |
@@ -750,9 +757,19 @@ makes Minecraft tokens from OAuth tokens (LittleSkin's
 `Yggdrasil.MinecraftToken.Create`), the account then plays with one of those,
 which is refreshed like a password sign-in's.
 
+### `accounts.login_microsoft`
+
+Params: `login` (optional), as for `accounts.login_browser`. Signs in with a
+Microsoft account that owns Minecraft: Java Edition, the same way: a
+`device_code` event, then it waits. Returns `{"account": {...}}`. Fails with
+`unsupported` while MinePractice isn't registered with Microsoft (see
+[MICROSOFT.md](MICROSOFT.md)), with `auth_failed` if the account can't play (the
+message says why), and with `cancelled`.
+
 ### `accounts.cancel_login`
 
-Params: `login`. Stops that `accounts.login_browser`, which fails with
+Params: `login`. Stops that `accounts.login_browser` or
+`accounts.login_microsoft`, which fails with
 `cancelled`. Returns `{"cancelled": true}`, or false if it wasn't waiting.
 
 ### `accounts.select`

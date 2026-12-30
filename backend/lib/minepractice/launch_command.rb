@@ -19,7 +19,7 @@ module MinePractice
       is_quick_play_realms: false,
     }.freeze
 
-    # +account+ is an OfflineAccount or a SkinServerAccount; its own JVM
+    # +account+ is an OfflineAccount, a MicrosoftAccount or a SkinServerAccount; its own JVM
     # arguments (authlib-injector's) come first. +extra_jvm_args+ come from
     # the player's settings. They go before the version's own JVM arguments,
     # after -Xmx, so they can override it.

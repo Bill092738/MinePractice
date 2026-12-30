@@ -20,6 +20,7 @@ require_relative "installer"
 require_relative "instances"
 require_relative "launch_command"
 require_relative "loaders"
+require_relative "microsoft"
 require_relative "modpack"
 require_relative "modrinth"
 require_relative "offline_account"
@@ -79,6 +80,7 @@ module MinePractice
       "accounts.check_server" => :accounts_check_server,
       "accounts.login" => :accounts_login,
       "accounts.login_browser" => :accounts_login_browser,
+      "accounts.login_microsoft" => :accounts_login_microsoft,
       "accounts.cancel_login" => :accounts_cancel_login,
       "accounts.select" => :accounts_select,
       "accounts.remove" => :accounts_remove,
@@ -566,7 +568,7 @@ module MinePractice
     # of accounts' skins need mp-helper; accounts themselves don't.
     def features_list(_params, _context)
       helper = @helper.status
-      { features: %w[server_status skin_avatars].map { |id| { id: id, available: helper[:available], reason: helper[:reason] } } }
+      { features: %w[server_status skin_avatars].map { |id| { id: id, available: helper[:available], reason: helper[:reason] } } + [microsoft_feature] }
     end
 
     # params: "instance" (id or name). The servers in the multiplayer list of
@@ -588,7 +590,7 @@ module MinePractice
       @helper.call("server.ping", request, timeout: timeout).merge("address" => request[:address])
     end
 
-    # The skin-server accounts, and which one plays (selected: null is offline).
+    # The accounts, and which one plays (selected: null is offline).
     def accounts_list(_params, _context)
       list = accounts
       selected = list.selected_id
@@ -659,20 +661,7 @@ module MinePractice
     def accounts_login_browser(params, context)
       server = Yggdrasil::Server.resolve(@http, string_param(params, "server"))
       connect = Yggdrasil::Connect.for(@http, server)
-      login = params.fetch("login") { SecureRandom.hex(8) }
-      raise InvalidRequestError, "\"login\" must be a string" unless login.is_a?(String)
-
-      @lock.synchronize do
-        raise InvalidRequestError, "a sign-in named #{login.inspect} is already waiting" if @logins.key?(login)
-
-        @logins[login] = false
-      end
-      begin
-        code = connect.start
-        context.event("device_code", login: login, user_code: code["user_code"], verification_uri: code["verification_uri"],
-                                     verification_uri_complete: code["verification_uri_complete"],
-                                     expires_in: code["expires_in"])
-        tokens = wait_for_browser(connect, code, login)
+      browser_sign_in(connect, params, context) do |tokens|
         profile = connect.profile(tokens["id_token"])
         account = if connect.minecraft_token?
                     minecraft = Yggdrasil::Client.new(@http, server.api_root).oauth_token(tokens["access_token"], profile["id"])
@@ -689,12 +678,30 @@ module MinePractice
                                 issuer: connect.issuer, token_endpoint: connect.token_endpoint)
                   end
         { account: add_account(account) }
-      ensure
-        @lock.synchronize { @logins.delete(login) }
       end
     end
 
-    # params: "login", as given to accounts.login_browser. That sign-in stops
+    # params: "login" (optional), as for accounts.login_browser. Signs in with
+    # a Microsoft account, the same way. Fails with "unsupported" while
+    # features.list says microsoft_accounts isn't available.
+    # Returns {account:}, like accounts.login.
+    def accounts_login_microsoft(params, context)
+      client_id = Microsoft.client_id(@env) or raise UnsupportedError, Microsoft::NOT_READY
+      browser_sign_in(Microsoft::Login.new(@http, client_id), params, context) do |tokens|
+        minecraft = Microsoft::Minecraft.new(@http)
+        token = minecraft.token(tokens["access_token"])
+        profile = minecraft.profile(token["access_token"])
+        { account: add_account(Account.new(
+          id: Account.id_for(Microsoft::SERVER, nil, profile["id"]), server: Microsoft::SERVER, server_name: Microsoft::SERVER_NAME,
+          method: Microsoft::METHOD, username: nil, profile_id: profile["id"], profile_name: profile["name"],
+          access_token: token["access_token"], client_token: nil, refresh_token: tokens["refresh_token"],
+          expires_at: token["expires_at"], client_id: client_id, issuer: nil, token_endpoint: nil, metadata: nil,
+          added_at: Time.now.utc.iso8601
+        )) }
+      end
+    end
+
+    # params: "login", as given to accounts.login_browser or accounts.login_microsoft. That sign-in stops
     # and fails with "cancelled". Returns {cancelled: false} if it wasn't waiting.
     def accounts_cancel_login(params, _context)
       login = string_param(params, "login")
@@ -845,6 +852,34 @@ module MinePractice
       end
     end
 
+    # A sign-in where the player enters a code on a web page: sends the
+    # "device_code" event, waits, and returns what the block makes of the tokens.
+    # +connect+: a Yggdrasil::Connect or Microsoft::Login.
+    def browser_sign_in(connect, params, context)
+      login = params.fetch("login") { SecureRandom.hex(8) }
+      raise InvalidRequestError, "\"login\" must be a string" unless login.is_a?(String)
+
+      @lock.synchronize do
+        raise InvalidRequestError, "a sign-in named #{login.inspect} is already waiting" if @logins.key?(login)
+
+        @logins[login] = false
+      end
+      begin
+        code = connect.start
+        context.event("device_code", login: login, user_code: code["user_code"], verification_uri: code["verification_uri"],
+                                     verification_uri_complete: code["verification_uri_complete"],
+                                     expires_in: code["expires_in"])
+        yield wait_for_browser(connect, code, login)
+      ensure
+        @lock.synchronize { @logins.delete(login) }
+      end
+    end
+
+    def microsoft_feature
+      ready = !Microsoft.client_id(@env).nil?
+      { id: "microsoft_accounts", available: ready, reason: ready ? nil : Microsoft::NOT_READY }
+    end
+
     # Polls until the player has signed in in the browser. Raises
     # CancelledError if accounts.cancel_login says so, AuthError if the code
     # expires first.
@@ -883,6 +918,8 @@ module MinePractice
     def playing_account(account, context)
       context.progress(stage: "account")
       account = @account_lock.synchronize { fresh(account) }
+      return MicrosoftAccount.for(account) if account.microsoft?
+
       source = settings.download_source
       jar = AuthlibInjector.new(layout: layout, http: SourcedHttp.new(@http, source), downloader: @downloader.with_source(source))
                            .jar(progress: ->(**data) { context.progress(**data) })
@@ -890,6 +927,8 @@ module MinePractice
     end
 
     def fresh(account)
+      return remember(account, fresh_microsoft_sign_in(account)) if account.microsoft?
+
       # A Yggdrasil token (from a password, or LittleSkin's browser sign-in)
       # has a client token; an OAuth token that plays itself doesn't.
       updated = account.client_token ? fresh_yggdrasil_sign_in(account) : fresh_oauth_sign_in(account)
@@ -900,6 +939,10 @@ module MinePractice
         nil
       end
       updated = updated.with(metadata: metadata) if metadata
+      remember(account, updated)
+    end
+
+    def remember(account, updated)
       return updated if updated == account
 
       @lock.synchronize do
@@ -939,6 +982,24 @@ module MinePractice
       account
     end
 
+    # A Minecraft token lasts a day; a new one takes the whole way again,
+    # from Microsoft's refresh token. That works until it wasn't used for months.
+    def fresh_microsoft_sign_in(account)
+      return account if account.expires_at.is_a?(Integer) && account.expires_at > Time.now.to_i + TOKEN_MARGIN_SECONDS
+      raise expired(account) unless account.refresh_token && account.client_id
+
+      tokens = Microsoft::Login.new(@http, account.client_id).refresh(account.refresh_token)
+      minecraft = Microsoft::Minecraft.new(@http)
+      token = minecraft.token(tokens["access_token"])
+      name = minecraft.profile(token["access_token"])["name"]
+      account.with(access_token: token["access_token"], expires_at: token["expires_at"], profile_name: name,
+                   refresh_token: tokens["refresh_token"] || account.refresh_token)
+    rescue AccountExpiredError
+      raise expired(account)
+    rescue HttpError
+      account # offline: the saved sign-in still works in singleplayer
+    end
+
     def expired(account)
       AccountExpiredError.new("#{account.profile_name}'s sign-in to #{account.server_name} has expired: " \
                               "sign in again in Accounts (More features)")
@@ -947,9 +1008,13 @@ module MinePractice
     # Downloads the account's skin to +path+. Returns false if the player
     # has the default skin.
     def download_skin(account, path)
-      url = Yggdrasil::Client.skin_url(Yggdrasil::Client.new(@http, account.server).profile(account.profile_id))
+      url = if account.microsoft?
+              Microsoft.skin_url(@http, account.profile_id)
+            else
+              Yggdrasil::Client.skin_url(Yggdrasil::Client.new(@http, account.server).profile(account.profile_id))
+            end
       return false unless url
-      unless account.yggdrasil_server.skin_allowed?(url)
+      unless account.microsoft? || account.yggdrasil_server.skin_allowed?(url)
         raise BadResponseError, "#{account.server_name} sent a skin from #{URI(url).host}, which isn't one of its skin domains"
       end
 

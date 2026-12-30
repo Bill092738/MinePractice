@@ -96,7 +96,8 @@ namespace MinePractice
                 _selected == null, () => Select("offline"), null));
             foreach (var account in _accounts)
             {
-                var detail = account.Method == "browser"
+                var detail = account.Method == "microsoft" ? s.MicrosoftAccount
+                    : account.Method == "browser"
                     ? s.SignedInThroughBrowser(account.ServerName)
                     : s.SignedInAs(account.ServerName, account.Username ?? string.Empty);
                 var avatar = new Decorator { Child = Ui.Avatar(account.Name, account.Avatar, AvatarSize) };

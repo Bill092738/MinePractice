@@ -235,7 +235,7 @@ class HelperApiTest < Minitest::Test
   def test_features_list
     assert_equal({ features: [{ id: "server_status", available: true, reason: nil },
                               { id: "skin_avatars", available: true, reason: nil }] },
-                 api("ok").call("features.list"))
+                 api("ok").call("features.list").transform_values { |list| list.first(2) }) # microsoft_test.rb has the third
 
     feature = api("old").call("features.list")[:features].first
     refute feature[:available]

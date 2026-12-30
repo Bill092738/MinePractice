@@ -16,8 +16,9 @@ namespace MinePractice
     /// its address. With a password ("accounts.login"), which only goes to
     /// the server; or through the browser ("accounts.login_browser"), where
     /// the server offers it: the player enters a code on the server's page
-    /// while a bar shows how long the code still works. Completes with true
-    /// if an account was added.
+    /// while a bar shows how long the code still works. A Microsoft account
+    /// ("accounts.login_microsoft") works like the latter, and is offered only
+    /// if the backend says it can. Completes with true if an account was added.
     /// </summary>
     public sealed class AddAccountDialog : Window
     {
@@ -27,6 +28,7 @@ namespace MinePractice
         private const char PasswordDot = '●';
 
         private readonly BackendClient _backend;
+        private readonly RadioButton _microsoft;
         private readonly RadioButton _littleSkin;
         private readonly RadioButton _other;
         private readonly TextBox _address;
@@ -37,6 +39,7 @@ namespace MinePractice
         private readonly ListBox _profiles;
         private readonly StackPanel _profilePanel;
         private readonly StackPanel _browserPanel;
+        private readonly TextBlock _browserHint;
         private readonly TextBlock _code;
         private readonly TextBox _pageAddress;
         private readonly ProgressBar _timeLeft;
@@ -55,13 +58,14 @@ namespace MinePractice
         private IDisposable? _timer;
         private bool _busy;
 
-        private AddAccountDialog(BackendClient backend)
+        private AddAccountDialog(BackendClient backend, bool offerMicrosoft)
         {
             _backend = backend;
             var s = Strings.Current;
             Title = s.AddAccount;
             FontFamily = s.FontFamily;
 
+            _microsoft = new RadioButton { Content = s.MicrosoftAccount, IsVisible = offerMicrosoft };
             _littleSkin = new RadioButton { Content = s.LittleSkinRecommended, IsChecked = true };
             _other = new RadioButton { Content = s.OtherSkinServer };
             _address = new TextBox();
@@ -71,6 +75,7 @@ namespace MinePractice
                 Margin = new Thickness(24, 0, 0, 0),
                 Children = new Controls { _address, Hint(s.OtherSkinServerHint, ColumnWidth - 24) },
             };
+            _microsoft.Click += (sender, e) => ServerChosen();
             _littleSkin.Click += (sender, e) => ServerChosen();
             _other.Click += (sender, e) => ServerChosen();
             _address.LostFocus += (sender, e) => { if (_other.IsChecked) CheckServer(); };
@@ -103,6 +108,7 @@ namespace MinePractice
                 Children = new Controls { Ui.Label(s.PickPlayer), _profiles },
             };
 
+            _browserHint = Hint(s.BrowserCodeHint);
             _code = Ui.Heading(string.Empty, 32);
             _code.Margin = new Thickness(0, 8);
             _pageAddress = new TextBox();
@@ -114,7 +120,7 @@ namespace MinePractice
             _browserPanel = new StackPanel
             {
                 IsVisible = false,
-                Children = new Controls { Hint(s.BrowserCodeHint), _code, openPage, Ui.Label(s.OrOpenThisPage), _pageAddress, _timeLeft, _timeLeftText },
+                Children = new Controls { _browserHint, _code, openPage, Ui.Label(s.OrOpenThisPage), _pageAddress, _timeLeft, _timeLeftText },
             };
 
             _status = Hint(string.Empty);
@@ -137,8 +143,8 @@ namespace MinePractice
                 Width = ColumnWidth,
                 Children = new Controls
                 {
-                    Ui.Label(s.SkinServer),
-                    new StackPanel { Gap = 4, Children = new Controls { _littleSkin, _other, _addressPanel } },
+                    Ui.Label(offerMicrosoft ? s.SignInWith : s.SkinServer),
+                    new StackPanel { Gap = 4, Children = new Controls { _microsoft, _littleSkin, _other, _addressPanel } },
                 },
             };
             var signIn = new StackPanel
@@ -147,7 +153,7 @@ namespace MinePractice
                 Margin = new Thickness(ColumnGap, 0, 0, 0),
                 Children = new Controls { _passwordPanel, _profilePanel, _browserPanel, _status },
             };
-            var hint = Hint(s.AddAccountHint);
+            var hint = Hint(offerMicrosoft ? s.AddAnyAccountHint : s.AddAccountHint);
             hint.Width = ColumnWidth * 2 + ColumnGap;
             var body = new StackPanel
             {
@@ -169,7 +175,9 @@ namespace MinePractice
         /// <summary>Completes with true if an account was added.</summary>
         public static async Task<bool> Run(BackendClient backend)
         {
-            var result = await new AddAccountDialog(backend).ShowDialog<object?>();
+            var features = (await backend.RequestAsync("features.list"))["features"] ?? new JArray();
+            var microsoft = features.Any(f => (string?)f["id"] == "microsoft_accounts" && (bool?)f["available"] == true);
+            var result = await new AddAccountDialog(backend, microsoft).ShowDialog<object?>();
             return result is bool added && added;
         }
 
@@ -183,10 +191,13 @@ namespace MinePractice
         private void ServerChosen()
         {
             _addressPanel.IsVisible = _other.IsChecked;
+            _passwordPanel.IsVisible = !_microsoft.IsChecked;
+            _profilePanel.IsVisible = false;
+            _signIn.IsEnabled = !_busy && !_microsoft.IsChecked;
             CheckServer();
         }
 
-        private string Server => _littleSkin.IsChecked ? "littleskin" : (_address.Text ?? string.Empty).Trim();
+        private string Server => _microsoft.IsChecked ? "microsoft" : _littleSkin.IsChecked ? "littleskin" : (_address.Text ?? string.Empty).Trim();
 
         // Says whether the chosen server lets players sign in through the
         // browser. With showStatus false, the message below stays as it is.
@@ -196,6 +207,17 @@ namespace MinePractice
             var s = Strings.Current;
             _browser.IsEnabled = false;
             _register.IsVisible = false;
+            if (_microsoft.IsChecked)
+            {
+                _browser.IsEnabled = !_busy;
+                if (showStatus)
+                {
+                    SetStatus(s.MicrosoftHint, false);
+                }
+
+                return;
+            }
+
             if (server.Length == 0)
             {
                 if (showStatus)
@@ -290,15 +312,17 @@ namespace MinePractice
         {
             var s = Strings.Current;
             _login = Guid.NewGuid().ToString("N");
+            var microsoft = _microsoft.IsChecked;
+            _browserHint.Text = microsoft ? s.MicrosoftCodeHint : s.BrowserCodeHint;
             SetBusy(true);
             _passwordPanel.IsVisible = false;
             _profilePanel.IsVisible = false;
-            SetStatus(s.CheckingSkinServer, false);
+            SetStatus(microsoft ? s.SigningIn : s.CheckingSkinServer, false);
             try
             {
                 await _backend.RequestAsync(
-                    "accounts.login_browser",
-                    new { server = Server, login = _login },
+                    microsoft ? "accounts.login_microsoft" : "accounts.login_browser",
+                    microsoft ? (object)new { login = _login } : new { server = Server, login = _login },
                     new Progress<BackendEvent>(ShowCode));
                 Close(true);
             }
@@ -315,7 +339,7 @@ namespace MinePractice
                 _timer?.Dispose();
                 _timer = null;
                 _browserPanel.IsVisible = false;
-                _passwordPanel.IsVisible = true;
+                _passwordPanel.IsVisible = !microsoft;
                 SetBusy(false);
             }
         }
@@ -387,9 +411,9 @@ namespace MinePractice
         private void SetBusy(bool busy)
         {
             _busy = busy;
-            _signIn.IsEnabled = !busy;
+            _signIn.IsEnabled = !busy && !_microsoft.IsChecked;
             _browser.IsEnabled = !busy && _browser.IsEnabled;
-            _littleSkin.IsEnabled = _other.IsEnabled = _address.IsEnabled = !busy;
+            _microsoft.IsEnabled = _littleSkin.IsEnabled = _other.IsEnabled = _address.IsEnabled = !busy;
             _username.IsEnabled = _password.IsEnabled = !busy;
             if (!busy)
             {

@@ -9,6 +9,18 @@ milestone; patch versions bring fixes and smaller additions
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-29
+
+Groundwork for Microsoft accounts. Nothing changes for players yet.
+
+### Added
+
+- Signing in with a Microsoft account is built in but switched off: Microsoft
+  and Mojang have to approve MinePractice first. What is ready and what is
+  missing is in [docs/MICROSOFT.md](docs/MICROSOFT.md).
+- Protocol version 2.4 (`accounts.login_microsoft`, and `microsoft_accounts`
+  in `features.list`), and `accounts.login_microsoft` in the Python package.
+
 ## [0.7.0] - 2026-12-29
 
 Mods and modpacks from Modrinth (M5).
@@ -373,7 +385,8 @@ The first release: pick a version, press Play.
 - Chinese input methods may not show the text being typed in the Linux build.
 - The packages aren't code-signed, so Windows SmartScreen warns about them.
 
-[Unreleased]: https://github.com/Bill092738/MinePractice/compare/0.7.0...HEAD
+[Unreleased]: https://github.com/Bill092738/MinePractice/compare/0.7.1...HEAD
+[0.7.1]: https://github.com/Bill092738/MinePractice/compare/0.7.0...0.7.1
 [0.7.0]: https://github.com/Bill092738/MinePractice/compare/0.6.0...0.7.0
 [0.6.0]: https://github.com/Bill092738/MinePractice/compare/0.5.4...0.6.0
 [0.5.4]: https://github.com/Bill092738/MinePractice/compare/0.5.3...0.5.4
