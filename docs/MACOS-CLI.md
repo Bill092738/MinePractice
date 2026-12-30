@@ -2,7 +2,8 @@
 
 Status: proposal only. Nothing here is implemented, and no release is
 committed to it. It exists so the idea can be picked up later without
-re-deriving the analysis. Written 2026-12-16, against 0.4.0.
+re-deriving the analysis. Written 2026-12-16 against 0.4.0; updated
+2026-12-30 against 0.7.1 (see "What changed since 0.4.0").
 
 ## Idea
 
@@ -10,7 +11,7 @@ Ship the Ruby backend alone for macOS, as the `mp` command line tool,
 installed by a shell script:
 
 ```sh
-curl -fsSL https://example.invalid/install.sh | sh
+curl -fsSL https://bill092738.github.io/MinePractice/install.sh | sh
 mp launch 1.21.4
 ```
 
@@ -26,6 +27,37 @@ CONTRIBUTING.md and docs/ROADMAP.md, which are about the GUI. If this is
 ever adopted, those wordings need a sentence saying the command line is
 the exception, and the landing page's "There is no macOS version" line
 needs the same treatment.
+
+## What changed since 0.4.0 (updated 2026-12-30, against 0.7.1)
+
+The proposal's premise got stronger, because `mp` is no longer just the
+backend with a thin CLI on top:
+
+- **0.5.3 made `mp` a real command line** to the standard in
+  docs/CLI-UX.md: per-command help, did-you-mean, delete confirmation,
+  arrow-key pickers, Chinese, shell completions, and a first-run PATH
+  setup offer. A macOS tarball would ship that finished tool, not a
+  prototype. The PATH-setup work also answers part of the install
+  location question below: `mp` already knows how to offer fixing PATH
+  per shell.
+- **The Python package is on PyPI** (`minepractice`, since 0.5.3). It
+  drives `mp serve` and does not bundle the backend, so on macOS it
+  currently has nothing to drive. This proposal is the missing half:
+  with `mp` installed, the Python package works on macOS unchanged.
+- **Feature surface grew, all backend-side:** shader loaders (0.5.4),
+  NeoForge and Forge including legacy (0.6), Modrinth mods and modpacks
+  (0.7). None of it is UI-bound, so a macOS CLI would inherit the whole
+  feature set, not a subset.
+- **Microsoft sign-in groundwork landed in 0.7.1**, switched off until
+  approved. When it turns on it is backend work (device-code flow), so
+  it should carry to macOS the same way LittleSkin does; verify during
+  the manual pass.
+- Roadmap state: M4 and M5 are done, M7 waits for the Microsoft
+  application. macOS remains out of scope for the GUI in
+  docs/ROADMAP.md, unchanged.
+
+Nothing since 0.4.0 has removed the main unknown: a relocatable Ruby
+build for macOS is still the piece to prototype first.
 
 ## Why the backend is already close
 
@@ -183,4 +215,7 @@ a macOS command-line section if this becomes a supported download.
   own? Same number is simpler and the backend already reports it.
 - Is `mp serve` (the JSON-lines protocol) part of the macOS offering?
   It would let third parties build a macOS front end against the
-  backend. That is a feature, but also a support commitment.
+  backend. That is a feature, but also a support commitment. Since
+  0.5.3 the Python package already depends on `mp serve`, so in
+  practice the answer is probably yes by default.
+
